@@ -81,10 +81,10 @@
   --ui-button-primary-text: var(--color-button-primary-text);
   --ui-button-primary-hover-bg: var(--color-button-primary-hover-bg);
 
-  // Hover/press effects (web-ui-compact).
-  --ui-effect-hover: color-mix(in srgb, var(--color-accent) 30%, transparent);
-  --ui-effect-soft-hover: color-mix(in srgb, var(--color-accent) 14%, transparent);
-  --ui-effect-press: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  // Hover/press effects (web-ui-compact). Neutral, never accent-colored.
+  --ui-effect-hover: color-mix(in srgb, currentColor 12%, transparent);
+  --ui-effect-soft-hover: color-mix(in srgb, currentColor 8%, transparent);
+  --ui-effect-press: color-mix(in srgb, currentColor 14%, transparent);
   --ui-effect-primary-hover: color-mix(in srgb, var(--color-button-primary-text) 16%, transparent);
   --ui-effect-primary-soft-hover: color-mix(in srgb, var(--color-button-primary-text) 8%, transparent);
   --ui-effect-primary-press: color-mix(in srgb, var(--color-button-primary-text) 24%, transparent);

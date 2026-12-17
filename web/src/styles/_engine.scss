@@ -2,36 +2,13 @@
 .eos {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 56px;
-  grid-template-rows: 34px auto minmax(0, 1fr) 84px;
+  grid-template-rows: auto minmax(0, 1fr) 44px;
   height: 100%;
   min-height: 420px;
   background: #0b0c0f;
   color: #e8e8ea;
   border-radius: 6px;
   overflow: hidden;
-
-  &__top {
-    grid-column: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 12px;
-    background: #101116;
-    border-bottom: 1px solid #1d1f26;
-    color: #9aa0ab;
-  }
-
-  &__top-icons {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-  }
-
-  &__top-right {
-    font-size: 11px;
-    letter-spacing: .04em;
-    color: #7d838d;
-  }
 
   &__decks {
     grid-column: 1;
@@ -170,8 +147,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 0 14px;
-    background: #101116;
+    padding: 0 14px;    background: #101116;
 
     &--amount { flex: 1.4; }
   }
@@ -240,5 +216,5 @@
     font-size: 10px;
   }
 
-  &__status-clock { font-size: 11px; color: #d6d8dc; }
+  &__status-clock { font-size: 11px; color: #d6d8dc; margin-top: auto; }
 }

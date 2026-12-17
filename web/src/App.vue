@@ -12,7 +12,7 @@
       @select="onFixtureSelect"
     />
     <main class="main">
-      <div class="main__body">
+      <div class="main__body" :class="{ 'main__body--flush': activePanel === 'engineos' }">
         <EngineOsPanel v-if="activePanel === 'engineos'" />
         <OverviewPanel v-else-if="activePanel === 'overview'" />
         <ConsolePanel v-else-if="activePanel === 'console'" />

@@ -1,16 +1,5 @@
 <template>
   <div class="eos">
-    <header class="eos__top">
-      <div class="eos__top-icons">
-        <UIIcon name="list" :size="15" />
-        <UIIcon name="search" :size="15" />
-        <UIIcon name="circle-fill" :size="15" />
-        <UIIcon name="cast" :size="15" />
-        <UIIcon name="repeat" :size="15" />
-      </div>
-      <div class="eos__top-right">1 EQ&ensp;2 EQ</div>
-    </header>
-
     <section class="eos__decks">
       <div v-for="deck in decks" :key="deck.deck" class="eos__deck" :class="'eos__deck--' + deck.deck">
         <div class="eos__deck-head">
@@ -72,9 +61,7 @@
 
     <aside class="eos__status">
       <div class="eos__status-item"><UIIcon name="battery-full" :size="14" /><span>100%</span></div>
-      <div class="eos__status-item"><UIIcon name="wifi-2" :size="14" /></div>
       <div class="eos__status-item eos__status-clock">{{ clock }}</div>
-      <div class="eos__status-item"><UIIcon name="gear" :size="14" /></div>
     </aside>
   </div>
 </template>

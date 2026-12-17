@@ -175,6 +175,12 @@
 
     @media (max-width: v.$bp-tablet) { padding: v.$space-3; }
   }
+
+  // The Engine OS replica fills the whole area edge to edge.
+  &__body--flush {
+    padding: 0;
+    overflow: hidden;
+  }
 }
 
 // Status bar
