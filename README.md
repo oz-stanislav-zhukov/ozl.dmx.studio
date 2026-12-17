@@ -1,44 +1,59 @@
-# ozl.dmx.studio 0.5.2
+# ozl.dmx.studio
 
-Один Windows EXE: Vue-интерфейс по оболочке ozl.dj.studio, Go-мост и SSH-туннель к существующему DMX-моду Numark. Node.js нужен только для разработки. Интерфейс работает в браузере; отдельного Electron/WebView окна нет.
+A web-based lighting and show control studio for **EngineX OS** (Numark), delivered as a single Windows executable. The application embeds a Vue 3 interface, a Go bridge, and an SSH tunnel to the existing DMX module on the player. Node.js is required only for development; the interface runs in a regular browser, with no Electron or WebView window.
 
-Закройте консоль старой панели и запустите `START.cmd` или `ozl.dmx.studio.exe`. Откроется http://127.0.0.1:17835. Требуются Windows OpenSSH, доступ к Numark и действующий SSH-вход. Консоль держать открытой. При обрыве SSH перезапустить приложение.
+> **Tested hardware:** this software was developed and tested against the **Numark MixStream Pro Go** running EngineX OS. It has **not been tested on any other controller or platform**. Use at your own risk on untested devices.
 
-## Текущий патч
+## Requirements
 
-| Прибор | Режим | Адрес |
+- Windows with the OpenSSH client installed
+- A Numark player running EngineX OS, reachable over SSH (Tailscale or LAN)
+- The DMX helper installed on the player (custom build with lighting show support)
+
+## Getting started
+
+Close any console window of a previous panel version, then run `START.cmd` or `ozl.dmx.studio.exe`. The browser opens at `http://127.0.0.1:17835`. Keep the console window open while the application runs. If the SSH connection drops, restart the application. Connection settings are stored in `connection.json` next to the executable; a backup copy is kept automatically.
+
+## Fixture patch
+
+| Fixture | Mode | Address |
 |---|---|---|
 | LED Mini Spider | 15CH | A001 |
 | BEKBOES DW-8BLL | 18CH | A016 |
 
-Профиль BEKBOES основан на измерениях владельца, не на официальной инструкции. Паук занимает 1–15, BEKBOES 16–33. Автовращение, лазеры, строб и макросы в новых профилях выключены. У паука также выключен reset. Старые пользовательские профили сохранены в конфигурации, но не используются в патче.
+The BEKBOES profile is based on the owner's own measurements, not on the official manual. The Spider occupies channels 1-15, the BEKBOES channels 16-33. Auto-rotation, lasers, strobe and macros are disabled in the current profiles; reset is disabled on the Spider as well. Older user profiles are kept in the configuration for history but are not used in the patch.
 
-## Музыка и свет
+## Music and lighting
 
-В разделе «Звук» режим «Гибрид» объединяет реальный Engine master audio tap и темп деки. «Аудио» следует звуку, «Бит» — ритму, «Выкл» возвращает ручное управление. Стиль «Сбалансированное» меняет сцены каждые 16 долей: движение, палитры BEKBOES и восемь групп LED паука. Есть «Энергичное», «Фоновое» и «Ручной». Низкие/верхние частоты меняют LED-огибающие; удары дают небольшой белый акцент. Движение моторов отделено от аудиопульсаций. В аудио/гибридном режиме тишина или устаревшие аудиоданные гасят мастер-яркость.
+The Sound section offers four modes: **Hybrid** combines the real Engine master audio tap with deck tempo, **Audio** follows the sound, **Beat** follows the rhythm, and **Off** returns manual control. The Balanced style changes scenes every 16 beats: movement, BEKBOES palettes and the eight LED groups of the Spider. Energetic, Ambient and Manual styles are also available. Low and high frequency bands drive the LED envelopes; beats add a small white accent. Motor movement is kept separate from audio pulsation. In Audio and Hybrid modes, silence or stale audio data dims the master brightness.
 
-Ширина/высота задают предел движения, RGB/белый — предел цвета. Скорость — длительность цикла в долях: больше значение → медленнее. Шоу ограничивает минимальный цикл и скорость моторов. Две модели двигаются с разными фазами, сохраняя общий музыкальный ритм.
+Width and height set the movement limit; RGB and white set the color limit. Speed is the cycle length in beats: a larger value means a slower cycle. The show enforces a minimum cycle length and motor speed. The two moving fixtures run with different phases while sharing the same musical rhythm.
 
-Изменения сначала локальные: «Применить» сохраняет конфигурацию на Numark, «Старт выхода» включает DMX. При изменении адресов/профилей сначала Blackout. Нет автоматических Apply/Start. После установки выход оставлен остановленным. Физическое качество шоу требует проверки владельцем под музыку.
+All changes are local first: **Apply** saves the configuration on the player, **Start Output** enables DMX. Run Blackout before changing addresses or profiles. There is no automatic Apply or Start. The output is left stopped after installation. The physical quality of the show must be verified by the owner under real music.
 
-`show-config.json` — снимок установленной конфигурации. Его можно импортировать через «Файл → Импортировать шоу», затем применить. Рабочая конфигурация хранится на Numark; файл рядом с EXE не загружается автоматически. Профили встроены в EXE, папка `profiles` позволяет дополнять каталог JSON-файлами. Импорт/экспорт профилей поддерживает один профиль и коллекцию.
+`show-config.json` is a snapshot of the installed configuration. It can be imported via File > Import Show and then applied. The working configuration is stored on the player; the file next to the executable is never loaded automatically. Profiles are embedded in the executable; the `profiles` folder extends the catalog with JSON files. Profile import and export support a single profile or a collection.
 
-## Разработка и восстановление
+## Build and recovery
 
-`scripts/build.ps1` собирает Vue, встраивает assets и создаёт EXE. Исходники DMX-helper лежат в `controller-helper`; сохранены исходные лицензии. Для NH10 нужен Linux ARMv7 static build. Не менять прошивку/Engine ради панели.
+`scripts/build.ps1` builds the Vue frontend, embeds the assets and produces the executable. The DMX helper sources are in `controller-helper`, with the original licenses preserved. The NH10 target requires a static Linux ARMv7 build. Do not modify the player firmware or Engine OS for the panel.
 
-Резервная копия прежнего helper, show.json и исходников на Numark: `/data/enginex/mods-state/dmx-studio/backups/lighting-show-20261217-v050`. Для отката сначала остановить DMX, затем lifecycle helper; восстановить бинарник и show.json из этой папки и запустить только DMX-helper. Старый helper не понимает новые источники профилей, поэтому восстанавливать конфигурацию вместе с бинарником.
+Backups of the previous helper, show.json and sources on the player are kept under `/data/enginex/mods-state/dmx-studio/backups/`. To roll back: stop DMX first, then the helper lifecycle, restore the binary and show.json from the backup folder, and start only the DMX helper. The old helper does not understand the new profile sources, so restore the configuration together with the binary.
 
-Проверки и границы приёмки: `QA/verification.md`.
+Verification records and acceptance limits: `QA/verification.md` and the per-version files in `QA/`.
 
-В 0.5.1: главный экран «Обзор» с двумя деками и реальными индикаторами мастер-микса, боковая навигация без дублирующих вкладок, Ctrl+B, исправленные меню/списки/Material Click. Панорамирование BEKBOES (глобальный канал16) ограничено235 в DMX; встроенную автономную программу прибора этот предел не меняет. Добавлены ограничение ускорения моторов и подавление мелкой дрожи 8-битных команд. Проверки: QA/verification-051.md.
+## Features (0.5.x - 0.6.0)
 
-## 0.5.2: анализатор и оператор
+- **Overview** as the default screen with both decks, real master mix indicators, and live status; stale data is shown as unknown, never fabricated
+- Rail-only navigation, Ctrl+B toggles the fixture sidebar, inspector inside the fixtures page
+- BEKBOES pan (global channel 16) is capped at 235 in DMX; the fixture's built-in standalone program is not affected by this cap
+- Motor acceleration limiting and 8-bit jitter suppression; motors are parked by default and must be enabled explicitly in the fixture inspector
+- 16-band real-time spectrum analysis and a 24-second loudness history; analysis gain adjustable from -40 to +18 dB (does not change music volume)
+- Operator panel: CPU, load, memory, temperature, free disk, uptime, player model and EngineX version
+- Poll interval setting 100-1000 ms (default 200 ms, limited by actual RTT)
+- Built-in **EngineX console** button opens the stock Numark console over the same SSH at `http://127.0.0.1:27880`; the access code is shown on the deck under Settings > About. Stock authentication is kept; no automatic playback actions
+- **Music show program** (0.6.0): heuristic break/groove/build/drop detection from audio energy, with explicit opt-in for lasers, LED strobe and yellow strobe (all off by default)
+- Blackout extinguishes lights and effects while holding the last transmitted motor positions
 
-NY27 — фиолетовая тема по умолчанию. В «Обзоре» и «Звуке» есть регулировка усиления анализа от -40 до +18дБ: левее — слабее реакция, затем нажать галочку «Применить». Это не меняет громкость музыки. Сейчас установлено -12дБ. Удары регулируются отдельно через «Чувствительность к ударам».
+## License and support
 
-Показаны реальные16 частотных полос и отдельная история громкости за24секунды. Настройки → Подключение → Интервал опроса:100–1000мс; по умолчанию200мс, фактическая частота ограничивается RTT. Для оператора добавлены CPU, нагрузка, память, температура, свободный диск, аптайм, модель и версия Numark.
-
-BEKBOES: после сообщения о рывках моторы удерживаются на последних позициях. Цвет и яркость управляются отдельно. Переключатель «Разрешить движение моторов» находится в инспекторе прибора; перед изменением патча нужен Blackout. Не включать до проверки механизма. Ограничение панорамирования235 сохранено; встроенные автономные программы прибора оно не исправляет.
-
-Кнопка «Консоль EngineX» в Обзоре открывает штатную консоль Numark через тот же SSH, локально127.0.0.1:27880. Код входа взять с экрана деки Settings → About. Авторизация остаётся штатной, никаких автоматических действий воспроизведения. Порт можно заменить аргументом -console-port. Проверки и резервная копия: QA/verification-052.md.
+This is a private project. The DMX helper sources in `controller-helper` retain their original licenses.
