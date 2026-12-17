@@ -19,6 +19,9 @@
     inset: 0;
     background: var(--color-overlay);
     backdrop-filter: blur(3px);
+    transition: opacity .18s ease-out;
+
+    .ui-modal-layer[data-state='closing'] & { opacity: 0; }
   }
 }
 
