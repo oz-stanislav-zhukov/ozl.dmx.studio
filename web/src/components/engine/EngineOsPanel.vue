@@ -13,6 +13,7 @@
           <span class="eos__meta-bpm">{{ fmtBpm(deck) }}</span>
           <span class="eos__meta-key">--</span>
           <span class="eos__meta-pitch">{{ fmtPitch(deck) }}</span>
+          <span class="eos__meta-beat" :title="t('engine.beat')">{{ beatLabel(deck) }}</span>
           <span class="eos__meta-slip">SLIP</span>
         </div>
       </div>
@@ -28,8 +29,8 @@
             <text v-for="b in barLabels" :key="'b' + b.x" :x="b.x" y="14">{{ b.label }}</text>
           </g>
           <path class="eos__wave-shape" :d="wavePath(deck.deck)" />
-          <line class="eos__playhead" x1="450" x2="450" y1="0" y2="100" />
-          <line class="eos__cue" x1="430" x2="430" y1="0" y2="100" />
+          <line class="eos__playhead" :x1="playheadX" :x2="playheadX" y1="0" y2="100" />
+          <line class="eos__cue" :x1="cueX" :x2="cueX" y1="0" y2="100" />
         </svg>
       </div>
     </section>
@@ -68,11 +69,13 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useShowStore } from '../../stores/show'
 import type { DeckStatus } from '../../services/types'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 
 const show = useShowStore()
+const { t } = useI18n()
 
 // Replica of the Engine DJ performance screen. Telemetry (BPM, position,
 // pitch, playing state) is real from the helper; the waveform shape is a
@@ -92,11 +95,22 @@ const decks = computed<DeckStatus[]>(() => {
 
 const gridX = Array.from({ length: 21 }, (_, i) => i * 50)
 
+// Playhead and cue sit at the centre of the lane; bar numbers count the
+// current bar and the three that follow.
+const playheadX = 500
+const cueX = 480
+
 const barLabels = computed(() => {
   const beat = decks.value[0].beat || 0
-  const start = Math.max(1, Math.floor(beat / 4) - 2)
+  const start = Math.max(1, Math.floor(beat / 4) + 1)
   return Array.from({ length: 4 }, (_, i) => ({ x: 100 + i * 250, label: String(start + i) }))
 })
+
+function beatLabel(deck: DeckStatus): string {
+  if (deck.stale || !deck.beat) return '--'
+  const beat = Math.floor(deck.beat)
+  return `${Math.floor(beat / 4) + 1}.${(beat % 4) + 1}`
+}
 
 function mulberry32(seed: number) {
   let a = seed >>> 0
@@ -129,11 +143,11 @@ function wavePath(deck: number): string {
 }
 
 function fmtTime(ms: number): string {
-  if (!ms || ms < 0) return '-:--'
+  if (!ms || ms < 0) return '0:00'
   const total = Math.floor(ms / 1000)
   const m = Math.floor(total / 60)
   const s = total % 60
-  return `-${m}:${String(s).padStart(2, '0')}`
+  return `${m}:${String(s).padStart(2, '0')}`
 }
 
 function fmtBpm(deck: DeckStatus): string {

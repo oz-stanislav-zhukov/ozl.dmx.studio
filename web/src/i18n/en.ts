@@ -37,6 +37,9 @@ const en: typeof ru = {
     audio: 'Audio',
     monitor: 'Monitor',
   },
+  engine: {
+    beat: 'Beat',
+  },
   toolbar: {
     group: 'Show actions',
     apply: 'Apply show (Ctrl+S)',

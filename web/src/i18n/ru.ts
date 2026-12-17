@@ -35,6 +35,9 @@ export default {
     audio: 'Звук',
     monitor: 'Монитор',
   },
+  engine: {
+    beat: 'Доля',
+  },
   toolbar: {
     group: 'Действия шоу',
     apply: 'Применить шоу (Ctrl+S)',

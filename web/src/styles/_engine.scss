@@ -75,8 +75,17 @@
   &__meta-key { color: #b9bcc2; }
   &__meta-pitch { color: #b9bcc2; }
 
-  &__meta-slip {
+  &__meta-beat {
     margin-left: auto;
+    padding: 1px 8px;
+    border: 1px solid #2c2f38;
+    border-radius: 4px;
+    font-size: 11px;
+    color: #d6d8dc;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__meta-slip {
     padding: 1px 8px;
     border: 1px solid #2c2f38;
     border-radius: 4px;
