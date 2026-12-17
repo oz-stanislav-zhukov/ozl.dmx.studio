@@ -81,6 +81,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import './AudioPanel.scss'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import UISelect from '../../shared/ui/UISelect.vue'
 import UIInputNumber from '../../shared/ui/UIInputNumber.vue'
@@ -117,12 +118,3 @@ const styleOptions = computed(() => [
   { value: 'ambient', label: t('audio.styleAmbient') },
 ])
 </script>
-
-<style scoped>
-.section-note {
-  margin: 4px 2px 0;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--color-text-secondary);
-}
-</style>

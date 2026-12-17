@@ -1,0 +1,10 @@
+.show-program__note {
+  margin: 6px 2px 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+
+.show-program__note--warn {
+  color: var(--color-warning, var(--color-text-secondary));
+}

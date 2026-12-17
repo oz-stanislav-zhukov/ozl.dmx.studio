@@ -49,6 +49,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import './ShowToolbar.scss'
 import { useShowStore } from '../stores/show'
 
 const { t } = useI18n()
@@ -62,20 +63,3 @@ async function run(action: () => Promise<void>) {
   try { await action() } catch { /* Store presents the failure. */ }
 }
 </script>
-
-<style scoped>
-.show-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-chrome-bg);
-}
-.show-toolbar .bi { font-size: 14px; }
-/* Blackout stays red in every theme, both idle and hover. */
-.show-toolbar__blackout {
-  color: var(--color-error-text);
-  border-color: var(--color-error-border);
-}
-</style>

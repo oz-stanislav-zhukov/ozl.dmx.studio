@@ -1,0 +1,16 @@
+.show-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-chrome-bg);
+}
+
+.show-toolbar .bi { font-size: 14px; }
+
+/* Blackout stays red in every theme, both idle and hover. */
+.show-toolbar__blackout {
+  color: var(--color-error-text);
+  border-color: var(--color-error-border);
+}

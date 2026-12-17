@@ -52,6 +52,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import './ShowProgram.scss'
 import UISelect from '../../shared/ui/UISelect.vue'
 import UISlider from '../../shared/ui/UISlider.vue'
 import UISwitch from '../../shared/ui/UISwitch.vue'
@@ -115,15 +116,3 @@ const stageText = computed(() => {
 // Concise reminder shown only while an effect opt-in is on.
 const armed = computed(() => lasersModel.value || ledStrobeModel.value || yellowStrobeModel.value)
 </script>
-
-<style scoped>
-.show-program__note {
-  margin: 6px 2px 0;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--color-text-secondary);
-}
-.show-program__note--warn {
-  color: var(--color-warning, var(--color-text-secondary));
-}
-</style>

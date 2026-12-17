@@ -105,6 +105,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import './ConnectionSettings.scss'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import UIInput from '../../shared/ui/UIInput.vue'
@@ -241,7 +242,3 @@ async function copyPath() {
   copyTimer = setTimeout(() => { copied.value = false }, 1500)
 }
 </script>
-
-<style lang="scss">
-@use './connection-styles.scss' as *;
-</style>

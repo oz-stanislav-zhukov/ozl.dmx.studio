@@ -149,6 +149,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import './SettingsModal.scss'
 import UIModal from '../../shared/ui/UIModal.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import UISelect from '../../shared/ui/UISelect.vue'
@@ -231,46 +232,3 @@ watch(() => props.open, (open) => {
   if (open) active.value = props.initialSection ?? 'appearance'
 })
 </script>
-
-<style scoped>
-.settings-apply {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border, transparent);
-}
-.settings-apply__btn {
-  height: 30px;
-  padding: 0 12px;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--color-text);
-  background: var(--color-block);
-  border: 1px solid var(--color-border, rgba(128, 128, 128, 0.35));
-  border-radius: 7px;
-  cursor: pointer;
-  transition: .2s;
-}
-.settings-apply__btn:hover:enabled {
-  transition: 0s;
-  background: color-mix(in srgb, var(--color-text) 8%, var(--color-block));
-}
-.settings-apply__btn:active:enabled {
-  transition: 0s;
-  transform: scale(.98);
-}
-.settings-apply__btn:disabled {
-  opacity: .5;
-  cursor: default;
-}
-.settings-apply__btn:focus-visible {
-  outline: 2px solid var(--color-accent, currentColor);
-  outline-offset: 1px;
-}
-.settings-apply__hint {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-</style>

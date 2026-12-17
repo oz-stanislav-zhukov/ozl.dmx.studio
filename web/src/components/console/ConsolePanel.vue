@@ -144,6 +144,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import './ConsolePanel.scss'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import UISelect from '../../shared/ui/UISelect.vue'
 import UIInputNumber from '../../shared/ui/UIInputNumber.vue'
@@ -210,7 +211,3 @@ onBeforeUnmount(() => {
   if (smokeHeld.value) smokeRelease()
 })
 </script>
-
-<style scoped>
-.color-chip { display:inline-block; width:16px; height:16px; border-radius:4px; border:1px solid var(--color-border-strong); }
-</style>
