@@ -32,17 +32,15 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UIIcon from '../shared/ui/UIIcon.vue'
-import { useAppearanceStore } from '../stores/appearance'
 
 defineProps<{ active: string }>()
 defineEmits<{ select: [id: string]; settings: [] }>()
 
 const { t } = useI18n()
-const appearance = useAppearanceStore()
 
 // Single section selector; Overview is the default entry.
 const items = computed(() => [
-  ...(appearance.engineos ? [{ id: 'engineos', label: t('panels.engineOs'), icon: 'vinyl' }] : []),
+  { id: 'engineos', label: t('panels.engineOs'), icon: 'vinyl' },
   { id: 'overview', label: t('panels.overview'), icon: 'speedometer2' },
   { id: 'console', label: t('panels.console'), icon: 'sliders' },
   { id: 'fixtures', label: t('panels.fixtures'), icon: 'lamp' },

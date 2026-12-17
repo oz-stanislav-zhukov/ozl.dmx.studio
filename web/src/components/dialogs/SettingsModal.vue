@@ -93,7 +93,7 @@
               <tr><td>{{ t('shortcuts.apply') }}</td><td><span class="kbd">Ctrl+S</span></td></tr>
               <tr><td>{{ t('shortcuts.settings') }}</td><td><span class="kbd">Ctrl+,</span></td></tr>
               <tr><td>{{ t('shortcuts.rail') }}</td><td><span class="kbd">Ctrl+B</span></td></tr>
-              <tr><td>{{ t('shortcuts.engineos') }}</td><td><span class="kbd">Ctrl+Shift+B</span> <span class="kbd">Ctrl+Alt+B</span></td></tr>
+              <tr><td>{{ t('shortcuts.menubar') }}</td><td><span class="kbd">Ctrl+Shift+B</span> <span class="kbd">Ctrl+Alt+B</span></td></tr>
               <tr><td>{{ t('shortcuts.statusbar') }}</td><td><span class="kbd">View</span></td></tr>
               <tr><td>{{ t('shortcuts.shortcuts') }}</td><td><span class="kbd">?</span></td></tr>
               <tr><td>{{ t('shortcuts.escape') }}</td><td><span class="kbd">Esc</span></td></tr>

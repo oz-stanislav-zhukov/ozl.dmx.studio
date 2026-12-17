@@ -1,10 +1,11 @@
 <template>
   <div class="app" :style="shellStyle">
     <MenuBar
+      v-if="appearance.menubar"
       :sidebar="appearance.sidebar"
       :rail="appearance.rail"
       :statusbar="appearance.statusbar"
-      :engineos="appearance.engineos"
+      :menubar="appearance.menubar"
       :active="activePanel"
       @action="onMenuAction"
     />
@@ -101,9 +102,9 @@ const profileFileInput = ref<HTMLInputElement | null>(null)
     const cols = three ? 'auto auto minmax(0, 1fr)' : (appearance.rail ? 'auto 1fr' : '1fr')
     const mid = three ? 'rail sidebar main' : (appearance.rail ? 'rail main' : 'main main')
     const head = three ? 'menubar menubar menubar' : 'menubar menubar'
-    const rows = ['34px', 'minmax(0, 1fr)', ...(appearance.statusbar ? ['24px'] : [])].join(' ')
+    const rows = [appearance.menubar ? '34px' : '', 'minmax(0, 1fr)', ...(appearance.statusbar ? ['24px'] : [])].filter(Boolean).join(' ')
     const foot = appearance.statusbar ? (three ? 'status status status' : 'status status') : ''
-    const areas = [head, mid, ...(foot ? [foot] : [])].map(row => `'${row}'`).join(' ')
+    const areas = [appearance.menubar ? head : '', mid, ...(foot ? [foot] : [])].filter(Boolean).map(row => `'${row}'`).join(' ')
     return { gridTemplateColumns: cols, gridTemplateRows: rows, gridTemplateAreas: areas }
   })
 
@@ -189,10 +190,7 @@ function onMenuAction(action: string) {
     case 'sidebar': appearance.sidebar = !appearance.sidebar; break
     case 'rail': appearance.rail = !appearance.rail; break
     case 'statusbar': appearance.statusbar = !appearance.statusbar; break
-    case 'engineosToggle':
-      appearance.engineos = !appearance.engineos
-      if (!appearance.engineos && activePanel.value === 'engineos') selectPanel('overview')
-      break
+    case 'menubar': appearance.menubar = !appearance.menubar; break
     case 'shortcuts': openSettings('shortcuts'); break
     case 'about': openSettings('about'); break
     default:
@@ -205,12 +203,10 @@ function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null
   const mod = event.ctrlKey || event.metaKey
   if (mod && (event.shiftKey || event.altKey) && event.key.toLowerCase() === 'b') {
-    // Ctrl+Shift+B toggles the Engine OS page; Ctrl+Alt+B is a duplicate
-    // because browsers reserve Ctrl+Shift+B for their own bookmarks bar.
+    // Ctrl+Shift+B (or Ctrl+Alt+B) toggles the top menu bar row.
     if (target?.isContentEditable) return
     event.preventDefault()
-    appearance.engineos = !appearance.engineos
-    if (!appearance.engineos && activePanel.value === 'engineos') selectPanel('overview')
+    appearance.menubar = !appearance.menubar
     return
   }
   if (mod && event.key.toLowerCase() === 'b') {

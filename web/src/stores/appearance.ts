@@ -20,7 +20,7 @@ export interface AppearanceData {
   sidebar: boolean
   rail: boolean
   statusbar: boolean
-  engineos: boolean
+  menubar: boolean
 }
 
 const DEFAULTS: AppearanceData = {
@@ -31,7 +31,7 @@ const DEFAULTS: AppearanceData = {
   sidebar: true,
   rail: true,
   statusbar: true,
-  engineos: true,
+  menubar: true,
 }
 
 function load(): Partial<AppearanceData> {
@@ -75,7 +75,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
   const sidebar = ref<boolean>(saved.sidebar ?? DEFAULTS.sidebar)
   const rail = ref<boolean>(saved.rail ?? DEFAULTS.rail)
   const statusbar = ref<boolean>(saved.statusbar ?? DEFAULTS.statusbar)
-  const engineos = ref<boolean>(saved.engineos ?? DEFAULTS.engineos)
+  const menubar = ref<boolean>(saved.menubar ?? DEFAULTS.menubar)
 
   function current(): AppearanceData {
     return {
@@ -86,7 +86,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
       sidebar: sidebar.value,
       rail: rail.value,
       statusbar: statusbar.value,
-      engineos: engineos.value,
+      menubar: menubar.value,
     }
   }
 
@@ -98,10 +98,10 @@ export const useAppearanceStore = defineStore('appearance', () => {
     }
   }
 
-  watch([theme, lang, reduceMotion, materialClick, sidebar, rail, statusbar, engineos], () => {
+  watch([theme, lang, reduceMotion, materialClick, sidebar, rail, statusbar, menubar], () => {
     applyToDocument(current())
     persist()
   }, { immediate: true, deep: false })
 
-  return { theme, lang, reduceMotion, materialClick, sidebar, rail, statusbar, engineos }
+  return { theme, lang, reduceMotion, materialClick, sidebar, rail, statusbar, menubar }
 })
