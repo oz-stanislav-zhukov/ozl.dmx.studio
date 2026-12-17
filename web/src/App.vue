@@ -1,5 +1,5 @@
 <template>
-  <div class="app" :style="appearance.sidebar ? undefined : noSidebarStyle">
+  <div class="app" :style="shellStyle">
     <MenuBar
       :sidebar="appearance.sidebar"
       :active="activePanel"
@@ -7,7 +7,7 @@
     />
     <ActivityRail :active="activePanel" @select="selectPanel" @settings="openSettings('appearance')" />
     <SidebarTree
-      v-if="appearance.sidebar"
+      v-if="sidebarVisible"
       :selected="selectedFixture"
       @select="onFixtureSelect"
     />
@@ -48,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MenuBar from './app/MenuBar.vue'
 import ShowToolbar from './app/ShowToolbar.vue'
@@ -89,10 +89,14 @@ const toastHost = ref<InstanceType<typeof UIToastHost> | null>(null)
 const showFileInput = ref<HTMLInputElement | null>(null)
 const profileFileInput = ref<HTMLInputElement | null>(null)
 
-const noSidebarStyle = {
-  gridTemplateColumns: 'auto 1fr',
-  gridTemplateAreas: "'menubar menubar' 'rail main' 'status status'",
-}
+  // The fixture sidebar only exists on the Fixtures page; on every other
+  // panel the grid collapses to rail + main.
+  const sidebarVisible = computed(() => appearance.sidebar && activePanel.value === 'fixtures')
+
+  const shellStyle = computed(() => sidebarVisible.value ? undefined : {
+    gridTemplateColumns: 'auto 1fr',
+    gridTemplateAreas: "'menubar menubar' 'rail main' 'status status'",
+  })
 
 function selectPanel(id: string) {
   if (PANEL_IDS.includes(id as PanelId)) activePanel.value = id as PanelId
