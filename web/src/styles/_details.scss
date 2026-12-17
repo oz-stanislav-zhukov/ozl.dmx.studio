@@ -97,6 +97,11 @@
     margin-top: 12px;
   }
 
+  // Roomier rows and inner padding, settings modal only.
+  .field-row { padding: 7px 0; }
+  .show-program { padding: 8px 16px 10px; }
+  .settings-apply { padding: 10px 16px 12px; }
+
   // The connection error block keeps its own spacing from the group above.
   .conn__action-error {
     margin-top: 12px;
