@@ -39,6 +39,7 @@ const en: typeof ru = {
   },
   engine: {
     beat: 'Beat',
+    masterMix: 'Master mix',
   },
   toolbar: {
     group: 'Show actions',

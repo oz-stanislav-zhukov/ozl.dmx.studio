@@ -69,7 +69,7 @@
   &__meta-bpm {
     font-size: 17px;
     font-weight: 700;
-    color: #ff8a00;
+    color: var(--color-accent);
   }
 
   &__meta-key { color: #b9bcc2; }
@@ -89,7 +89,7 @@
     background: #2c2f38;
     transition: background .12s;
 
-    &--on { background: #ff8a00; }
+    &--on { background: var(--color-accent); }
   }
 
   &__meta-slip {
@@ -210,6 +210,46 @@
     background: #d6d8dc;
     transform: translate(-50%, -50%);
   }
+
+  &__mix {
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    background: #101116;
+    border-top: 1px solid #1d1f26;
+  }
+
+  &__mix-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  &__mix-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #d6d8dc;
+  }
+
+  &__mix-sub {
+    font-size: 11px;
+    color: #7d838d;
+  }
+
+  &__mix-empty {
+    font-size: 12px;
+    color: #7d838d;
+  }
+
+  // Master mix meters in the Engine OS dark palette.
+  .ameters__label { color: #9aa0ab; }
+  .ameters__track { background: #23252c; }
+  .ameters__track::after { background: repeating-linear-gradient(90deg, transparent 0 5px, #101116 5px 7px); }
+  .ameters__fill { background: #3f8cff; }
+  .ameters__fill--hit { background: #d9a441; }
+  .ameters__value { color: #9aa0ab; }
 
   &__status {
     grid-column: 2;

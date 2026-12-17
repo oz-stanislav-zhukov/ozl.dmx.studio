@@ -37,7 +37,7 @@
       </div>
     </section>
 
-    <section class="eos__fx">
+    <section v-if="false" class="eos__fx">
       <div class="eos__fx-group">
         <span class="eos__fx-label">EFFECT</span>
         <span class="eos__fx-value">FLEX GATE</span>
@@ -62,6 +62,15 @@
       </div>
     </section>
 
+    <section class="eos__mix">
+      <div class="eos__mix-head">
+        <span class="eos__mix-title">{{ t('engine.masterMix') }}</span>
+        <span class="eos__mix-sub">Engine master tap</span>
+      </div>
+      <AudioMeters v-if="audio" :audio="audio" />
+      <div v-else class="eos__mix-empty">{{ t('audio.unavailable') }}</div>
+    </section>
+
     <aside class="eos__status">
       <div class="eos__status-item"><UIIcon name="battery-full" :size="14" /><span>100%</span></div>
       <div class="eos__status-item eos__status-clock">{{ clock }}</div>
@@ -75,9 +84,11 @@ import { useI18n } from 'vue-i18n'
 import { useShowStore } from '../../stores/show'
 import type { DeckStatus } from '../../services/types'
 import UIIcon from '../../shared/ui/UIIcon.vue'
+import AudioMeters from '../audio/AudioMeters.vue'
 
 const show = useShowStore()
 const { t } = useI18n()
+const audio = computed(() => show.audioView)
 
 // Replica of the Engine DJ performance screen. Telemetry (BPM, position,
 // pitch, playing state) is real from the helper; the waveform shape is a
