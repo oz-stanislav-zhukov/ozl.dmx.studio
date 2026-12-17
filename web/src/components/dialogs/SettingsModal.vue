@@ -82,7 +82,6 @@
               >
                 {{ t('toolbar.apply') }}
               </button>
-              <span class="settings-apply__hint">{{ t('showProgram.applyHint') }}</span>
             </div>
           </div>
         </template>
