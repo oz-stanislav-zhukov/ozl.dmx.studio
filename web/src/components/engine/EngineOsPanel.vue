@@ -65,7 +65,6 @@
     <section class="eos__mix">
       <div class="eos__mix-head">
         <span class="eos__mix-title">{{ t('engine.masterMix') }}</span>
-        <span class="eos__mix-sub">Engine master tap</span>
       </div>
       <div v-if="audio" class="eos__mix-bars">
         <div v-for="row in mixRows" :key="row.key" class="eos__mix-row">
