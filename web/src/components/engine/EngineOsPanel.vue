@@ -1,0 +1,175 @@
+<template>
+  <div class="eos">
+    <header class="eos__top">
+      <div class="eos__top-icons">
+        <UIIcon name="list" :size="15" />
+        <UIIcon name="search" :size="15" />
+        <UIIcon name="circle-fill" :size="15" />
+        <UIIcon name="cast" :size="15" />
+        <UIIcon name="repeat" :size="15" />
+      </div>
+      <div class="eos__top-right">1 EQ&ensp;2 EQ</div>
+    </header>
+
+    <section class="eos__decks">
+      <div v-for="deck in decks" :key="deck.deck" class="eos__deck" :class="'eos__deck--' + deck.deck">
+        <div class="eos__deck-head">
+          <span class="eos__deck-dot" />
+          <span class="eos__deck-name">Deck {{ deck.deck }}</span>
+          <span class="eos__deck-state">{{ deck.playing ? 'Playing' : 'Paused' }}</span>
+        </div>
+        <div class="eos__deck-title">No Track Loaded</div>
+        <div class="eos__deck-meta">
+          <span class="eos__meta-time">{{ fmtTime(deck.positionMs) }}</span>
+          <span class="eos__meta-bpm">{{ fmtBpm(deck) }}</span>
+          <span class="eos__meta-key">--</span>
+          <span class="eos__meta-pitch">{{ fmtPitch(deck) }}</span>
+          <span class="eos__meta-slip">SLIP</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="eos__waves">
+      <div v-for="deck in decks" :key="deck.deck" class="eos__lane" :class="'eos__lane--' + deck.deck">
+        <svg class="eos__wave" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+          <g class="eos__grid">
+            <line v-for="x in gridX" :key="'g' + x" :x1="x" :x2="x" y1="0" y2="100" />
+          </g>
+          <g class="eos__bars">
+            <text v-for="b in barLabels" :key="'b' + b.x" :x="b.x" y="14">{{ b.label }}</text>
+          </g>
+          <path class="eos__wave-shape" :d="wavePath(deck.deck)" />
+          <line class="eos__playhead" x1="450" x2="450" y1="0" y2="100" />
+          <line class="eos__cue" x1="430" x2="430" y1="0" y2="100" />
+        </svg>
+      </div>
+    </section>
+
+    <section class="eos__fx">
+      <div class="eos__fx-group">
+        <span class="eos__fx-label">EFFECT</span>
+        <span class="eos__fx-value">FLEX GATE</span>
+        <span class="eos__fx-btn">-</span>
+        <span class="eos__fx-btn">+</span>
+      </div>
+      <div class="eos__fx-group">
+        <span class="eos__fx-label">BEATS</span>
+        <span class="eos__fx-value">1/2</span>
+        <span class="eos__fx-btn">-</span>
+        <span class="eos__fx-btn">+</span>
+      </div>
+      <div class="eos__fx-group">
+        <span class="eos__fx-label">PATTERN</span>
+        <span class="eos__fx-value">Straight</span>
+        <span class="eos__fx-btn">-</span>
+        <span class="eos__fx-btn">+</span>
+      </div>
+      <div class="eos__fx-group eos__fx-group--amount">
+        <span class="eos__fx-label">AMOUNT</span>
+        <span class="eos__fx-slider"><span class="eos__fx-knob" style="left: 62%" /></span>
+      </div>
+    </section>
+
+    <aside class="eos__status">
+      <div class="eos__status-item"><UIIcon name="battery-full" :size="14" /><span>100%</span></div>
+      <div class="eos__status-item"><UIIcon name="wifi-2" :size="14" /></div>
+      <div class="eos__status-item eos__status-clock">{{ clock }}</div>
+      <div class="eos__status-item"><UIIcon name="gear" :size="14" /></div>
+    </aside>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useShowStore } from '../../stores/show'
+import type { DeckStatus } from '../../services/types'
+import UIIcon from '../../shared/ui/UIIcon.vue'
+
+const show = useShowStore()
+
+// Replica of the Engine DJ performance screen. Telemetry (BPM, position,
+// pitch, playing state) is real from the helper; the waveform shape is a
+// decorative rendering, not audio data.
+const decks = computed<DeckStatus[]>(() => {
+  const live = show.status?.decks ?? []
+  const base: DeckStatus[] = [
+    { deck: 1, source: 'local', sourceId: '', master: false, lead: false, playing: false, cue: false, bpm: 0, currentBpm: 0, pitch: 0, beat: 0, positionMs: 0, stale: true, at: 0 },
+    { deck: 2, source: 'local', sourceId: '', master: false, lead: false, playing: false, cue: false, bpm: 0, currentBpm: 0, pitch: 0, beat: 0, positionMs: 0, stale: true, at: 0 },
+  ]
+  for (const d of live) {
+    const i = base.findIndex(b => b.deck === d.deck)
+    if (i >= 0) base[i] = d
+  }
+  return base
+})
+
+const gridX = Array.from({ length: 21 }, (_, i) => i * 50)
+
+const barLabels = computed(() => {
+  const beat = decks.value[0].beat || 0
+  const start = Math.max(1, Math.floor(beat / 4) - 2)
+  return Array.from({ length: 4 }, (_, i) => ({ x: 100 + i * 250, label: String(start + i) }))
+})
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const waveCache = new Map<number, string>()
+function wavePath(deck: number): string {
+  const cached = waveCache.get(deck)
+  if (cached) return cached
+  const rnd = mulberry32(deck * 7919 + 13)
+  const n = 200
+  const top: string[] = []
+  const bottom: string[] = []
+  for (let i = 0; i <= n; i++) {
+    const x = (i / n) * 1000
+    const pulse = 0.35 + 0.65 * Math.abs(Math.sin((i / n) * Math.PI * 16))
+    const amp = (6 + rnd() * 34) * pulse
+    top.push(`${x.toFixed(1)},${(50 - amp).toFixed(1)}`)
+    bottom.push(`${x.toFixed(1)},${(50 + amp * (0.6 + rnd() * 0.4)).toFixed(1)}`)
+  }
+  const d = `M${top.join(' L')} L${bottom.reverse().join(' L')} Z`
+  waveCache.set(deck, d)
+  return d
+}
+
+function fmtTime(ms: number): string {
+  if (!ms || ms < 0) return '-:--'
+  const total = Math.floor(ms / 1000)
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `-${m}:${String(s).padStart(2, '0')}`
+}
+
+function fmtBpm(deck: DeckStatus): string {
+  const bpm = deck.currentBpm || deck.bpm
+  return deck.stale || !bpm ? '--.--' : bpm.toFixed(2)
+}
+
+function fmtPitch(deck: DeckStatus): string {
+  return deck.stale ? '0.00%' : `${deck.pitch >= 0 ? '+' : ''}${deck.pitch.toFixed(2)}%`
+}
+
+const clock = ref('')
+let clockTimer: ReturnType<typeof setInterval> | undefined
+function tickClock() {
+  const d = new Date()
+  let h = d.getHours()
+  const ampm = h >= 12 ? 'PM' : 'AM'
+  h = h % 12 || 12
+  clock.value = `${h}:${String(d.getMinutes()).padStart(2, '0')} ${ampm}`
+}
+onMounted(() => {
+  tickClock()
+  clockTimer = setInterval(tickClock, 15000)
+})
+onBeforeUnmount(() => clearInterval(clockTimer))
+</script>

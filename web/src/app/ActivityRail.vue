@@ -40,6 +40,7 @@ const { t } = useI18n()
 
 // Single section selector; Overview is the default entry.
 const items = computed(() => [
+  { id: 'engineos', label: t('panels.engineOs'), icon: 'vinyl' },
   { id: 'overview', label: t('panels.overview'), icon: 'speedometer2' },
   { id: 'console', label: t('panels.console'), icon: 'sliders' },
   { id: 'fixtures', label: t('panels.fixtures'), icon: 'lamp' },

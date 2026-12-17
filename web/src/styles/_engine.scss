@@ -1,0 +1,244 @@
+// Engine OS replica: Engine DJ performance screen look on the MixStream Pro Go.
+.eos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  grid-template-rows: 34px auto minmax(0, 1fr) 84px;
+  height: 100%;
+  min-height: 420px;
+  background: #0b0c0f;
+  color: #e8e8ea;
+  border-radius: 6px;
+  overflow: hidden;
+
+  &__top {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: #101116;
+    border-bottom: 1px solid #1d1f26;
+    color: #9aa0ab;
+  }
+
+  &__top-icons {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  &__top-right {
+    font-size: 11px;
+    letter-spacing: .04em;
+    color: #7d838d;
+  }
+
+  &__decks {
+    grid-column: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: #1d1f26;
+  }
+
+  &__deck {
+    padding: 8px 12px;
+    background: #0b0c0f;
+    border-left: 3px solid transparent;
+
+    &--1 { border-left-color: #8ae234; }
+    &--2 { border-left-color: #3f8cff; }
+  }
+
+  &__deck-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: #9aa0ab;
+  }
+
+  &__deck-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3a3d45;
+
+    .eos__deck--1 & { background: #8ae234; }
+    .eos__deck--2 & { background: #3f8cff; }
+  }
+
+  &__deck-state { margin-left: auto; }
+
+  &__deck-title {
+    margin: 4px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #d6d8dc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__deck-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    font-size: 12px;
+  }
+
+  &__meta-time { color: #b9bcc2; }
+
+  &__meta-bpm {
+    font-size: 17px;
+    font-weight: 700;
+    color: #ff8a00;
+  }
+
+  &__meta-key { color: #b9bcc2; }
+  &__meta-pitch { color: #b9bcc2; }
+
+  &__meta-slip {
+    margin-left: auto;
+    padding: 1px 8px;
+    border: 1px solid #2c2f38;
+    border-radius: 4px;
+    font-size: 10px;
+    color: #8ae234;
+  }
+
+  &__waves {
+    grid-column: 1;
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    gap: 1px;
+    background: #1d1f26;
+    min-height: 0;
+  }
+
+  &__lane {
+    background: #0b0c0f;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &__wave {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  &__grid line {
+    stroke: #1a1c22;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &__bars text {
+    fill: #6d727c;
+    font-size: 11px;
+  }
+
+  &__wave-shape {
+    .eos__lane--1 & { fill: rgba(138, 226, 52, .75); }
+    .eos__lane--2 & { fill: rgba(63, 140, 255, .7); }
+  }
+
+  &__playhead {
+    stroke: #ffffff;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &__cue {
+    stroke: #ff3b30;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &__fx {
+    grid-column: 1;
+    display: flex;
+    align-items: stretch;
+    gap: 1px;
+    background: #1d1f26;
+    border-top: 1px solid #1d1f26;
+  }
+
+  &__fx-group {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    background: #101116;
+
+    &--amount { flex: 1.4; }
+  }
+
+  &__fx-label {
+    font-size: 10px;
+    letter-spacing: .08em;
+    color: #7d838d;
+  }
+
+  &__fx-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: #d6d8dc;
+  }
+
+  &__fx-btn {
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #2c2f38;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #b9bcc2;
+    background: #171921;
+  }
+
+  &__fx-slider {
+    position: relative;
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: #2c2f38;
+  }
+
+  &__fx-knob {
+    position: absolute;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #d6d8dc;
+    transform: translate(-50%, -50%);
+  }
+
+  &__status {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 0;
+    background: #101116;
+    border-left: 1px solid #1d1f26;
+    color: #9aa0ab;
+  }
+
+  &__status-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 10px;
+  }
+
+  &__status-clock { font-size: 11px; color: #d6d8dc; }
+}

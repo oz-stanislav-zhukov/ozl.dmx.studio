@@ -27,6 +27,7 @@ export default {
     about: 'О программе',
   },
   panels: {
+    engineOs: 'Engine OS',
     overview: 'Обзор',
     console: 'Пульт',
     fixtures: 'Приборы',

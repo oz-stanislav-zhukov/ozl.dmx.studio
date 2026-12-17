@@ -14,7 +14,8 @@
     <main class="main">
       <ShowToolbar />
       <div class="main__body">
-        <OverviewPanel v-if="activePanel === 'overview'" />
+        <EngineOsPanel v-if="activePanel === 'engineos'" />
+        <OverviewPanel v-else-if="activePanel === 'overview'" />
         <ConsolePanel v-else-if="activePanel === 'console'" />
         <FixturesPanel v-else-if="activePanel === 'fixtures'" :selected="selectedFixture" @select="selectedFixture = $event" />
         <OutputsPanel v-else-if="activePanel === 'outputs'" @edit-json="openJson('outputs')" />
@@ -56,6 +57,7 @@ import ActivityRail from './app/ActivityRail.vue'
 import SidebarTree from './app/SidebarTree.vue'
 import StatusBar from './app/StatusBar.vue'
 import OverviewPanel from './components/overview/OverviewPanel.vue'
+import EngineOsPanel from './components/engine/EngineOsPanel.vue'
 import ConsolePanel from './components/console/ConsolePanel.vue'
 import FixturesPanel from './components/fixtures/FixturesPanel.vue'
 import OutputsPanel from './components/outputs/OutputsPanel.vue'
@@ -67,14 +69,14 @@ import UIToastHost, { type ToastItem } from './shared/ui/UIToastHost.vue'
 import { useShowStore } from './stores/show'
 import { useAppearanceStore, type LangId } from './stores/appearance'
 
-type PanelId = 'overview' | 'console' | 'fixtures' | 'outputs' | 'audio' | 'monitor'
+type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'outputs' | 'audio' | 'monitor'
 type SettingsSection = 'appearance' | 'effects' | 'shortcuts' | 'connection' | 'about'
 
 const { t } = useI18n()
 const show = useShowStore()
 const appearance = useAppearanceStore()
 
-const PANEL_IDS: PanelId[] = ['overview', 'console', 'fixtures', 'outputs', 'audio', 'monitor']
+const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'outputs', 'audio', 'monitor']
 
 // The activity rail is the single section selector; Overview is the default.
 const activePanel = ref<PanelId>('overview')

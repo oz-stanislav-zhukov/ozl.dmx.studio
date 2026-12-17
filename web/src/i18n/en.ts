@@ -29,6 +29,7 @@ const en: typeof ru = {
     about: 'About',
   },
   panels: {
+    engineOs: 'Engine OS',
     overview: 'Overview',
     console: 'Console',
     fixtures: 'Fixtures',
