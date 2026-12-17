@@ -37,7 +37,7 @@
       </div>
     </section>
 
-    <section v-if="false" class="eos__fx">
+    <section v-if="bottomPanel === 'fx'" class="eos__fx">
       <div class="eos__fx-group">
         <span class="eos__fx-label">EFFECT</span>
         <span class="eos__fx-value">FLEX GATE</span>
@@ -62,7 +62,7 @@
       </div>
     </section>
 
-    <section class="eos__mix">
+    <section v-if="bottomPanel === 'mix'" class="eos__mix">
       <div class="eos__mix-head">
         <span class="eos__mix-title">{{ t('engine.masterMix') }}</span>
       </div>
@@ -90,6 +90,31 @@
     </section>
 
     <aside class="eos__status">
+      <button
+        type="button"
+        class="eos__status-btn"
+        :class="{ 'eos__status-btn--on': bottomPanel === 'fx' }"
+        :aria-label="t('engine.effects')"
+        :aria-pressed="bottomPanel === 'fx'"
+        v-tippy="{ content: t('engine.effects'), theme: 'ozl', placement: 'left' }"
+        v-ui-interaction
+        @click="bottomPanel = bottomPanel === 'fx' ? 'none' : 'fx'"
+      >
+        <UIIcon name="sliders" :size="14" />
+      </button>
+      <button
+        type="button"
+        class="eos__status-btn"
+        :class="{ 'eos__status-btn--on': bottomPanel === 'mix' }"
+        :aria-label="t('engine.masterMix')"
+        :aria-pressed="bottomPanel === 'mix'"
+        v-tippy="{ content: t('engine.masterMix'), theme: 'ozl', placement: 'left' }"
+        v-ui-interaction
+        @click="bottomPanel = bottomPanel === 'mix' ? 'none' : 'mix'"
+      >
+        <UIIcon name="activity" :size="14" />
+      </button>
+      <div class="eos__status-spacer" />
       <div class="eos__status-item"><UIIcon name="battery-full" :size="14" /><span>100%</span></div>
       <div class="eos__status-item eos__status-clock">{{ clock }}</div>
     </aside>
@@ -106,6 +131,9 @@ import UIIcon from '../../shared/ui/UIIcon.vue'
 const show = useShowStore()
 const { t } = useI18n()
 const audio = computed(() => show.audioView)
+
+// Bottom panel toggle: effects rack, master mix, or nothing.
+const bottomPanel = ref<'none' | 'fx' | 'mix'>('mix')
 
 // Engine OS style master mix: continuous progress bars, real helper values.
 type MixRow = { key: 'level' | 'bass' | 'mid' | 'high' | 'hit'; label: string; hit?: boolean }

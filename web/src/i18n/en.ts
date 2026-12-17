@@ -40,6 +40,7 @@ const en: typeof ru = {
   engine: {
     beat: 'Beat',
     masterMix: 'Master mix',
+    effects: 'Effects',
   },
   toolbar: {
     group: 'Show actions',

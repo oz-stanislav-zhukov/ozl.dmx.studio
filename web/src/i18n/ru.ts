@@ -38,6 +38,7 @@ export default {
   engine: {
     beat: 'Доля',
     masterMix: 'Мастер-микс',
+    effects: 'Эффекты',
   },
   toolbar: {
     group: 'Действия шоу',
