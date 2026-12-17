@@ -70,6 +70,8 @@ interface MenuItem {
 const props = defineProps<{
   sidebar: boolean
   rail: boolean
+  statusbar: boolean
+  engineos: boolean
   active: string
 }>()
 
@@ -108,6 +110,8 @@ const menus = computed(() => [
     items: [
       { id: 'sidebar', label: t('menu.sidebar'), icon: 'split', check: props.sidebar },
       { id: 'rail', label: t('menu.rail'), icon: 'layout-sidebar', check: props.rail },
+      { id: 'statusbar', label: t('menu.statusbar'), icon: 'layout-bottom', check: props.statusbar },
+      { id: 'engineosToggle', label: t('panels.engineOs'), icon: 'vinyl', check: props.engineos },
       '-',
       ...PANEL_IDS.map(id => ({
         id: `panel:${id}`,

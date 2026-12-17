@@ -26,6 +26,8 @@ const en: typeof ru = {
     settings: 'Settings',
     sidebar: 'Sidebar',
     rail: 'Navigation rail',
+    statusbar: 'Status bar',
+    menubar: 'Top bar',
     shortcuts: 'Keyboard shortcuts',
     about: 'About',
   },
@@ -312,6 +314,9 @@ const en: typeof ru = {
     settings: 'Open settings',
     shortcuts: 'This help',
     sidebar: 'Sidebar',
+    rail: 'Navigation rail',
+    engineos: 'Engine OS page',
+    statusbar: 'Status bar',
     escape: 'Close dialog or menu',
   },
   showProgram: {

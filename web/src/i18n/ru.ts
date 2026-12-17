@@ -24,6 +24,8 @@ export default {
     settings: 'Настройки',
     sidebar: 'Боковая панель',
     rail: 'Панель навигации',
+    statusbar: 'Строка состояния',
+    menubar: 'Верхняя панель',
     shortcuts: 'Горячие клавиши',
     about: 'О программе',
   },
@@ -310,6 +312,9 @@ export default {
     settings: 'Открыть настройки',
     shortcuts: 'Эта справка',
     sidebar: 'Боковая панель',
+    rail: 'Панель навигации',
+    engineos: 'Страница Engine OS',
+    statusbar: 'Строка состояния',
     escape: 'Закрыть окно или меню',
   },
   showProgram: {
