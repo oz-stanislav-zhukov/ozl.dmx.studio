@@ -19,6 +19,7 @@
         </button>
       </div>
     </nav>
+    <ShowToolbar />
 
     <!-- Panel is teleported to body: never clipped by menubar overflow. -->
     <Teleport to="body">
@@ -54,6 +55,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UIIcon from '../shared/ui/UIIcon.vue'
+import ShowToolbar from './ShowToolbar.vue'
 
 type PanelId = 'overview' | 'console' | 'fixtures' | 'outputs' | 'audio' | 'monitor'
 

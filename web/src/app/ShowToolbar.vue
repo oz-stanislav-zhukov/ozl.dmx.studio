@@ -13,7 +13,7 @@
     </button>
     <button
       type="button"
-      class="ui-button ui-button--icon"
+      class="ui-button ui-button--icon show-toolbar__play"
       v-ui-interaction
       :disabled="!show.connected || show.busy"
       :aria-label="t('toolbar.start')"

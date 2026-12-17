@@ -1,16 +1,29 @@
 .show-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-chrome-bg);
+  margin-left: auto;
+  padding: 0 10px;
 }
 
 .show-toolbar .bi { font-size: 14px; }
 
+/* Borderless toolbar buttons in the menu bar. */
+.show-toolbar .ui-button {
+  border-color: transparent;
+  background: transparent;
+}
+
+.show-toolbar .ui-button:hover:not(:disabled) {
+  background: var(--ui-button-hover-bg);
+}
+
+/* Play stays green in every theme. */
+.show-toolbar__play {
+  color: var(--color-action-run, #3fb950);
+}
+
 /* Blackout stays red in every theme, both idle and hover. */
 .show-toolbar__blackout {
   color: var(--color-error-text);
-  border-color: var(--color-error-border);
 }

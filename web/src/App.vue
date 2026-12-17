@@ -12,7 +12,6 @@
       @select="onFixtureSelect"
     />
     <main class="main">
-      <ShowToolbar />
       <div class="main__body">
         <EngineOsPanel v-if="activePanel === 'engineos'" />
         <OverviewPanel v-else-if="activePanel === 'overview'" />
@@ -52,7 +51,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MenuBar from './app/MenuBar.vue'
-import ShowToolbar from './app/ShowToolbar.vue'
 import ActivityRail from './app/ActivityRail.vue'
 import SidebarTree from './app/SidebarTree.vue'
 import StatusBar from './app/StatusBar.vue'
