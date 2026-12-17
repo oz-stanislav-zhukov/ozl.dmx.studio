@@ -10,13 +10,15 @@
   justify-content: center;
   padding: v.$space-8;
 
-  &[data-state='open'] { animation: ui-modal-in .18s ease-out; }
-  &[data-state='closing'] { animation: ui-modal-out .16s ease-in forwards; }
+  // The layer itself is static; only the dialog panel animates.
+  &[data-state='open'] .ui-modal { animation: ui-modal-in .18s ease-out; }
+  &[data-state='closing'] .ui-modal { animation: ui-modal-out .16s ease-in forwards; }
 
   .ui-modal-backdrop {
     position: absolute;
     inset: 0;
     background: var(--color-overlay);
+    backdrop-filter: blur(3px);
   }
 }
 
