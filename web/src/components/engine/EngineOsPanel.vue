@@ -13,7 +13,9 @@
           <span class="eos__meta-bpm">{{ fmtBpm(deck) }}</span>
           <span class="eos__meta-key">--</span>
           <span class="eos__meta-pitch">{{ fmtPitch(deck) }}</span>
-          <span class="eos__meta-beat" :title="t('engine.beat')">{{ beatLabel(deck) }}</span>
+          <span class="eos__meta-beat" :title="t('engine.beat')">
+            <span v-for="n in 4" :key="n" class="eos__beat-tick" :class="{ 'eos__beat-tick--on': beatTick(deck) === n }" />
+          </span>
           <span class="eos__meta-slip">SLIP</span>
         </div>
       </div>
@@ -106,10 +108,9 @@ const barLabels = computed(() => {
   return Array.from({ length: 4 }, (_, i) => ({ x: 100 + i * 250, label: String(start + i) }))
 })
 
-function beatLabel(deck: DeckStatus): string {
-  if (deck.stale || !deck.beat) return '--'
-  const beat = Math.floor(deck.beat)
-  return `${Math.floor(beat / 4) + 1}.${(beat % 4) + 1}`
+function beatTick(deck: DeckStatus): number {
+  if (deck.stale || !deck.beat) return 0
+  return (Math.floor(deck.beat) % 4) + 1
 }
 
 function mulberry32(seed: number) {

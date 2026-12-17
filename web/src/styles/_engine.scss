@@ -77,12 +77,19 @@
 
   &__meta-beat {
     margin-left: auto;
-    padding: 1px 8px;
-    border: 1px solid #2c2f38;
-    border-radius: 4px;
-    font-size: 11px;
-    color: #d6d8dc;
-    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  &__beat-tick {
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+    background: #2c2f38;
+    transition: background .12s;
+
+    &--on { background: #ff8a00; }
   }
 
   &__meta-slip {
