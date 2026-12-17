@@ -1,0 +1,417 @@
+.PanelPage{
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  z-index: 1;
+
+  @media (width <= $content-tablet-max-width){
+    
+  }
+
+  @media (width <= $content-mobile-middle-width){
+    
+  }
+
+  &.full{
+    .PanelContent:not(.full){
+      max-width: 800px;
+    }
+  }
+
+  .Body{
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    gap: 0;
+    padding-bottom: 0;
+    display: flex;
+    flex-direction: row;
+    position: relative;
+
+    @media (width <= $content-mobile-max-width){
+      flex-direction: column;
+    }
+
+    .Content{
+      gap: 0;
+      min-width: 400px;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-gutter: stable;
+      background-color: var(--color-panel-block);
+      flex-grow: 1;
+
+      
+      @media (width <= 400px){
+        min-width: 200px;
+      }
+    }
+
+    .SidePanel{
+      gap: 0;
+      max-width: 500px;
+      position: relative;
+      transition: .3s;
+
+      &.hide{
+        max-width: 0px;
+      }
+    }
+  }
+
+  .FailSection{
+    padding: 20px 0;
+  }
+
+  .PanelContent{
+    gap: 15px;
+    width: 100%;
+    min-height: calc(100% - 70px);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+
+    &:not(.full){
+      max-width: 800px;
+    }
+  }
+}
+
+.AppContent.panel > .PanelPage{
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+.PanelPage > .Body > .Content{
+  > .PanelHeader{ flex: none; }
+
+  &:has(> :is(.CheckPanel, .NotifyPanel, .AuditPanel, .TrapPanel, .ChatPanel)){
+    overflow: hidden;
+  }
+
+  > :is(.CheckPanel, .NotifyPanel, .AuditPanel, .TrapPanel, .ChatPanel){
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  > .NotifyPanel > .NotifyList{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+
+    > .NotifyList__toolbar{ flex: none; }
+    > .VirtualCursorList{ flex: 1 1 0; min-height: 0; }
+  }
+}
+
+.PanelHeader{
+  top: 0;
+  width: 100%;
+  padding: 10px 0;
+  position: sticky;
+  user-select: none;
+  display: flex;
+  z-index: 10;
+
+  &.blur{
+    background-color: var(--color-panel-header-blur);
+    border-bottom: var(--color-panel-header-blur-border);
+    backdrop-filter: saturate(280%) blur(40px);
+  }
+
+  &:not(.blur){
+    background-color: var(--color-panel-header);
+    border-bottom: var(--color-panel-header-border);
+  }
+
+  &__wrap{
+    gap: 15px;
+    height: 100%;
+    width: 100%;
+    padding: 5px 15px 5px 15px;
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    min-height: 50px;
+    flex-grow: 1;
+    position: relative;
+    overflow-x: auto;
+    overflow-y: hidden;
+
+    > .menu{
+      cursor: pointer;
+      padding: 6px;
+      border: 0;
+      font: inherit;
+      line-height: 1;
+      border-radius: 6px;
+      color: var(--color-accent);
+      background-color: var(--color-button);
+      transition: .2s;
+
+      &:hover{
+        transition: 0s;
+        background-color: var(--color-button-hover);
+      }
+
+      &:active{
+        transition: 0s;
+        scale: .95;
+      }
+
+      &:focus-visible{
+        outline: 2px solid var(--color-accent);
+        outline-offset: 1px;
+      }
+    }
+
+    > .meta{
+      gap: 4px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      margin-right: 50px;
+      flex-grow: 1;
+
+      &:has(.text){
+        .title{
+          font-size: 16px;
+        }
+      }
+
+      .title{
+        font-size: 18px;
+        font-weight: 500;
+        color: var(--color-header-text);
+        white-space: nowrap;
+        line-height: 1.2;
+      }
+  
+      .text{
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--color-text-selected);
+        white-space: nowrap;
+        line-height: 1.2;
+
+        @media (width <= 1400px){
+          display: none;
+        }
+      }
+    }
+
+    > .slot{
+      gap: 5px;
+      display: flex;
+      align-items: center;
+      flex-direction: row;
+
+      .Button p{
+        @media (max-width: $header-mobile-menu-full-width){
+          display: none;
+        }
+      }
+    }
+
+    &::-webkit-scrollbar {
+      height: 4px;
+      width: 4px;
+      min-width: 4px;
+      min-height: 4px;
+    }
+  }
+}
+
+@import "./SidePanels.scss";
+
+.PanelTabs {
+  gap: 5px;
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+  min-height: 38px;
+  width: fit-content;
+  width: -moz-fit-content;
+  background: var(--color-block);
+  overflow: hidden;
+  border-radius: 8px;
+  padding: 5px;
+  outline: none;
+  -moz-user-select: none;
+  user-select: none;
+
+  &__viewport {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: inherit;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    translate: 0 0;
+    transition: translate .2s ease;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  &__content {
+    display: flex;
+    width: max-content;
+    min-width: 100%;
+    gap: inherit;
+  }
+
+  &__scroll {
+    position: absolute;
+    top: var(--panel-tabs-control-top, 50%);
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--color-block-border);
+    border-radius: 6px;
+    background: var(--color-block);
+    color: var(--color-text-secondary);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 16%);
+    font-size: 13px;
+    cursor: pointer;
+    transform: translateY(-50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease, background-color .2s ease, color .2s ease;
+
+    &--back { left: 5px; }
+    &--forward { right: 5px; }
+
+    &:disabled {
+      visibility: hidden;
+    }
+  }
+
+  &__tab:focus-visible,
+  &__scroll:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  &:has(:focus-visible) &__scroll:not(:disabled) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover &__scroll:not(:disabled) {
+      opacity: 1;
+      pointer-events: auto;
+      transition-duration: 0s;
+    }
+
+    &__scroll:not(:disabled):hover {
+      background: var(--color-block-hover);
+      color: var(--color-accent);
+      transition-duration: 0s;
+    }
+
+    &:has(.PanelTabs__scroll--back:not(:disabled):hover) &__viewport {
+      translate: 4px 0;
+    }
+
+    &:has(.PanelTabs__scroll--forward:not(:disabled):hover) &__viewport {
+      translate: -4px 0;
+    }
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    &__scroll:not(:disabled) {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__viewport,
+    &__scroll {
+      transition: none;
+    }
+
+    &__viewport {
+      translate: none !important;
+    }
+  }
+
+  &__tab {
+    cursor: pointer;
+    min-width: 96px;
+    min-height: 28px;
+    flex: 0 0 auto;
+    padding: 6px 16px;
+    border: 0;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    position: relative;
+    background: transparent;
+    transition: .2s;
+
+    &:hover {
+      background: var(--color-block-hover);
+      transition: 0s;
+    }
+
+    &:active{
+      scale: .98;
+    }
+
+    &.active {
+      background: var(--color-accent);
+      color: var(--color-text-inverted);
+    }
+  }
+}
+
+// Panel chrome (buttons, icons, tabs, column headers, badges, menus, toolbars, clickable
+// list rows) is not selectable. Only what people copy is: fields, ids/nicks in detail
+// views, chat messages, report/question texts, comments and notes, logs and findings.
+// Mark further copyable spots with .is-selectable instead of per-page user-select rules.
+.PanelPage,
+.ModalContent{
+  -webkit-user-select: none;
+  user-select: none;
+
+  :is(
+    input, textarea, select, [contenteditable]:not([contenteditable="false"]),
+    code, pre, kbd, .is-selectable, .is-mono, .mono,
+    .ChatHighlightText, .ChatPanel__text,
+    .timeline .desc,
+    .comment-box span, .note > div, .note-readonly, .note-edit, .qblock > div, .quote,
+    .report-block > div > span,
+    .linked-report__text, .profile-record-card__check-text,
+    .CheckPanel__header .info .name, .CheckPanel__header .info .id,
+    .McCheckPanel__who, .McCheckPanel__finding > div, .McCheckPanel__messages .msg p,
+    .McCheckPanel__final p, .McCheckPanel__refused span,
+    .AuditPanel__text, .AuditEntryModal__json, .RccErrorModal__message, .RccErrorModal__details
+  ){
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}

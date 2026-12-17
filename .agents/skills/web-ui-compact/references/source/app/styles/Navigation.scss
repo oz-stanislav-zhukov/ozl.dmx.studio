@@ -1,0 +1,392 @@
+.AppNavigation{
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: $navigation-width;
+  height: 100%;
+  padding: 60px 10px 10px 10px;
+  transition: .2s;
+  z-index: 1000;
+  
+  background-color: var(--color-navigation);
+  border-right: 1px solid var(--color-navigation-border);
+
+  .material-click-wave{
+    color: var(--color-accent);
+  }
+    
+  @media (max-width: $navigation-mobile-bottom){
+    &.hide{
+      transform: translateY($header-height-mobile);
+    }
+  }
+
+  &.active.seload{
+    background: var(--color-navigation)!important;
+  }
+
+  &:not(.active){
+    width: 60px;
+    padding: 60px 5px 5px 5px;
+
+    .NavContent{
+      height: 100%;
+
+      .NavButton{
+        gap: 0;
+
+        p{
+          display: none;
+        }
+      }
+    }
+
+    .NavFooter{
+      display: none;
+    }
+  }
+
+  @media (max-width: $navigation-mobile-bottom){
+    top: unset;
+    bottom: 0;
+    width: 100%!important;
+
+    &:not(.blur){
+      border-top: 1px solid var(--color-navigation-border);
+    }
+
+    &.blur{
+      backdrop-filter: saturate(280%) blur(40px);
+      background-color: var(--color-navigation-blur);
+    }
+
+    &:not(.active){
+      height: 60px;
+      padding: 5px!important;
+      
+      .NavHeader{
+        display: none;
+      }
+      
+      .NavContent{
+        flex-direction: row;
+      }
+    }
+  }
+
+  .NavHeader{
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 60px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    margin-bottom: 4px;
+    z-index: 1;
+
+    &.size{
+      width: 100%;
+      aspect-ratio: 1;
+
+      @media (max-width: $navigation-mobile-bottom){
+        width: unset;
+        height: 100%;
+      }
+    }
+
+    .NavLogo{
+      width: 100%;
+      height: 100%;
+      position: relative;
+
+      img{
+        width: 40px;
+        height: 40px;
+      }
+    }
+  }
+  
+  .NavContent{
+    gap: 5px;
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    height: calc(100dvh - 160px);
+    padding-top: 4px;
+    overflow-y: auto;
+    
+    @media (max-width: $navigation-mobile-bottom){
+      height: calc(100dvh - 170px);
+      padding-top: 0;
+    }
+
+    &.mobile_space{
+      justify-content: space-evenly;
+    }
+
+    &::-webkit-scrollbar {
+      height: 0;
+      width: 0;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .NavFlexGrow{
+      flex-grow: 1;
+    }
+
+    .NavWrapper{
+      gap: 5px;
+      display: flex;
+      position: relative;
+      flex-direction: column;
+
+      .NavButton{
+        &[style*="--nav-server-color"]{
+          --color-fluent-primary: color-mix(in srgb, var(--nav-server-color) 12%, transparent);
+          --color-fluent-primary-hover: color-mix(in srgb, var(--nav-server-color) 20%, transparent);
+          --color-fluent-primary-border: var(--nav-server-color);
+          background: color-mix(in srgb, var(--nav-server-color) 7%, transparent);
+
+          &:hover{
+            background: color-mix(in srgb, var(--nav-server-color) 12%, var(--color-button-blur-hover));
+          }
+
+          .NavButton__image{
+            border-color: var(--nav-server-color);
+            box-shadow: 0 0 0 1px color-mix(in srgb, var(--nav-server-color) 35%, transparent), 0 0 14px color-mix(in srgb, var(--nav-server-color) 28%, transparent);
+          }
+        }
+      }
+    }
+  }
+
+  .NavButton{
+    &.primary{
+      color: var(--color-accent)!important;
+    }
+
+    cursor: pointer;
+    gap: 15px;
+    height: 50px;
+    min-height: 50px;
+    padding: 5px 15px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    border-radius: 10px;
+    user-select: none;
+
+    &:not(.fluent){
+      //background-color: var(--color-button-blur);
+      transition: .2s;
+
+      &:hover{
+        transition: 0s;
+        background-color: var(--color-button-blur-hover);
+      }
+    }
+
+    &:hover{
+      i{
+        transition: 0s;
+        transform: scale(1.1);
+      }
+
+      .NavButton__image{
+        transition: 0s;
+        transform: scale(1.05);
+      }
+    }
+
+    &:active{
+      i{
+        transition: 0s;
+        transform: scale(0.9);
+      }
+
+      .NavButton__image{
+        transition: 0s;
+        transform: scale(0.95);
+      }
+    }
+
+    &.ibig{
+      padding: 5px 15px 5px 10px;
+
+      .NavButton__image{
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        min-height: 30px;
+      }
+    }
+
+    i{
+      width: 20px;
+      height: 20px;
+      color: var(--color-navigation-icon);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      transition: .2s;
+    }
+
+    .NavButton__image{
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      min-height: 20px;
+      display: block;
+      object-fit: cover;
+      border-radius: 100%;
+      border: 1px solid var(--color-button-blur-hover);
+      transition: .2s;
+    }
+
+    p{
+      color: var(--color-text);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+  }
+  
+  .NavAvatar{
+    cursor: pointer;
+    gap: 15px;
+    height: 50px;
+    min-height: 50px;
+    padding: 5px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    border-radius: 10px;
+    user-select: none;
+    transition: background-color .2s ease;
+
+    &:focus-visible{
+      outline: 2px solid var(--color-text-primary);
+      outline-offset: 2px;
+    }
+
+    &.b{
+      background-color: var(--color-button-blur);
+      transition: .2s;
+
+      &:hover{
+        transition: 0s;
+        background-color: var(--color-button-blur-hover);
+
+        i{
+          transition: 0s;
+          transform: scale(1.1);
+        }
+
+        img{
+          transition: 0s;
+          border: 1px solid var(--color-accent);
+        }
+      }
+    }
+
+    i{
+      width: 20px;
+      height: 20px;
+      color: var(--color-navigation-icon);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      transition: .2s;
+    }
+
+    > i{
+      width: 40px;
+      text-align: center;
+      font-size: 28px;
+      color: var(--color-navigation-icon);
+    }
+
+    > :is(.avatar-image, img, .seload){
+      height: 100%;
+      aspect-ratio: 1;
+      border-radius: 100%;
+
+      border: 1px solid var(--color-button-blur);
+      transition: border-color .2s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine){
+      &:hover{
+        background-color: var(--color-button-blur-hover);
+        transition-duration: 0s;
+      }
+      &:hover > :is(.avatar-image, img, .seload){
+        border-color: var(--color-accent);
+        transition-duration: 0s;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      &, > :is(.avatar-image, img, .seload){ transition: none; }
+    }
+
+    p{
+      color: var(--color-text);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+  }
+
+  .NavFooter{
+    gap: 10px;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100px;
+    position: absolute;
+    padding: 10px 15px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background-color: var(--color-footer);
+    
+    @media (max-width: $navigation-mobile-bottom){
+      bottom: 0;
+    }
+
+    .NavButtons{
+      gap: 5px;
+      display: flex;
+      flex-direction: row;
+      overflow-x: auto;
+  
+      &::-webkit-scrollbar {
+        height: 0;
+        width: 0;
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .NavButton{
+        width: fit-content;
+      }
+    }
+
+    .NavCompany{
+      gap: 5px;
+      display: flex;
+      justify-content: space-between;
+
+      font-size: 11px;
+      color: var(--color-navigation-text);
+      white-space: nowrap;
+    }
+  }
+}
+
+.NavButton--update{ i{ color: var(--color-text-primary); } }

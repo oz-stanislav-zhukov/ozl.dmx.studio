@@ -1,0 +1,355 @@
+// engine/styles/components/effects/FluentEffect.scss, controls/RippleButton.scss
+// and public/engine/assets/css/themes/{dark.css,palette/emerald.css} in main.
+.company-site {
+  // Wave wrappers must never enter a control's grid when its style changes.
+  .legacy-ripple-wrap,
+  .legacy-click-wrap {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  :is(.settings-menu-item, .settings-option, .palette-option) {
+    --legacy-ripple-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    touch-action: manipulation;
+
+    &.legacy-ripple-active {
+      color: var(--text);
+    }
+
+    > :not(.legacy-ripple-wrap, .legacy-click-wrap, input) {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  .legacy-click-wave,
+  .legacy-ripple-wave {
+    position: absolute;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  .legacy-click-wave {
+    background: rgba(255, 255, 255, .2);
+  }
+
+  .presentation-controls .legacy-ripple {
+    --legacy-ripple-color: var(--accent-hover);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+
+    &.legacy-ripple-active { color: white; }
+
+    > :not(.legacy-ripple-wrap, .legacy-click-wrap) {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  .legacy-ripple-wave {
+    top: 50%;
+    left: 50%;
+    background: radial-gradient(closest-side, var(--legacy-ripple-color) 0, transparent 100%);
+    transform: translate(-50%, -50%) scale(0);
+    filter: saturate(120%);
+    transition: transform .35s ease-out, opacity .25s ease-out;
+  }
+
+  @media (max-width: 600px) {
+    .legacy-ripple-wave {
+      transition: transform .1s ease-out, opacity .1s ease-out;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .legacy-ripple-wave {
+      transition: opacity .1s ease-out;
+    }
+  }
+}
+
+:root[data-site-theme="light"] .company-site {
+  .presentation-controls .legacy-ripple {
+    --legacy-ripple-color: color-mix(in srgb, var(--accent) 28%, transparent);
+    &.legacy-ripple-active { color: var(--text); }
+  }
+  :is(.button, .exclusive-showcase-link) {
+    --legacy-ripple-color: color-mix(in srgb, var(--accent) 20%, transparent);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    touch-action: manipulation;
+
+    &::before {
+      display: none;
+    }
+
+    &.legacy-ripple-active {
+      color: var(--text);
+    }
+
+    > :not(.legacy-ripple-wrap, .legacy-click-wrap) {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  :is(.settings-menu-item, .settings-option, .palette-option) {
+    --legacy-ripple-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  .legacy-click-wave {
+    background: color-mix(in srgb, var(--theme-accent-ink, var(--text)) 16%, transparent);
+  }
+}
+
+:root[data-site-style="main"] .company-site,
+.company-site [data-company-effects] {
+  --legacy-fluent-fill: var(--color-fluent, #7a7a7a20);
+  --legacy-fluent-hover: var(--color-fluent-hover, #a7a7a730);
+  --legacy-fluent-border: var(--color-fluent-border, #7a7a7a);
+  --legacy-primary-fill: var(--color-fluent-primary, #0fbf9e20);
+  --legacy-primary-hover: var(--color-fluent-primary-hover, #0fbf9e30);
+  --legacy-primary-border: var(--color-fluent-primary-border, #0fbf9e);
+  --legacy-ripple-color: var(--color-button-primary-hover, #22d4b2);
+
+  .button,
+  .exclusive-showcase-link {
+    color: var(--color-text, var(--text));
+  }
+
+  :is(.legacy-fluent, .button, .exclusive-showcase-link, .settings-menu-item) {
+    position: relative;
+    isolation: isolate;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1px solid var(--legacy-fluent-border);
+      border-radius: inherit;
+      background-color: var(--legacy-fluent-fill);
+      pointer-events: none;
+      -webkit-mask-image: radial-gradient(circle closest-side, white, transparent);
+      mask-image: radial-gradient(circle closest-side, white, transparent);
+      -webkit-mask-origin: border-box;
+      mask-origin: border-box;
+      -webkit-mask-position: var(--legacy-mask-position, -1000px -1000px);
+      mask-position: var(--legacy-mask-position, -1000px -1000px);
+      -webkit-mask-size: var(--legacy-mask-size, 150px 150px);
+      mask-size: var(--legacy-mask-size, 150px 150px);
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+
+    &:is(.legacy-primary, .button, .exclusive-showcase-link)::before {
+      border-color: var(--legacy-primary-border);
+      background-color: var(--legacy-primary-fill);
+    }
+
+    &.legacy-fluent-no-bg::before,
+    &.legacy-fluent-only-hover::before {
+      background-color: transparent;
+    }
+
+    &.legacy-fluent-no-border::before {
+      border: 0;
+    }
+  }
+
+  :is(.legacy-ripple, .settings-trigger, .settings-close, .settings-menu-item, .settings-option, .palette-option, .hero-project-controls button, .language-trigger, .nav-trigger) {
+    isolation: isolate;
+    overflow: hidden;
+    touch-action: manipulation;
+
+    &:not(.settings-trigger, .legacy-scroll-next) {
+      position: relative;
+    }
+
+    &.legacy-ripple-active {
+      color: var(--legacy-ripple-text, white);
+      &:not(.settings-menu-item, .settings-option, .palette-option) > :not(.legacy-ripple-wrap, .legacy-click-wrap) {
+        color: inherit;
+      }
+    }
+  }
+
+  :is(.settings-menu-item, .settings-option, .palette-option) {
+    --legacy-ripple-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    &.legacy-ripple-active {
+      color: var(--text);
+    }
+    &::before {
+      display: none;
+    }
+  }
+
+  .legacy-ripple-wrap {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .legacy-click-wrap {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .legacy-click-wave {
+    position: absolute;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .2);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  :is(.legacy-ripple, .settings-trigger, .settings-close, .settings-menu-item, .settings-option, .palette-option, .hero-project-controls button, .language-trigger, .nav-trigger) > :not(.legacy-ripple-wrap, .legacy-click-wrap, input) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .legacy-ripple-wave {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100px;
+    height: 100px;
+    border-radius: 100%;
+    background: radial-gradient(closest-side, var(--legacy-ripple-color) 0, rgba(255, 255, 255, 0) 100%);
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0;
+    filter: saturate(120%);
+    will-change: transform, opacity;
+    transition: transform .35s ease-out, opacity .25s ease-out;
+    pointer-events: none;
+  }
+
+  :is(.legacy-fluent, .button, .exclusive-showcase-link, .settings-menu-item):is(:disabled, [aria-disabled="true"])::before {
+    opacity: 0;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.legacy-fluent, .button, .exclusive-showcase-link, .settings-menu-item):not(:disabled, [aria-disabled="true"]):hover::before {
+      background-color: var(--legacy-fluent-hover);
+    }
+
+    :is(.legacy-fluent.legacy-primary, .button, .exclusive-showcase-link):not(:disabled, [aria-disabled="true"]):hover::before {
+      background-color: var(--legacy-primary-hover);
+    }
+
+    .legacy-fluent.legacy-fluent-no-bg:hover::before {
+      background-color: transparent;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .legacy-ripple-wave {
+      transition: transform .1s ease-out, opacity .1s ease-out;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .legacy-ripple-wave {
+      transition: opacity .1s ease-out;
+    }
+  }
+}
+
+:root[data-site-theme][data-site-style="main"] .company-site :is(.button, .exclusive-showcase-link, .hero-scroll-next, .legacy-scroll-next) {
+  --legacy-ripple-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  color: var(--text);
+  box-shadow: none;
+  font-weight: 600;
+
+  &::before { display: none; }
+  &.legacy-ripple-active { color: var(--text); }
+  > :not(.legacy-ripple-wrap, .legacy-click-wrap) {
+    position: relative;
+    z-index: 1;
+  }
+  .bi { color: var(--accent); }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in srgb, var(--surface) 86%, transparent);
+      color: var(--text);
+      box-shadow: none;
+    }
+  }
+}
+
+// Preserve the card cue's positioning inside its hero.
+:root[data-site-theme][data-site-style="main"] .company-site .legacy-scroll-next {
+  position: absolute;
+}
+
+// The radial edge reveals the light material below it. Keep dark text across
+// the entire wave, and tint its center rather than painting a solid accent.
+:root[data-site-theme="light"][data-site-style="main"] .company-site {
+  --legacy-ripple-color: color-mix(in srgb, var(--color-button-primary-hover, var(--accent-hover)) 28%, transparent);
+
+  :is(.legacy-ripple, .settings-trigger, .settings-close, .settings-menu-item, .settings-option, .palette-option, .hero-project-controls button, .language-trigger, .nav-trigger).legacy-ripple-active {
+    color: var(--legacy-ripple-text, var(--text));
+  }
+
+  :is(.settings-menu-item, .settings-option, .palette-option) {
+    --legacy-ripple-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  .legacy-click-wave {
+    background: color-mix(in srgb, var(--theme-accent-ink, var(--text)) 16%, transparent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.button, .exclusive-showcase-link):not(:disabled, [aria-disabled="true"]):hover {
+      color: var(--text);
+      background: var(--surface);
+    }
+  }
+}
+
+// A restrained accent tint for utility controls and embedded demo panels.
+:root[data-site-theme] .company-site :is(
+  .panoramic-icon-control,
+  .language-trigger,
+  .nav-trigger,
+  .settings-trigger,
+  .settings-close,
+  .presentation-controls .legacy-ripple,
+  [data-company-effects] .legacy-ripple
+) {
+  --legacy-ripple-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  --legacy-ripple-text: var(--text);
+
+  &.legacy-ripple-active {
+    color: var(--text);
+  }
+}

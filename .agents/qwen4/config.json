@@ -1,0 +1,10 @@
+{
+  "base_url": "https://api.ritina.dev/openai/v1",
+  "model": "qwen/qwen4",
+  "reasoning_effort": "high",
+  "max_tokens": 32768,
+  "project_root": "F:\\DJ Work\\ozl.dmx.studio",
+  "skills_root": "F:/DJ Work/.agents/skills",
+  "token_file": "C:/Users/ozlig/.codex/private/dmx-qwen4/api-key.dpapi",
+  "timeout_seconds": 600
+}

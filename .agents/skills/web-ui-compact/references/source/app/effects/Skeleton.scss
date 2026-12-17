@@ -1,0 +1,20 @@
+// Loading placeholders: a page draws its skeleton from the layout of its own row and marks the bars with .sk
+// (ListSkeleton for tables, the page's own #skeleton markup for chats, drawings and so on).
+.sk{
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(100deg, var(--color-block-border, #e6e6e6) 20%, var(--color-block-hover, #f4f4f4) 50%, var(--color-block-border, #e6e6e6) 80%);
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.4s linear infinite;
+  user-select: none;
+}
+.sk-dot{ flex: none; border-radius: 50%; }
+
+@keyframes sk-shimmer{
+  to{ background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .sk{ animation: none; }
+}

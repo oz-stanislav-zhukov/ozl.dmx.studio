@@ -1,0 +1,173 @@
+.SwitchButton{
+  display: flex;
+  padding: 5px 0;
+  align-items: center;
+
+  &__wrap{
+    display: flex;
+    align-items: center;
+  }
+
+  &__label{
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    padding-right: 5px;
+    color: var(--color-text);
+    user-select: none;
+  }
+}
+
+.SwitchCard{
+  min-width: 248px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  user-select: none;
+  overflow: hidden;
+  
+  &.border{
+    border: 1px solid var(--color-switcher-hover);
+  }
+
+  &__wrap{
+    cursor: pointer;
+    gap: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--color-switcher-card);
+    padding: 10px;
+    transition: .2s;
+    
+    &:hover{
+      transition: 0s;
+      background-color: var(--color-switcher-card-hover);
+    }
+  }
+
+  &__meta{
+    gap: 5px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__title{
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--color-text);
+  }
+
+  &__text{
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--color-text-selected);
+    text-wrap: balance;
+  }
+
+  &__content{
+    gap: 5px;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--color-switcher-card);
+    
+    &:has(div){
+      border-top: 1px solid var(--color-switcher-hover);
+      padding: 15px 10px;
+    }
+
+    .min510{
+      @media (width > 650px){
+        min-width: 490px!important;
+      }
+    }
+  }
+
+  .switch-btn{
+    margin: 0;
+    min-width: 40px;
+  }
+
+  .SwitchCard{
+    border: 1px solid var(--color-switcher-hover);
+  }
+}
+
+.switch-btn{
+  display: inline-block;
+  width: 40px;
+  height: 18px;
+  border-radius: 12px;
+  background: var(--color-switcher);
+  z-index: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  position: relative;
+  margin-right: 10px;
+  transition-duration: 300ms;
+
+  &.big{
+    width: 50px;
+    height: 24px;
+    
+    i{
+      font-size: 15px;
+    }
+
+    .circle{
+      top: -3px;
+      height: 30px;
+      width: 30px;
+    }
+
+    &.switch-on{
+      .circle{ left: 22px; }
+    }
+  }
+
+  i{
+    color: white;
+    font-size: 12px;
+  }
+
+  .circle{
+    height: 20px;
+    width: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 18px;
+    background: var(--color-accent);
+    top: -1px;
+    left: 0px;
+    transition-duration: 300ms;
+    box-shadow: 0 0 10px 0 var(--color-switcher);
+    position: absolute;
+    z-index: 1;
+  }
+
+  &.switch-on{
+    background: var(--color-switcher);
+    box-shadow: inset 0 0 10px 0 var(--color-switcher);
+    
+    .circle{
+      left: 20px;
+      background: var(--color-secondary);
+
+      i{
+        color: black;
+      }
+    }
+    &.error .circle{
+      animation: blink .5s linear infinite;
+      background: var(--color-error);
+    }
+    &.switch-off .circle{ background: var(--color-text-selected); }
+    &.switch-bad .circle{ background: var(--color-error); }
+  }
+}

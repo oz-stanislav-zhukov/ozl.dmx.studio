@@ -1,0 +1,40 @@
+.scroll-reveal {
+  opacity: 0;
+  translate: 0 24px;
+  &[data-reveal="fade"] {
+    translate: 0 0;
+  }
+  &[data-reveal="side"] {
+    translate: 24px 0;
+  }
+  &.is-visible {
+    animation: scroll-reveal-in .76s cubic-bezier(.22, 1, .36, 1) both;
+    animation-delay: var(--reveal-delay, 0ms);
+  }
+}
+
+@keyframes scroll-reveal-in {
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .scroll-reveal {
+    &,
+    &[data-reveal="side"] {
+      translate: 0 18px;
+    }
+    &.is-visible {
+      animation-duration: .6s;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal {
+    opacity: 1;
+    translate: 0 0;
+  }
+}

@@ -1,0 +1,103 @@
+.fluent{
+  position: relative;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease;
+
+  &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent); }
+  @media (hover: hover) and (pointer: fine){
+    &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-hover); }
+  }
+  &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-border); }
+
+  &::before{
+    content: '';
+    position: absolute;
+    border-radius: inherit;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    pointer-events: none;
+    //z-index: -1;
+    
+    mask-image: radial-gradient(circle closest-side, white, transparent);
+    mask-origin: border-box;
+    mask-position: var(--fluent-position, -1000px -1000px);
+    mask-size: var(--fluent-size, 150px 150px);
+    mask-repeat: no-repeat;
+  }
+
+  &.primary{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent-primary); }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-primary-hover); }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-primary-border); }
+  }
+
+  &.secondary{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent-secondary); }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-secondary-hover); }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-secondary-border); }
+  }
+
+  &.info{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent-info); }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-info-hover); }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-info-border); }
+  }
+
+  &.red{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent-red); }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-red-hover); }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-red-border); }
+  }
+
+  &.yellow{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent-yellow); }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-yellow-hover); }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-yellow-border); }
+  }
+
+  &.orange{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent-orange); }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-orange-hover); }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-orange-border); }
+  }
+
+  &.purple{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent-purple); }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-purple-hover); }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-purple-border); }
+  }
+
+  &.active{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: #ffffff50; }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: #ffffff60; }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid white; }
+  }
+
+  &.gold{
+    &:not(.fluent_not_bg, .fluent_only_hover)::before{ background-color: var(--color-fluent-gold); }
+    @media (hover: hover) and (pointer: fine){
+      &:hover:not(.fluent_not_bg)::before{ background-color: var(--color-fluent-gold-hover); }
+    }
+    &:not(.fluent_not_br)::before{ border: 1px solid var(--color-fluent-gold-border); }
+  }
+}
+@media (hover: hover) and (pointer: fine){
+  .fluent:hover { transition-duration: 0s; }
+}

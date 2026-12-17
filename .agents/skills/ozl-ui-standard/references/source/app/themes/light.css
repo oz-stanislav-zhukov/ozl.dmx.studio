@@ -1,0 +1,255 @@
+:root {
+  /* Readable user overview badges on light surfaces; SVGs inherit currentColor. */
+  --color-user-badge-server: #16743c;
+  --color-user-badge-team: #934600;
+  --color-user-badge-info: #03658c;
+  --color-user-badge-warning: #705600;
+  --color-user-badge-danger: #971f18;
+  --color-user-badge-vpn: #355b07;
+  --color-user-badge-custom: #1769a6;
+  --color-error: #ff0000;
+  --color-warning: #ddc700;
+  --color-info: #00b0e6;
+  --color-success: #00ca00;
+  --color-tone-shade: 40%; /* darkens pastel status/badge text colors (0% keeps them as is) */
+  --color-primary: #188bff;
+  --color-secondary: #61C963;
+  --color-online: #61C963;
+  --color-offline: #ff0000;
+  --color-busy: #ddc700;
+  --color-away: #ddc700;
+  --color-snooze: #00b0e6;
+  --color-ingame: #0077FF;
+  --color-descount: #FF396F;
+  --color-accent: #188bff;
+
+  /* Light варианты цветов */
+  --color-error-light: #FFEDED;
+  --color-warning-light: #FFF8E6;
+  --color-info-light: #E6F8FF;
+  --color-success-light: #EDFFF0;
+  --color-primary-light: #EBF5FF;
+  --color-secondary-light: #EEFFE9;
+  --color-online-light: #EDFFF0;
+  --color-offline-light: #FFEDED;
+  --color-busy-light: #FFF8E6;
+  --color-away-light: #FFF8E6;
+  --color-snooze-light: #E6F8FF;
+  --color-ingame-light: #E6F0FF;
+
+  --color-text: #404B52;
+  --color-text-blur: #00000065;
+  --color-text-inverted: white;
+  --color-text-selected: #818c99;
+  --color-text-primary: #188bff;
+  --color-text-secondary: #4e4e4e;
+  --color-text-link: #4e4e4e;
+  --color-text-title: #404B52;
+  --color-text-subtitle: #4e4e4e;
+
+  --color-scroll-background: #EDEEF0;
+  --color-scroll-bar: #188bff;
+
+  --color-shimmer-background: white;
+  --color-shimmer-effect: #EDEEF0;
+  --color-shimmer-accent-background: #188bff;
+  --color-shimmer-accent-effect: #74b9ff;
+  --color-shimmer-primary-background: #188bff;
+  --color-shimmer-primary-effect: #74b9ff;
+  --color-progress-background: #188bff;
+  --color-progress-effect: #74b9ff;
+  --color-loadbar-background: #188bff;
+  --color-loadbar-effect: #74b9ff;
+  --color-track: #e5e6e9; /* empty progress tracks (stats); loadbar is blue in light */
+  --color-track-effect: #d6dbe0;
+
+  --color-navigation: white;
+  --color-navigation-blur: #ffffffd7;
+  --color-navigation-icon: #188bff;
+  --color-navigation-text: #b1b1b1;
+  --color-navigation-border: #f0f0f0;
+  --color-navigation-border-blur: #dce1e625;
+
+  --color-background: #EDEEF0;
+  --color-background-panel: #f9f9f9;
+  --color-background-text: #000000;
+
+  --color-separator: #dbdbdb;
+  --color-pagination: #0077ff33;
+
+  --color-header: #ffffff;
+  --color-header-blur: #ffffffd7;
+  --color-header-text: #188bff;
+  --color-header-icon: #ADB5BD;
+  --color-header-hover: #89898914;
+  --color-header-border: #dce1e6;
+  --color-header-border-blur: #dce1e625;
+  --color-header-block: #89898914;
+
+  --color-context-screen: #0808087d;
+  --color-context-hover: #89898914;
+  --color-context-shadow: #0000001a;
+  --color-context-shadow_screen: #0000004d;
+
+  --color-footer: #ffffff26;
+  --color-footer-text: #e7e7e7;
+
+  --color-block: #ffffff;
+  --color-block-hover: #f9f9f9;
+  --color-block-hover_a12: #aeb7c21f;
+  --color-block-hover_soft: #fbfbfb;
+  --color-block-blur: #ffffffa8;
+  --color-block-secondary: #FAFAFA;
+  --color-block-primary: #0077ff;
+  --color-block-wrap: #f9f9f9;
+  --color-block-text: #000000;
+  --color-block-border: #dce1e6;
+  /* used by billing, integrations, staffs, servers and modal styles; were undefined */
+  --color-border: #dce1e6;
+  --color-border-primary: #dce1e6;
+  --color-block-third: #f0f0f0;
+  --color-bg: var(--color-block-secondary);
+  --color-block-secondary-border: var(--color-block-border);
+  --color-button-standard-border: var(--color-button-border);
+  --color-block-border-blur: #dce1e625;
+  --color-block-frame: #FFF3EC;
+  --color-block-shadow: white;
+  --color-shadow: #000000; /* base for soft hover shadows */
+  --color-block-fx: #f9f9f9;
+
+  --color-modal-background: #00000086;
+  --color-modal-blur: 12px;
+  --color-modal-close: #ffffffad;
+  --color-modal-close-hover: #ffffff;
+  --color-modal-close-mobile: #ff0000d0;
+
+  --color-frame-shadow: #223c5025;
+  --color-elipse: #E5E9EF;
+  --color-elipse-error: #ff0000;
+  --color-elipse-primary: #0077ff;
+
+  --native-input-color-scheme: light;
+  --color-input: #ffffff;
+  --color-input-hover: #fcfcfc;
+  --color-input-blur: #ffffff65;
+  --color-input-blur-hover: #f5f5f580;
+  --color-input-text: #404B52;
+  --color-input-placeholder: #979797;
+  --color-input-border: #dce1e6;
+  --color-input-border-blur: #dce1e665;
+  --color-switcher: #F0F0F0;
+  --color-switcher-hover: #e5e6e9;
+  --color-switcher-disabled: #e5e6e9;
+  --color-switcher-card: #fbfbfb;
+  --color-switcher-card-hover: #f9f9f9;
+
+  --color-tippy-block: #ffffff;
+  --color-tippy-text: #404B52;
+  --color-tippy-border: #dce1e6;
+  --color-tippy-shadow: #a3a3a350;
+  --color-tippy-shadow-size: -2px;
+
+  --color-button: #ffffff;
+  --color-button-hover: #fcfcfc;
+  --color-button-standard: #F0F0F0;
+  --color-button-standard-hover: #e5e6e9;
+  --color-button-text: #404B52;
+  --color-button-border: #e5e6e9;
+  --color-button-accent: #188bff;
+  --color-button-accent-hover: #2994ff;
+  --color-button-accent-text: white;
+  --color-button-primary: #188bff;
+  --color-button-primary-hover: #2994ff;
+  --color-button-primary-blur: #188bff65;
+  --color-button-primary-blur-hover: #2994ff80;
+  --color-button-primary-shimmer-background: #188bff;
+  --color-button-primary-shimmer-effect: #41a0ff;
+  --color-button-secondary: #61C963;
+  --color-button-secondary-hover: #78d379;
+  --color-button-error: #FF396F;
+  --color-button-error-hover: #fd6276;
+  --color-button-warning: #FFC100;
+  --color-button-warning-hover: #ffd231;
+  --color-button-info: #00b0e6;
+  --color-button-info-hover: #16c1f5;
+  --color-button-blur: #ffffff65;
+  --color-button-blur-hover: #f5f5f580;
+  --color-button-border-blur: #dce1e665;
+  /* status buttons in panel modals and the dev menu */
+  --color-button-danger: #ff6b6b17;
+  --color-button-danger-hover: #ff6b6b2a;
+  --color-button-danger-text: #ff8c8c;
+  --color-button-success: #00d39d14;
+  --color-button-success-hover: #00d39e2a;
+  --color-button-success-text: #41d9b1;
+  --color-primary-disabled: #9CA3AF; /* disabled slider */
+
+  --color-fluent: #7a7a7a20;
+  --color-fluent-border: #7a7a7a;
+  --color-fluent-hover: #a7a7a730;
+  --color-fluent-accent: #0077ff20;
+  --color-fluent-accent-border: #0077ff;
+  --color-fluent-accent-hover: #0077ff30;
+  --color-fluent-primary: #0077ff20;
+  --color-fluent-primary-border: #0077ff;
+  --color-fluent-primary-hover: #0077ff30;
+  --color-fluent-secondary: #00ca0020;
+  --color-fluent-secondary-border: #00ca00;
+  --color-fluent-secondary-hover: #00ca0030;
+  --color-fluent-info: #00b0e620;
+  --color-fluent-info-border: #00b0e6;
+  --color-fluent-info-hover: #00b0e630;
+  --color-fluent-red: #ff000020;
+  --color-fluent-red-border: #ff0000;
+  --color-fluent-red-hover: #ff000030;
+  --color-fluent-yellow: #ffff0020;
+  --color-fluent-yellow-border: #ffff00;
+  --color-fluent-yellow-hover: #ffff0030;
+  --color-fluent-orange: #ffa50020;
+  --color-fluent-orange-border: #ffa500;
+  --color-fluent-orange-hover: #ffa50030;
+  --color-fluent-purple: #80008020;
+  --color-fluent-purple-border: #800080;
+  --color-fluent-purple-hover: #80008030;
+  --color-fluent-gold: #ffd70020;
+  --color-fluent-gold-border: #ffd700;
+  --color-fluent-gold-hover: #ffd70030;
+
+  --color-rect-start: #ffffffe7;
+  --color-rect-stop: #ffffffb6;
+
+  --color-fx-galactic: white;
+  --color-fx-stars: #8b8b8b66;
+  --color-fx-comet-glow: transperent;
+  --color-fx-comet-head: #5a5a5a;
+  --color-fx-comet-head-shadow: #1616165e;
+  --color-fx-comet-tail-start: #38383830;
+  --color-fx-comet-tail-end: #55555500;
+  --color-fx-comet-tail-shadow: #66666630;
+
+  --color-timeline-dot: #c9c9c9;
+  --color-timeline-line: #dfdfdf;
+  --color-timeline-time: #888;
+
+  --img-wave: url('/engine/assets/img/l-wave-blue-c.png');
+
+  /* Panel*/
+  --color-panel-navigation: #ffffff;
+  --color-panel-navigation-border: 1px solid #f0f0f0;
+
+  --color-panel-header: #ffffff;
+  --color-panel-header-border: 1px solid #f0f0f0;
+  --color-panel-header-blur: #ffffffd9;
+  --color-panel-header-blur-border: 0;
+  --color-panel-header-input: #f3f3f3;
+  --color-panel-header-input-hover: #ebebeb;
+
+  --color-panel-content-menu: #ffffff;
+  --color-panel-content-menu-border: 1px solid #f0f0f0;
+  --color-panel-block: #f1f1f1;
+  --color-panel-block-border: #f0f0f0;
+
+  --drawing-card-background: var(--color-block);
+  --drawing-preview-background: linear-gradient(180deg, #f3f4f6, #e9ebee);
+  --drawing-preview-empty-background: linear-gradient(180deg, #fafafa, #f0f1f3);
+}

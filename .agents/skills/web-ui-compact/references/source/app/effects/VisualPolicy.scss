@@ -1,0 +1,59 @@
+// The master switches also cover legacy/static classes and nested paint layers.
+:root[data-ui-blur='off'] {
+  *, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+:root[data-ui-blur='reduced'] {
+  *, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  :is(.AppHeader.blur, .AppNavigation.blur, .PanelHeader.blur, header.blur .HeaderBlur) {
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+  }
+}
+
+:root[data-ui-context-blur='false'] :is(.ContextMenu, .PanelContextMenu, .Context, .context-menu, .context_menu) {
+  &, *, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+:root[data-ui-reveal='off'] .fluent::before,
+:root[data-ui-context-reveal='false'] :is(.ContextMenu, .PanelContextMenu, .Context, .context-menu, .context_menu) .fluent::before {
+  display: none !important;
+}
+
+.material-click-positioned {
+  position: relative;
+}
+
+.material-click-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.material-click-wave {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fluent::before {
+    display: none !important;
+  }
+}

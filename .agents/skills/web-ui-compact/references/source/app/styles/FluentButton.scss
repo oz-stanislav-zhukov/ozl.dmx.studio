@@ -1,0 +1,45 @@
+.FluentButton{
+  cursor: pointer;
+  gap: 8px;
+  width: fit-content;
+  width: -moz-fit-content;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  border-radius: 6px;
+  color: var(--color-text-primary)!important;
+  //border: 2px solid var(--color-button-border);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  line-height: 1.2;
+  background-color: var(--color-button-blur);
+  padding: 8px 16px;
+  transition: .2s;
+
+  &.mini{
+    line-height: 1;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px;
+  }
+
+  &.big{
+    font-size: 16px;
+    font-weight: 500;
+    padding: 10px 28px;
+    text-transform: uppercase;
+  }
+
+  &:hover{
+    transition: 0s;
+    scale: 1.01;
+    &:not(.fluent){ background-color: var(--color-button-blur-hover); }
+  }
+
+  &:active{
+    transition: 0s;
+    scale: 0.99;
+  }
+}
