@@ -1,0 +1,215 @@
+@use 'variables' as v;
+
+// Monitor: stage + DMX grid
+.monitor {
+  display: flex;
+  flex-direction: column;
+  gap: v.$space-4;
+}
+
+.stage {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: v.$radius-group;
+  background: var(--color-wave-bg);
+  overflow: hidden;
+
+  svg { display: block; width: 100%; height: auto; }
+
+  &__fixture { cursor: pointer; }
+  &__fixture circle { transition: stroke v.$transition-base; }
+  &__fixture:hover circle { stroke: var(--color-accent); transition: 0s; }
+  &__fixture--selected circle { stroke: var(--color-accent); stroke-width: 2; }
+  &__label {
+    font-size: 10px;
+    fill: var(--color-text-secondary);
+    pointer-events: none;
+  }
+}
+
+.dmx-grid {
+  display: grid;
+  grid-template-columns: repeat(32, 1fr);
+  gap: 2px;
+
+  &__cell {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    background: var(--color-chrome-bg);
+    border: 1px solid var(--color-border-subtle);
+    font-size: 9px;
+    color: var(--color-text-subtle);
+    font-variant-numeric: tabular-nums;
+    cursor: default;
+
+    &--active {
+      color: var(--color-text-strong);
+      border-color: transparent;
+    }
+  }
+}
+
+// Settings modal sections
+.settings {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: v.$space-4;
+  min-height: 380px;
+
+  &__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__nav-btn {
+    display: flex;
+    align-items: center;
+    gap: v.$space-2;
+    height: 30px;
+    padding: 0 v.$space-3;
+    border: 0;
+    border-radius: v.$radius-control;
+    background: transparent;
+    font-size: v.$font-size-base;
+    text-align: left;
+    cursor: pointer;
+    color: var(--color-text-secondary);
+    transition: background v.$transition-base;
+
+    &:hover { background: var(--color-button-hover-bg); transition: 0s; }
+    &:active { transform: scale(.98); transition: 0s; }
+    &--active {
+      background: var(--ui-control-selected-bg);
+      color: var(--ui-control-selected-text);
+    }
+  }
+
+  &__content { min-width: 0; }
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: v.$radius-group;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: v.$space-4;
+    padding: v.$space-3 v.$space-4;
+    border-bottom: 1px solid var(--color-border-subtle);
+
+    &:last-child { border-bottom: 0; }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    strong { font-size: v.$font-size-base; font-weight: 600; color: var(--color-text-strong); }
+    span { font-size: 12px; color: var(--color-text-secondary); }
+  }
+}
+
+.theme-swatches {
+  display: flex;
+  gap: v.$space-2;
+  flex-wrap: wrap;
+
+  &__btn {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--color-border-strong);
+    cursor: pointer;
+    padding: 0;
+    transition: border-color v.$transition-base, transform v.$transition-base;
+
+    &:hover { transform: scale(1.1); transition: 0s; }
+    &:active { transform: scale(.96); transition: 0s; }
+    &--active { border-color: var(--color-accent); }
+  }
+}
+
+.kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--color-button-bg);
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--color-text);
+}
+
+.shortcut-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: v.$font-size-base;
+
+  td {
+    padding: v.$space-2 0;
+    border-bottom: 1px solid var(--color-border-subtle);
+    &:last-child { text-align: right; }
+  }
+  tr:last-child td { border-bottom: 0; }
+}
+
+// JSON editor modal
+.json-editor {
+  display: flex;
+  flex-direction: column;
+  gap: v.$space-2;
+
+  textarea {
+    width: 100%;
+    min-height: 300px;
+    resize: vertical;
+    padding: v.$space-3;
+    border: 1px solid var(--ui-control-border);
+    border-radius: v.$radius-control;
+    background: var(--ui-control-bg);
+    color: var(--ui-control-text);
+    font-family: 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+
+    &:focus { outline: none; border-color: var(--ui-control-focus); }
+    &[aria-invalid='true'] { border-color: var(--ui-control-invalid); }
+  }
+
+  &__error {
+    font-size: 12px;
+    color: var(--color-error-text);
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: v.$space-2;
+  }
+}
+
+// Add-fixture inline form
+.add-form {
+  display: flex;
+  align-items: flex-end;
+  gap: v.$space-3;
+  flex-wrap: wrap;
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: v.$space-1;
+
+    label { font-size: 11px; color: var(--color-text-subtle); }
+  }
+}

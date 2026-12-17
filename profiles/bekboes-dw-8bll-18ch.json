@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "BEKBOES DW-8BLL 18CH",
+  "notes": "Owner-measured BEKBOES DW-8BLL map, 18CH at A016 (global16..33), not vendor-certified. Local1 pan capped235;2 tilt;3 auto-rotation zero;4 smoothness zero;5-6 panel axes;7 master;8 hardware strobe zero;9-12 RGBW;13-16 red/red/green/green lasers only with explicit music accents enabled and fresh audio;17 yellow strobe speed0..255 only with explicit opt-in;18 motion macro zero. Motors default parked until fixture motionEnabled=true. No reset channel.",
+  "channels": [
+    {
+      "label": "Pan (max 235)",
+      "source": "pan",
+      "max": 235
+    },
+    {
+      "label": "Tilt",
+      "source": "tilt"
+    },
+    {
+      "label": "Auto-rotation OFF (unused)",
+      "source": "zero"
+    },
+    {
+      "label": "Motor smoothness OFF (unused)",
+      "source": "zero"
+    },
+    {
+      "label": "Light panel axis 1",
+      "source": "panelPan"
+    },
+    {
+      "label": "Light panel axis 2",
+      "source": "panelTilt"
+    },
+    {
+      "label": "Master dimmer",
+      "source": "intensity"
+    },
+    {
+      "label": "Strobe OFF",
+      "source": "zero"
+    },
+    {
+      "label": "Red",
+      "source": "red"
+    },
+    {
+      "label": "Green",
+      "source": "green"
+    },
+    {
+      "label": "Blue",
+      "source": "blue"
+    },
+    {
+      "label": "White",
+      "source": "white"
+    },
+    {
+      "label": "Red laser side 1 (armed music accents)",
+      "source": "laserRed1"
+    },
+    {
+      "label": "Red laser side 2 (armed music accents)",
+      "source": "laserRed2"
+    },
+    {
+      "label": "Green laser side 1 (armed music accents)",
+      "source": "laserGreen1"
+    },
+    {
+      "label": "Green laser side 2 (armed music accents)",
+      "source": "laserGreen2"
+    },
+    {
+      "label": "Yellow strobe speed (armed music accents)",
+      "source": "yellowStrobe"
+    },
+    {
+      "label": "Motion macros OFF",
+      "source": "zero"
+    }
+  ]
+}

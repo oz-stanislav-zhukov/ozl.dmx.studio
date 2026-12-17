@@ -1,0 +1,121 @@
+package dmxstudio
+
+import "math"
+
+type directorInput struct {
+	Beats, Seconds, BPM, Level, Bass, Mid, High, Hit float64
+	Fresh, Playing                                   bool
+}
+type directorOutput struct {
+	Stage                          string
+	MotionPeriod, ColorMix, Accent float64
+	LEDPattern, LaserSide          int
+	LaserGate, LEDFlashGate        bool
+}
+type showDirector struct {
+	initialized, quietSeen, previousHit                                                   bool
+	lastSec, lastBeat, fast, slow, riseSince, quietSince, stageBeat, dropUntil, coolUntil float64
+	lastLaser, lastFlash, laserUntil, flashUntil                                          float64
+	period, color, accent                                                                 float64
+	stage                                                                                 string
+}
+
+func approach(current, target, dt, tau float64) float64 {
+	return target + (current-target)*math.Exp(-dt/tau)
+}
+func (d *showDirector) update(in directorInput) directorOutput {
+	if math.IsNaN(in.Seconds) || math.IsInf(in.Seconds, 0) || math.IsNaN(in.Beats) || math.IsInf(in.Beats, 0) {
+		return directorOutput{Stage: "idle", MotionPeriod: 32}
+	}
+	level := unit(in.Level)
+	if math.IsNaN(level) {
+		level = 0
+	}
+	if !d.initialized || in.Seconds < d.lastSec || in.Beats < d.lastBeat-1 {
+		*d = showDirector{initialized: true, lastSec: in.Seconds, lastBeat: in.Beats, fast: level, slow: level, stage: "break", stageBeat: in.Beats, quietSince: in.Seconds, riseSince: in.Beats, lastLaser: math.Inf(-1), lastFlash: math.Inf(-1), period: 32}
+	}
+	dt := math.Max(0, math.Min(.2, in.Seconds-d.lastSec))
+	d.lastSec, d.lastBeat = in.Seconds, in.Beats
+	bpm := in.BPM
+	if math.IsNaN(bpm) || bpm < 30 || bpm > 300 {
+		bpm = 120
+	}
+	audible := in.Fresh && in.Playing && level > .05
+	if !audible {
+		if in.Seconds-d.quietSince >= math.Max(.8, 120/bpm) {
+			d.quietSeen = true
+		}
+		d.stage = "break"
+		d.stageBeat = in.Beats
+		d.laserUntil, d.flashUntil = 0, 0
+	} else {
+		d.quietSince = in.Seconds
+	}
+	previousFast := d.fast
+	d.fast = approach(d.fast, level, dt, .35)
+	d.slow = approach(d.slow, level, dt, 8)
+	rise := d.fast - d.slow
+	if rise < .04 || dt == 0 || d.fast-previousFast < .008*dt {
+		d.riseSince = in.Beats
+	}
+	edge := in.Hit > .55 && !d.previousHit
+	d.previousHit = in.Hit > .55
+	change := func(stage string) {
+		if d.stage != stage {
+			d.stage = stage
+			d.stageBeat = in.Beats
+		}
+	}
+	if audible {
+		if d.stage == "drop" && in.Beats >= d.dropUntil {
+			change("groove")
+			d.coolUntil = in.Beats + 8
+		}
+		if d.stage != "drop" {
+			if d.stage == "break" {
+				change("groove")
+			}
+			if rise > .04 && in.Beats-d.riseSince >= 2 && level > .2 {
+				change("build")
+			}
+			if edge && in.Beats >= d.coolUntil && rise > .08 && (d.quietSeen || d.stage == "build") {
+				change("drop")
+				d.dropUntil = in.Beats + 8
+				d.quietSeen = false
+			}
+			if d.stage == "build" && (rise < .015 || in.Beats-d.stageBeat > 16) {
+				change("groove")
+			}
+		}
+	}
+	period, color, accent := 32.0, .05, 0.0
+	switch d.stage {
+	case "groove":
+		period, color, accent = 16, .2, .25
+	case "build":
+		period, color, accent = 12, .6, .6
+	case "drop":
+		period, color, accent = 8, 1, 1
+	}
+	d.period = approach(d.period, period, dt, 1.5)
+	d.color = approach(d.color, color, dt, 1)
+	d.accent = approach(d.accent, accent, dt, .3)
+	if audible && edge {
+		if d.stage == "drop" && in.Seconds-d.lastLaser >= 1 {
+			d.lastLaser = in.Seconds
+			d.laserUntil = in.Seconds + .12
+		}
+		if (d.stage == "drop" || d.stage == "build") && in.Seconds-d.lastFlash >= .4 {
+			d.lastFlash = in.Seconds
+			d.flashUntil = in.Seconds + .08
+		}
+	}
+	out := directorOutput{Stage: d.stage, MotionPeriod: math.Max(8, math.Min(32, d.period)), ColorMix: unit(d.color), Accent: unit(d.accent), LEDPattern: positiveIndex(int(math.Floor(in.Beats/16)), 4), LaserSide: positiveIndex(int(math.Floor(in.Beats/4)), 2)}
+	if audible {
+		out.LaserGate = in.Seconds < d.laserUntil
+		out.LEDFlashGate = in.Seconds < d.flashUntil
+	} else {
+		out.Accent = 0
+	}
+	return out
+}

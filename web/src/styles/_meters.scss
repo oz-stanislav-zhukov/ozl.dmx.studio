@@ -1,0 +1,334 @@
+@use 'variables' as v;
+
+// Reusable real-data audio widgets: AudioMeters (segmented VU rows),
+// AudioSpectrum (live frequency bars), LevelHistory (fixed 24 s dBFS trace),
+// SystemMonitor (operator system property grid). Colors come from theme
+// tokens only; no simulated values are rendered anywhere.
+
+// --- AudioMeters ---------------------------------------------------------
+.ameters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &__row {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) 52px;
+    align-items: center;
+    gap: v.$space-2;
+    font-size: 12px;
+  }
+
+  &__label { color: var(--color-text-secondary); }
+
+  &__track {
+    position: relative;
+    height: 8px;
+    border-radius: 3px;
+    background: var(--ui-switch-track);
+    overflow: hidden;
+
+    // Segmented VU look: dark gaps cut over the fill.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        90deg,
+        transparent 0 5px,
+        var(--color-editor-bg) 5px 7px
+      );
+    }
+  }
+
+  &__fill {
+    display: block;
+    height: 100%;
+    border-radius: 3px 0 0 3px;
+    background: var(--color-accent);
+    transition: width .12s linear;
+
+    &--hit { background: var(--ui-toast-warn); }
+  }
+
+  &__value {
+    text-align: right;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+// --- AudioSpectrum -------------------------------------------------------
+.aspectrum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: v.$space-3;
+  border: 1px solid var(--color-border);
+  border-radius: v.$radius-control;
+  background: var(--color-chrome-bg);
+  min-width: 0;
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: v.$space-2;
+
+    h3 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-strong);
+    }
+  }
+
+  &__note {
+    font-size: 11px;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+
+  &__empty {
+    display: flex;
+    align-items: center;
+    gap: v.$space-2;
+    padding: v.$space-4 0;
+    font-size: 12px;
+    color: var(--color-text-muted);
+
+    .bi { color: var(--color-text-subtle); flex: none; }
+  }
+
+  &__plot {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  &__scale {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 64px;
+    font-size: 10px;
+    text-align: right;
+    color: var(--color-text-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__frame {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__bars {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 2px;
+    height: 64px;
+    align-items: end;
+    padding: 3px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 4px;
+    background: var(--color-editor-bg);
+  }
+
+  &__col {
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+  }
+
+  &__fill {
+    display: block;
+    width: 100%;
+    min-height: 1px;
+    border-radius: 2px 2px 0 0;
+    background: var(--color-accent);
+    transition: height .1s linear;
+  }
+
+  &__labels {
+    position: relative;
+    height: 14px;
+    font-size: 10px;
+    color: var(--color-text-subtle);
+
+    span {
+      position: absolute;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+
+      &:first-child { transform: none; }
+      &:last-child { transform: translateX(-100%); }
+    }
+  }
+}
+
+// --- LevelHistory --------------------------------------------------------
+.lhistory {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: v.$space-3;
+  border: 1px solid var(--color-border);
+  border-radius: v.$radius-control;
+  background: var(--color-chrome-bg);
+  min-width: 0;
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: v.$space-2;
+
+    h3 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-strong);
+    }
+  }
+
+  &__note {
+    font-size: 11px;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+  }
+
+  &__body {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  &__db {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 56px;
+    font-size: 10px;
+    text-align: right;
+    color: var(--color-text-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 56px;
+      border: 1px solid var(--color-border-subtle);
+      border-radius: 4px;
+      background: var(--color-editor-bg);
+    }
+  }
+
+  &__grid {
+    stroke: var(--color-border-subtle);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &__axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--color-text-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__state {
+    margin: 4px 0 0;
+    font-size: 11px;
+    color: var(--color-text-muted);
+
+    &--stale { color: var(--ui-toast-warn); }
+  }
+}
+
+// --- SystemMonitor -------------------------------------------------------
+.sysmon {
+  display: flex;
+  flex-direction: column;
+  gap: v.$space-2;
+  padding: v.$space-3;
+  border: 1px solid var(--color-border);
+  border-radius: v.$radius-group;
+  background: var(--color-chrome-bg);
+  min-width: 0;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: v.$space-2;
+    flex-wrap: wrap;
+
+    h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-strong);
+    }
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  &__empty {
+    display: flex;
+    align-items: center;
+    gap: v.$space-2;
+    padding: v.$space-2 0;
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+
+  &__notice {
+    padding: v.$space-2 v.$space-3;
+    font-size: 12px;
+  }
+
+  // Compact property grid: label/value pairs, two pairs per row on desktop.
+  &__grid {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+    gap: 3px v.$space-4;
+    margin: 0;
+    font-size: 12px;
+
+    dt {
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+    }
+
+    dd {
+      margin: 0;
+      color: var(--color-text);
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 720px) {
+      grid-template-columns: max-content minmax(0, 1fr);
+    }
+  }
+}

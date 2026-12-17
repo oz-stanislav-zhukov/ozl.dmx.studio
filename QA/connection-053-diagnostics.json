@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-12-17T17:33:10Z",
+  "checks": {
+    "dns": {
+      "ok": true,
+      "durationMs": 0,
+      "details": "100.70.117.41"
+    },
+    "helper": {
+      "ok": true,
+      "durationMs": 625,
+      "details": "DMX helper returned valid status"
+    },
+    "ssh": {
+      "ok": true,
+      "durationMs": 625,
+      "details": "SSH authentication succeeded"
+    },
+    "tailscale": {
+      "ok": true,
+      "durationMs": 119,
+      "latencyMs": 28,
+      "details": "pong from numark (100.70.117.41) via 91.240.10.214:27625 in 28ms"
+    }
+  }
+}

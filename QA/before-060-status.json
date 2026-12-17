@@ -1,0 +1,1337 @@
+{
+  "audio": {
+    "enabled": true,
+    "available": true,
+    "state": "listening",
+    "error": "",
+    "source": "Engine master tap",
+    "sampleRate": 44100,
+    "level": 0.6490211479103677,
+    "bass": 0.46709026861086755,
+    "mid": 0.6224526023725588,
+    "high": 0.5262891827060687,
+    "hit": 1.6004828956791476E-09,
+    "dbFS": -13.346411724255095,
+    "ageMs": 7,
+    "response": 0.16225528775665238,
+    "spectrum": [
+      0.42507338831604013,
+      0.42507338831604013,
+      0.3497040477986547,
+      0.3720908758091959,
+      0.5223947713646864,
+      0.5238789513097816,
+      0.5941555589970725,
+      0.6354200132926244,
+      0.6354199105940829,
+      0.4828631956381415,
+      0.4358733209843279,
+      0.3527837558977208,
+      0.24894882048361414,
+      0.1978140792276375,
+      0.16967985082727122,
+      0.07813868667346323
+    ],
+    "spectrumHz": [
+      63,
+      91.12954005640334,
+      131.81893763320033,
+      190.67617709900418,
+      275.8132114086596,
+      398.9639856690585,
+      577.1016589379492,
+      834.7779165841692,
+      1207.5067871040944,
+      1746.6593352981188,
+      2526.543839062551,
+      3654.64726962079,
+      5286.449599189414,
+      7646.852706436333,
+      11061.17730185089,
+      16000
+    ]
+  },
+  "capabilities": {
+    "audioReactive": 1,
+    "audioSpectrum": 1,
+    "customProfiles": 1,
+    "deckTelemetry": 1,
+    "lightingShow": 1,
+    "motorParking": 1,
+    "systemMonitor": 1
+  },
+  "clock": {
+    "beat": 3.9522821169030067,
+    "bpm": 133,
+    "deck": 1,
+    "followDeck": true,
+    "playing": true,
+    "source": "deck",
+    "sourceOrigin": "local"
+  },
+  "config": {
+    "audioGain": 0.25,
+    "audioGateDB": -60,
+    "audioSensitivity": 1,
+    "blue": 162,
+    "bpm": 155,
+    "customProfiles": {
+      "BEKBOES DW-8BLL 18CH": {
+        "channels": [
+          {
+            "label": "Pan",
+            "max": 235,
+            "source": "pan"
+          },
+          {
+            "label": "Tilt",
+            "source": "tilt"
+          },
+          {
+            "label": "Auto-rotation OFF (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Motor smoothness OFF (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Light panel axis 1",
+            "source": "panelPan"
+          },
+          {
+            "label": "Light panel axis 2",
+            "source": "panelTilt"
+          },
+          {
+            "label": "Master dimmer",
+            "source": "intensity"
+          },
+          {
+            "label": "Strobe OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Red",
+            "source": "red"
+          },
+          {
+            "label": "Green",
+            "source": "green"
+          },
+          {
+            "label": "Blue",
+            "source": "blue"
+          },
+          {
+            "label": "White",
+            "source": "white"
+          },
+          {
+            "label": "Red laser side 1 OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Red laser side 2 OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Green laser side 1 OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Green laser side 2 OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Yellow strobe speed OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Motion macros OFF",
+            "source": "zero"
+          }
+        ],
+        "name": "BEKBOES DW-8BLL 18CH",
+        "notes": "Operator-measured map (photo confirms fixture at patch address A016, 18CH). Global channels 16..33 map to local 1..18: 1 pan, 2 tilt, 3 auto-rotation (split around 126, unused, zero), 4 motor smoothness (zero), 5 light-panel axis 1, 6 light-panel axis 2, 7 master dimmer, 8 strobe OFF (zero), 9 red, 10 green, 11 blue, 12 white, 13..18 lasers/strobe speed/motion macros OFF (zero). There is no reset channel. Not vendor-certified; measured by the operator.",
+        "version": 1
+      },
+      "Bekboes": {
+        "channels": [
+          {
+            "label": "Pan",
+            "source": "pan"
+          },
+          {
+            "label": "Tilt",
+            "source": "tilt"
+          },
+          {
+            "label": "Pan/Tilt speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Master dimmer",
+            "source": "intensity"
+          },
+          {
+            "label": "LED strobe OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Red",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "Green",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "Blue",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "White",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "Color macro OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Macro speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Laser red OFF (verify ch#)",
+            "source": "zero"
+          },
+          {
+            "label": "Laser green OFF (verify ch#)",
+            "source": "zero"
+          },
+          {
+            "label": "Laser pattern speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Laser pattern OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Golden strobe OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Strobe speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Reset OFF",
+            "source": "zero"
+          }
+        ],
+        "name": "Bekboes",
+        "notes": "",
+        "version": 1
+      },
+      "LED Mini Spider 15CH": {
+        "channels": [
+          {
+            "label": "Motor 1 (60..150 degrees)",
+            "source": "pan"
+          },
+          {
+            "label": "Motor 2 (60..150 degrees)",
+            "source": "tilt"
+          },
+          {
+            "label": "Master dimmer",
+            "source": "intensity"
+          },
+          {
+            "label": "Strobe OFF",
+            "source": "zero"
+          },
+          {
+            "label": "LED 1",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 2",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 3",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 4",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 5",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 6",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 7",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 8",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "Macro OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Macro speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Reset OFF",
+            "source": "zero"
+          }
+        ],
+        "name": "LED Mini Spider 15CH",
+        "notes": "User manual: LED MINI SPIDER LIGHT, 40W, 8 LEDs. Set CHNd=15CH and Addr=A001. LED1..8 colors are not assigned in the manual; all eight are enabled. Macro, strobe and reset remain off. Two identical fixtures at the same address require one patch entry.",
+        "version": 1
+      },
+      "LED Mini Spider 15CH Show": {
+        "channels": [
+          {
+            "label": "Motor 1 (60..150 degrees)",
+            "source": "pan"
+          },
+          {
+            "label": "Motor 2 (60..150 degrees)",
+            "source": "tilt"
+          },
+          {
+            "label": "Master dimmer",
+            "source": "intensity"
+          },
+          {
+            "label": "Strobe OFF",
+            "source": "zero"
+          },
+          {
+            "label": "LED 1",
+            "source": "led1"
+          },
+          {
+            "label": "LED 2",
+            "source": "led2"
+          },
+          {
+            "label": "LED 3",
+            "source": "led3"
+          },
+          {
+            "label": "LED 4",
+            "source": "led4"
+          },
+          {
+            "label": "LED 5",
+            "source": "led5"
+          },
+          {
+            "label": "LED 6",
+            "source": "led6"
+          },
+          {
+            "label": "LED 7",
+            "source": "led7"
+          },
+          {
+            "label": "LED 8",
+            "source": "led8"
+          },
+          {
+            "label": "Macro OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Macro speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Reset OFF",
+            "source": "zero"
+          }
+        ],
+        "name": "LED Mini Spider 15CH Show",
+        "notes": "LED MINI SPIDER LIGHT, 40W, 8 LEDs. Set CHNd=15CH and Addr=A001. Manual: 1 motor 1, 2 motor 2, 3 master dimmer, 4 strobe OFF, 5..12 LED1..8 independent dimmers, 13 macro OFF, 14 macro speed, 15 reset OFF. LED colors per slot are unknown, so LED1..8 are driven as show pattern slots with no color claims. Macro, strobe and reset stay off.",
+        "version": 1
+      },
+      "Spider + Bekboes": {
+        "channels": [
+          {
+            "label": "Motor 1 (60..150 degrees)",
+            "source": "pan"
+          },
+          {
+            "label": "Motor 2 (60..150 degrees)",
+            "source": "tilt"
+          },
+          {
+            "label": "Master dimmer",
+            "source": "intensity"
+          },
+          {
+            "label": "Strobe OFF",
+            "source": "zero"
+          },
+          {
+            "label": "LED 1",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 2",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 3",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 4",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 5",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 6",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 7",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "LED 8",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "Macro OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Macro speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Reset OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Pan",
+            "source": "pan"
+          },
+          {
+            "label": "Tilt",
+            "source": "tilt"
+          },
+          {
+            "label": "Pan/Tilt speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Master dimmer",
+            "source": "intensity"
+          },
+          {
+            "label": "LED strobe OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Red",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "Green",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "Blue",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "White",
+            "source": "constant",
+            "value": 255
+          },
+          {
+            "label": "Color macro OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Macro speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Laser red OFF (verify ch#)",
+            "source": "zero"
+          },
+          {
+            "label": "Laser green OFF (verify ch#)",
+            "source": "zero"
+          },
+          {
+            "label": "Laser pattern speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Laser pattern OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Golden strobe OFF",
+            "source": "zero"
+          },
+          {
+            "label": "Strobe speed (unused)",
+            "source": "zero"
+          },
+          {
+            "label": "Reset OFF",
+            "source": "zero"
+          }
+        ],
+        "name": "Spider + Bekboes",
+        "notes": "User manual: LED MINI SPIDER LIGHT, 40W, 8 LEDs. Set CHNd=15CH and Addr=A001. LED1..8 colors are not assigned in the manual; all eight are enabled. Macro, strobe and reset remain off. Two identical fixtures at the same address require one patch entry. Bekboes DW-8BLL block is an APPROXIMATE 18CH chart (no official manual found): pan/tilt on 1-2, dimmer 4, RGBW 6-9, lasers 12-13 left OFF until verified on the real fixture, strobe and macros off. Verify channel numbers against the fixture menu before a show.",
+        "version": 1
+      }
+    },
+    "effect": "Circle",
+    "followDeck": true,
+    "green": 138,
+    "height": 16000,
+    "intensity": 255,
+    "midiClock": true,
+    "musicMode": "hybrid",
+    "outputs": [
+      {
+        "device": "/dev/ttyUSB0",
+        "protocol": "ftdi",
+        "universe": 1
+      }
+    ],
+    "pan": 32768,
+    "patch": [
+      {
+        "address": 1,
+        "profile": "LED Mini Spider 15CH Show",
+        "universe": 1,
+        "x": 0.5,
+        "y": 0.5
+      },
+      {
+        "address": 16,
+        "motionEnabled": false,
+        "parkPan": 133,
+        "parkPanelPan": 123,
+        "parkPanelTilt": 121,
+        "parkTilt": 135,
+        "profile": "BEKBOES DW-8BLL 18CH",
+        "universe": 1,
+        "x": 0.7,
+        "y": 0.4
+      }
+    ],
+    "phraseBeats": 0,
+    "phraseScenes": [],
+    "red": 190,
+    "showPhraseBeats": 16,
+    "showStyle": "balanced",
+    "smokeArmed": false,
+    "smokeDuration": 2,
+    "smokeInterval": 30,
+    "smokeLevel": 20,
+    "speed": 1,
+    "tilt": 32768,
+    "white": 255,
+    "width": 3044
+  },
+  "deckError": "",
+  "decks": [
+    {
+      "deck": 1,
+      "source": "local",
+      "sourceId": "local:1",
+      "master": true,
+      "lead": true,
+      "playing": true,
+      "cue": false,
+      "bpm": 133,
+      "currentBpm": 133,
+      "pitch": 0,
+      "beat": 3.8132465712229413,
+      "positionMs": 39714.841269841265,
+      "stale": false,
+      "at": 1797529795080,
+      "sent": 0,
+      "observedAgeMs": 25
+    },
+    {
+      "deck": 2,
+      "source": "local",
+      "sourceId": "local:2",
+      "master": false,
+      "lead": false,
+      "playing": false,
+      "cue": false,
+      "bpm": 120,
+      "currentBpm": 120.00146484375,
+      "pitch": 0,
+      "beat": 0,
+      "positionMs": 0,
+      "stale": false,
+      "at": 1797529795080,
+      "sent": 0,
+      "observedAgeMs": 25
+    }
+  ],
+  "decksAgeMs": 61,
+  "error": "",
+  "frames": {
+    "1": [
+      122,
+      121,
+      41,
+      0,
+      79,
+      106,
+      79,
+      106,
+      79,
+      106,
+      79,
+      106,
+      0,
+      0,
+      0,
+      133,
+      135,
+      0,
+      0,
+      123,
+      121,
+      41,
+      0,
+      137,
+      46,
+      162,
+      30,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "profiles": {
+    "BEKBOES DW-8BLL 18CH": [
+      "pan",
+      "tilt",
+      "zero",
+      "zero",
+      "panelPan",
+      "panelTilt",
+      "intensity",
+      "zero",
+      "red",
+      "green",
+      "blue",
+      "white",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero"
+    ],
+    "Bekboes": [
+      "pan",
+      "tilt",
+      "zero",
+      "intensity",
+      "zero",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero"
+    ],
+    "LED Bar": [
+      "dimmer",
+      "red",
+      "green",
+      "blue",
+      "strobe"
+    ],
+    "LED Mini Spider 15CH": [
+      "pan",
+      "tilt",
+      "intensity",
+      "zero",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "zero",
+      "zero",
+      "zero"
+    ],
+    "LED Mini Spider 15CH Show": [
+      "pan",
+      "tilt",
+      "intensity",
+      "zero",
+      "led1",
+      "led2",
+      "led3",
+      "led4",
+      "led5",
+      "led6",
+      "led7",
+      "led8",
+      "zero",
+      "zero",
+      "zero"
+    ],
+    "LED Par": [
+      "dimmer",
+      "red",
+      "green",
+      "blue"
+    ],
+    "Moving Head 3-in-1": [
+      "pan",
+      "panFine",
+      "tilt",
+      "tiltFine",
+      "dimmer",
+      "red",
+      "green",
+      "blue",
+      "gobo",
+      "beam",
+      "mode",
+      "strobe"
+    ],
+    "Moving Head Beam": [
+      "pan",
+      "panFine",
+      "tilt",
+      "tiltFine",
+      "dimmer",
+      "red",
+      "green",
+      "blue",
+      "gobo",
+      "strobe"
+    ],
+    "Moving Head Spot": [
+      "pan",
+      "panFine",
+      "tilt",
+      "tiltFine",
+      "dimmer",
+      "red",
+      "green",
+      "blue",
+      "gobo",
+      "beam",
+      "strobe"
+    ],
+    "Moving Head Wash": [
+      "pan",
+      "panFine",
+      "tilt",
+      "tiltFine",
+      "dimmer",
+      "red",
+      "green",
+      "blue",
+      "beam",
+      "strobe"
+    ],
+    "Smoke": [
+      "smoke"
+    ],
+    "Spider + Bekboes": [
+      "pan",
+      "tilt",
+      "intensity",
+      "zero",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "zero",
+      "zero",
+      "zero",
+      "pan",
+      "tilt",
+      "zero",
+      "intensity",
+      "zero",
+      "constant",
+      "constant",
+      "constant",
+      "constant",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero",
+      "zero"
+    ]
+  },
+  "running": true,
+  "system": {
+    "ageMs": 835,
+    "available": true,
+    "cpuPercent": 38.03363518758085,
+    "diskFreeBytes": 6019096576,
+    "diskTotalBytes": 6535794688,
+    "helperUptimeSec": 2002.002518413,
+    "load1": 5.57,
+    "memoryAvailableBytes": 724742144,
+    "memoryTotalBytes": 2114711552,
+    "model": "Numark MIXSTREAM PRO GO",
+    "temperatureC": 79.615,
+    "uptimeSec": 26798.77,
+    "version": "5.4.0.3"
+  }
+}

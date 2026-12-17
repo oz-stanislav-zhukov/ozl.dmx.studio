@@ -1,0 +1,368 @@
+// DJ Studio theme tokens. Semantic CSS variables copied from devline-ui-web
+// (_colors.scss). Themes override the base palette; derived tokens (buttons,
+// controls, toasts) are defined once on :root and inherit theme values.
+:root {
+  color-scheme: dark;
+
+  // Base palette (dark default, same values as devline standard/dark).
+  --color-background: #171717;
+  --color-text: #e3e3e3;
+  --color-text-strong: #f5f5f5;
+  --color-text-secondary: #b4b4b4;
+  --color-text-muted: #a0a0a0;
+  --color-text-subtle: #767676;
+  --color-chrome-bg: #212121;
+  --color-editor-bg: #171717;
+  --color-border: #353535;
+  --color-border-subtle: #303030;
+  --color-border-strong: #484848;
+  --color-separator: #404040;
+  --color-accent: #75a7ff;
+  --color-focus: #75a7ff;
+  --color-link: #8ab4ff;
+  --color-link-hover: #b1ceff;
+  --color-error-bg: #39272a;
+  --color-error-border: #673c41;
+  --color-error-text: #efb5bd;
+  --color-error-icon: #e69ca7;
+  --color-action-run: #7dce97;
+  --color-action-stop: var(--color-error-icon);
+  --color-scrollbar: #666666;
+  --color-overlay: #00000066;
+  --color-dialog-bg: #212121;
+  --color-dialog-border: #404040;
+  --color-shadow: #00000033;
+  --color-dialog-shadow: #00000055;
+  --color-tooltip-bg: #2f2f2f;
+  --color-tooltip-text: #ececec;
+  --color-tooltip-border: #484848;
+
+  // Waveform surfaces (theme-aware; canvases read these via getComputedStyle).
+  --color-wave-bg: #0d0f11;
+  --color-secondary-bg: #20242a;
+
+  // Inputs and controls.
+  --color-input-bg: #212121;
+  --color-input-text: #ececec;
+  --color-input-border: #484848;
+  --color-input-placeholder: #8e8e8e;
+  --color-input-hover-border: #767676;
+  --ui-control-bg: var(--color-input-bg);
+  --ui-control-border: var(--color-input-border);
+  --ui-control-hover-border: var(--color-input-hover-border);
+  --ui-control-text: var(--color-input-text);
+  --ui-control-placeholder: var(--color-input-placeholder);
+  --ui-control-focus: var(--color-focus);
+  --ui-control-invalid: var(--color-error-icon);
+  --ui-control-selected-bg: #303030;
+  --ui-control-selected-text: #f5f5f5;
+  --ui-control-option-hover: var(--color-button-hover-bg);
+  --ui-control-popup-bg: #2f2f2f;
+  --ui-control-popup-shadow: var(--color-shadow);
+  --ui-switch-track: #484848;
+  --ui-switch-thumb: #ffffff;
+
+  // Buttons.
+  --color-button-bg: #2f2f2f;
+  --color-button-hover-bg: #393939;
+  --color-button-hover-border: #595959;
+  --color-button-primary-bg: #4989ff;
+  --color-button-primary-text: #ffffff;
+  --color-button-primary-hover-bg: #639aff;
+  --ui-button-bg: var(--color-button-bg);
+  --ui-button-text: var(--color-text);
+  --ui-button-hover-bg: var(--color-button-hover-bg);
+  --ui-button-border: var(--color-border-strong);
+  --ui-button-primary-border: var(--color-button-primary-bg);
+  --ui-button-active-hover-bg: var(--ui-button-hover-bg);
+  --ui-button-active-primary-hover-bg: var(--color-button-primary-hover-bg);
+  --ui-button-quiet-hover-bg: var(--color-button-hover-bg);
+  --ui-button-primary-bg: var(--color-button-primary-bg);
+  --ui-button-primary-text: var(--color-button-primary-text);
+  --ui-button-primary-hover-bg: var(--color-button-primary-hover-bg);
+
+  // Hover/press effects (web-ui-compact).
+  --ui-effect-hover: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  --ui-effect-soft-hover: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --ui-effect-press: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  --ui-effect-primary-hover: color-mix(in srgb, var(--color-button-primary-text) 16%, transparent);
+  --ui-effect-primary-soft-hover: color-mix(in srgb, var(--color-button-primary-text) 8%, transparent);
+  --ui-effect-primary-press: color-mix(in srgb, var(--color-button-primary-text) 24%, transparent);
+
+  // Toasts.
+  --ui-toast-bg: var(--color-dialog-bg);
+  --ui-toast-text: var(--color-text);
+  --ui-toast-border: var(--color-dialog-border);
+  --ui-toast-error: var(--color-error-icon);
+  --ui-toast-success: var(--color-accent);
+  --ui-toast-warn: #d2b985;
+
+  // Skeleton shimmer.
+  --color-skeleton-base: color-mix(in srgb, var(--color-text-muted) 12%, var(--color-editor-bg));
+  --color-skeleton-shine: color-mix(in srgb, var(--color-text-muted) 23%, var(--color-editor-bg));
+}
+
+// Light theme (devline light palette).
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-background: #f5f5f5;
+  --color-text: #292929;
+  --color-text-strong: #202020;
+  --color-text-secondary: #626262;
+  --color-text-muted: #737373;
+  --color-text-subtle: #8e8e8e;
+  --color-chrome-bg: #f5f5f5;
+  --color-editor-bg: #ffffff;
+  --color-border: #e6e6e6;
+  --color-border-subtle: #ebebeb;
+  --color-border-strong: #dedede;
+  --color-separator: #dedede;
+  --color-accent: #337dff;
+  --color-focus: #337dff;
+  --color-link: #246be8;
+  --color-link-hover: #1656c7;
+  --color-error-bg: #fff0f1;
+  --color-error-border: #e3a8b0;
+  --color-error-text: #a72d3e;
+  --color-error-icon: #b2384a;
+  --color-action-run: #247842;
+  --color-scrollbar: #cccccc;
+  --color-overlay: #00000033;
+  --color-dialog-bg: #ffffff;
+  --color-dialog-border: #e6e6e6;
+  --color-shadow: #00000014;
+  --color-dialog-shadow: #00000026;
+  --color-tooltip-bg: #ffffff;
+  --color-tooltip-text: #292929;
+  --color-tooltip-border: #dedede;
+  --color-input-bg: #ffffff;
+  --color-input-text: #292929;
+  --color-input-border: #dedede;
+  --color-input-placeholder: #8e8e8e;
+  --color-input-hover-border: #a0a0a0;
+  --ui-control-selected-bg: #ededed;
+  --ui-control-selected-text: #292929;
+  --ui-control-option-hover: #f1f1f1;
+  --ui-control-popup-bg: #ffffff;
+  --ui-switch-track: #e5e5e5;
+  --color-button-bg: #f4f4f4;
+  --color-button-hover-bg: #ebebeb;
+  --color-button-hover-border: #c8c8c8;
+  --color-button-primary-bg: #337dff;
+  --color-button-primary-text: #ffffff;
+  --color-button-primary-hover-bg: #246be8;
+}
+
+// Emerald theme (devline standard: dark green-teal). Renamed from 'standard':
+// the default 'standard' theme is the neutral dark one below.
+:root[data-theme='emerald'] {
+  color-scheme: dark;
+  --color-background: #080b09;
+  --color-text: #f4f6f5;
+  --color-text-strong: #ffffff;
+  --color-text-secondary: #c4cec8;
+  --color-text-muted: #9ba69f;
+  --color-text-subtle: #6c7a71;
+  --color-chrome-bg: #111613;
+  --color-editor-bg: #080b09;
+  --color-border: rgba(244, 246, 245, .13);
+  --color-border-subtle: rgba(244, 246, 245, .08);
+  --color-border-strong: rgba(244, 246, 245, .24);
+  --color-separator: rgba(244, 246, 245, .18);
+  --color-accent: #0fbf9e;
+  --color-focus: #0fbf9e;
+  --color-link: #6cdbc4;
+  --color-link-hover: #b0f3e7;
+  --color-error-bg: #39272a;
+  --color-error-border: #673c41;
+  --color-error-text: #efb5bd;
+  --color-error-icon: #e69ca7;
+  --color-action-run: #7dce97;
+  --color-scrollbar: #31483c;
+  --color-overlay: #040907b3;
+  --color-dialog-bg: #111b15;
+  --color-dialog-border: #354d3e;
+  --color-tooltip-bg: #19251d;
+  --color-tooltip-text: #e1ebe5;
+  --color-tooltip-border: #405b4a;
+  --color-input-bg: #111613;
+  --color-input-text: #f4f6f5;
+  --color-input-border: #3b5345;
+  --color-input-placeholder: #87968d;
+  --color-input-hover-border: #5d7b69;
+  --ui-control-selected-bg: #123b30;
+  --ui-control-selected-text: #d1f4eb;
+  --ui-control-option-hover: #23372c;
+  --ui-control-popup-bg: #142019;
+  --ui-switch-track: #3b5345;
+  --color-button-bg: #1b241e;
+  --color-button-hover-bg: #28382e;
+  --color-button-hover-border: #527b65;
+  --color-button-primary-bg: #0fbf9e;
+  --color-button-primary-text: #04120e;
+  --color-button-primary-hover-bg: #39d2b4;
+}
+
+// Night-blue theme (devline night-blue: cool dark blue).
+:root[data-theme='night-blue'] {
+  color-scheme: dark;
+  --color-background: #0b1327;
+  --color-text: #e5edff;
+  --color-text-strong: #e5edff;
+  --color-text-secondary: #96a9ca;
+  --color-text-muted: #96a9ca;
+  --color-text-subtle: #96a9ca;
+  --color-chrome-bg: #121e36;
+  --color-editor-bg: #0b1327;
+  --color-border: #293c5d;
+  --color-border-subtle: #293c5d;
+  --color-border-strong: #293c5d;
+  --color-separator: #293c5d;
+  --color-accent: #80adff;
+  --color-focus: #80adff;
+  --color-link: #80adff;
+  --color-link-hover: #a5c5ff;
+  --color-error-bg: #39272a;
+  --color-error-border: #673c41;
+  --color-error-text: #efb5bd;
+  --color-error-icon: #e69ca7;
+  --color-action-run: #7dce97;
+  --color-scrollbar: #96a9ca;
+  --color-overlay: #00000066;
+  --color-dialog-bg: #121e36;
+  --color-dialog-border: #293c5d;
+  --color-tooltip-bg: #121e36;
+  --color-tooltip-text: #e5edff;
+  --color-tooltip-border: #293c5d;
+  --color-input-bg: #121e36;
+  --color-input-text: #e5edff;
+  --color-input-border: #293c5d;
+  --color-input-placeholder: #96a9ca;
+  --color-input-hover-border: #96a9ca;
+  --ui-control-selected-bg: #293b5e;
+  --ui-control-selected-text: #e5edff;
+  --ui-control-option-hover: #23304a;
+  --ui-control-popup-bg: #121e36;
+  --ui-switch-track: #293c5d;
+  --color-button-bg: #121e36;
+  --color-button-hover-bg: #23304a;
+  --color-button-hover-border: #3c547d;
+  --color-button-primary-bg: #80adff;
+  --color-button-primary-text: #0b1327;
+  --color-button-primary-hover-bg: #9cbfff;
+}
+
+// Par8DJ theme (professional dark DJ workstation, MASTER PROMPT section 2).
+// Graphite background, near-black panels, thin separators, cyan accent.
+:root[data-theme='par8dj'] {
+  color-scheme: dark;
+  --color-background: #111315;
+  --color-text: #e8edf2;
+  --color-text-strong: #ffffff;
+  --color-text-secondary: #929ca8;
+  --color-text-muted: #7a848f;
+  --color-text-subtle: #5c6670;
+  --color-chrome-bg: #191c20;
+  --color-editor-bg: #111315;
+  --color-border: #343a42;
+  --color-border-subtle: #262b31;
+  --color-border-strong: #454c56;
+  --color-separator: #343a42;
+  --color-accent: #14d9c5;
+  --color-focus: #14d9c5;
+  --color-link: #14d9c5;
+  --color-link-hover: #5ce8d8;
+  --color-error-bg: #2a1a1c;
+  --color-error-border: #6b3a40;
+  --color-error-text: #f0b6bd;
+  --color-error-icon: #e06c75;
+  --color-action-run: #14d9c5;
+  --color-action-stop: #e06c75;
+  --color-scrollbar: #3a424c;
+  --color-overlay: #000000a6;
+  --color-dialog-bg: #191c20;
+  --color-dialog-border: #343a42;
+  --color-shadow: #00000059;
+  --color-dialog-shadow: #00000080;
+  --color-tooltip-bg: #20242a;
+  --color-tooltip-text: #e8edf2;
+  --color-tooltip-border: #454c56;
+  --color-input-bg: #20242a;
+  --color-input-text: #e8edf2;
+  --color-input-border: #343a42;
+  --color-input-placeholder: #6a747e;
+  --color-input-hover-border: #4a525c;
+  --ui-control-selected-bg: #1d3a36;
+  --ui-control-selected-text: #5ce8d8;
+  --ui-control-option-hover: #262b31;
+  --ui-control-popup-bg: #20242a;
+  --ui-switch-track: #3a424c;
+  --color-button-bg: #20242a;
+  --color-button-hover-bg: #2a3038;
+  --color-button-hover-border: #454c56;
+  --color-button-primary-bg: #14d9c5;
+  --color-button-primary-text: #06201d;
+  --color-button-primary-hover-bg: #3ce0cf;
+  // Deck accents (section 2): A = cyan, B = emerald.
+  --deck-a: #22d3ee;
+  --deck-b: #34d399;
+  --loop-color: #f59e0b;
+  --warning-color: #f59e0b;
+}
+
+// NY27 theme (release 0.5.2 default): near-black purple background, dark
+// purple panels, subtle purple borders, violet accent, lavender text.
+:root[data-theme='ny27'] {
+  color-scheme: dark;
+  --color-background: #0c0714;
+  --color-text: #e8dff2;
+  --color-text-strong: #f6f1fb;
+  --color-text-secondary: #bfaed1;
+  --color-text-muted: #a596b4;
+  --color-text-subtle: #7d6e8f;
+  --color-chrome-bg: #140d20;
+  --color-editor-bg: #0c0714;
+  --color-border: #38214f;
+  --color-border-subtle: #2b1940;
+  --color-border-strong: #4a2e68;
+  --color-separator: #38214f;
+  --color-accent: #ab4ff4;
+  --color-focus: #ab4ff4;
+  --color-link: #c98ff8;
+  --color-link-hover: #e0bbfb;
+  --color-error-bg: #33121f;
+  --color-error-border: #6b3050;
+  --color-error-text: #f0b6cf;
+  --color-error-icon: #e57fb0;
+  --color-action-run: #6fe3b8;
+  --color-action-stop: #e57fb0;
+  --color-scrollbar: #3d2560;
+  --color-overlay: #060311b3;
+  --color-dialog-bg: #1a1029;
+  --color-dialog-border: #38214f;
+  --color-shadow: #06031166;
+  --color-dialog-shadow: #060311a6;
+  --color-tooltip-bg: #1a1029;
+  --color-tooltip-text: #e8dff2;
+  --color-tooltip-border: #4a2e68;
+  --color-wave-bg: #080510;
+  --color-secondary-bg: #140d20;
+  --color-input-bg: #140d20;
+  --color-input-text: #e8dff2;
+  --color-input-border: #38214f;
+  --color-input-placeholder: #7d6e8f;
+  --color-input-hover-border: #4a2e68;
+  --ui-control-selected-bg: #2a1547;
+  --ui-control-selected-text: #e8dff2;
+  --ui-control-option-hover: #221336;
+  --ui-control-popup-bg: #1a1029;
+  --ui-switch-track: #38214f;
+  --ui-switch-thumb: #f6f1fb;
+  --color-button-bg: #1a1029;
+  --color-button-hover-bg: #241638;
+  --color-button-hover-border: #4a2e68;
+  --color-button-primary-bg: #ab4ff4;
+  // Dark text on the violet fill keeps contrast >= 4.5:1 (onColor rule).
+  --color-button-primary-text: #150723;
+  --color-button-primary-hover-bg: #bd6ef7;
+}

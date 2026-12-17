@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "LED Mini Spider 15CH",
+  "notes": "User manual: LED MINI SPIDER LIGHT, 40W, 8 LEDs. Set CHNd=15CH and Addr=A001. LED1..8 colors are not assigned in the manual; all eight are enabled. Macro, strobe and reset remain off. Two identical fixtures at the same address require one patch entry.",
+  "channels": [
+    {"label": "Motor 1 (60..150 degrees)", "source": "pan"},
+    {"label": "Motor 2 (60..150 degrees)", "source": "tilt"},
+    {"label": "Master dimmer", "source": "intensity"},
+    {"label": "Strobe OFF", "source": "zero"},
+    {"label": "LED 1", "source": "constant", "value": 255},
+    {"label": "LED 2", "source": "constant", "value": 255},
+    {"label": "LED 3", "source": "constant", "value": 255},
+    {"label": "LED 4", "source": "constant", "value": 255},
+    {"label": "LED 5", "source": "constant", "value": 255},
+    {"label": "LED 6", "source": "constant", "value": 255},
+    {"label": "LED 7", "source": "constant", "value": 255},
+    {"label": "LED 8", "source": "constant", "value": 255},
+    {"label": "Macro OFF", "source": "zero"},
+    {"label": "Macro speed (unused)", "source": "zero"},
+    {"label": "Reset OFF", "source": "zero"}
+  ]
+}

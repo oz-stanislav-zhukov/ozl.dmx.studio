@@ -1,0 +1,67 @@
+<template>
+  <UIModal
+    :id="`json-${kind}`"
+    :title="title"
+    :open="open"
+    size="lg"
+    :close-label="t('dialogs.cancel')"
+    @update:open="$emit('update:open', $event)"
+  >
+    <div class="json-editor">
+      <textarea
+        ref="editor"
+        v-model="text"
+        spellcheck="false"
+        :aria-invalid="!!error"
+        @keydown.ctrl.enter="apply"
+      />
+      <span v-if="error" class="json-editor__error">{{ error }}</span>
+    </div>
+    <template #footer>
+      <UIButton variant="quiet" @click="$emit('update:open', false)">{{ t('dialogs.cancel') }}</UIButton>
+      <UIButton variant="primary" @click="apply">{{ t('dialogs.applyJson') }}</UIButton>
+    </template>
+  </UIModal>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
+import UIModal from '../../shared/ui/UIModal.vue'
+import UIButton from '../../shared/ui/UIButton.vue'
+import { useShowStore } from '../../stores/show'
+
+const props = defineProps<{ open: boolean; kind: 'outputs' | 'patch' }>()
+const emit = defineEmits<{ 'update:open': [open: boolean] }>()
+
+const { t } = useI18n()
+const show = useShowStore()
+
+const text = ref('')
+const error = ref('')
+const editor = ref<HTMLTextAreaElement | null>(null)
+
+const title = computed(() => (props.kind === 'outputs' ? t('dialogs.jsonOutputsTitle') : t('dialogs.jsonPatchTitle')))
+
+watch(() => props.open, (open) => {
+  error.value = ''
+  if (open) {
+    text.value = JSON.stringify(
+      props.kind === 'outputs' ? show.draft.outputs : show.draft.patch,
+      null,
+      2,
+    )
+    nextTick(() => editor.value?.focus())
+  }
+})
+
+function apply() {
+  error.value = ''
+  try {
+    show.setJSON(props.kind, text.value)
+    emit('update:open', false)
+  } catch (err) {
+    error.value = t('dialogs.jsonInvalid', { error: err instanceof Error ? err.message : String(err) })
+  }
+}
+</script>

@@ -1,0 +1,1 @@
+{"model":"qwen/qwen4","finish_reason":"tool_calls","usage":{"prompt_tokens":43524,"completion_tokens":26,"total_tokens":43550,"cost_usd":0.00262972},"message":{"tool_calls":[{"id":"chatcmpl-tool-b0b0f496c3b6b2b1","type":"function","function":{"name":"list_files","arguments":"{\"path\": \".\"}"}}],"role":"assistant","content":null}}

@@ -1,0 +1,321 @@
+// Shared styles for the connection settings block (ConnectionSettings.vue and
+// its children). Imported once by the parent; class names are conn-scoped.
+
+.conn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 0;
+  }
+
+  &__skeleton-row {
+    height: 30px;
+    border-radius: 7px;
+    background: linear-gradient(90deg, var(--color-button-bg) 25%, var(--color-button-hover-bg) 50%, var(--color-button-bg) 75%);
+    background-size: 200% 100%;
+    animation: conn-shimmer 1.4s ease-in-out infinite;
+  }
+
+  &__load-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-error-border);
+    border-radius: 9px;
+    background: var(--color-error-bg);
+    color: var(--color-error-text);
+    font-size: 12px;
+  }
+
+  &__status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+
+  &__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+
+    &--ok {
+      background: color-mix(in srgb, var(--color-action-run) 16%, transparent);
+      color: var(--color-action-run);
+    }
+
+    &--err {
+      background: var(--color-error-bg);
+      color: var(--color-error-text);
+    }
+  }
+
+  &__status-dirty {
+    color: var(--color-text-secondary);
+  }
+
+  &__status-error {
+    color: var(--color-error-text);
+  }
+
+  &__notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-secondary-bg);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &__reconnect-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 11px;
+    color: var(--color-text-muted);
+  }
+
+  &__action-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--color-error-border);
+    border-radius: 7px;
+    background: var(--color-error-bg);
+    color: var(--color-error-text);
+    font-size: 12px;
+  }
+
+  &__config-path {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  &__config-label {
+    color: var(--color-text-secondary);
+    flex-shrink: 0;
+  }
+
+  &__config-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+  }
+
+  &__copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: 0.2s;
+
+    &:hover {
+      transition: 0s;
+      background: var(--color-button-hover-bg);
+      color: var(--color-text);
+    }
+
+    &:active {
+      transition: 0s;
+      transform: scale(0.96);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 1px;
+    }
+  }
+
+  &__diag {
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    overflow: hidden;
+  }
+
+  &__diag-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--color-secondary-bg);
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+
+  &__diag-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__diag-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  &__diag-name {
+    font-weight: 600;
+    color: var(--color-text);
+    flex-shrink: 0;
+    width: 76px;
+  }
+
+  &__diag-skipped {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--color-button-hover-bg);
+    color: var(--color-text-muted);
+    flex-shrink: 0;
+  }
+
+  &__diag-details {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__diag-metrics {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__diag-icon--ok { color: var(--color-action-run); }
+  &__diag-icon--fail { color: var(--color-error-icon); }
+  &__diag-icon--skip { color: var(--color-text-muted); }
+}
+
+.conn-grid {
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  overflow: hidden;
+
+  &__row {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--color-border-subtle);
+
+    &:first-child { border-top: 0; }
+  }
+
+  &__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--color-text);
+  }
+
+  &__info {
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-text-muted);
+    cursor: help;
+  }
+
+  &__field-error {
+    grid-column: 2;
+    font-size: 11px;
+    color: var(--color-error-text);
+  }
+
+  &__advanced {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    border-top: 1px solid var(--color-border-subtle);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: 0.2s;
+
+    &:hover {
+      transition: 0s;
+      background: var(--color-button-hover-bg);
+      color: var(--color-text);
+    }
+
+    &:active {
+      transition: 0s;
+      transform: scale(0.98);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  &__advanced-icon {
+    transition: transform 0.2s;
+
+    &--open { transform: rotate(90deg); }
+  }
+
+  &__advanced-body {
+    border-top: 1px solid var(--color-border-subtle);
+  }
+}
+
+@keyframes conn-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media(max-width:600px){
+ .conn-grid__row{grid-template-columns:minmax(0,1fr);gap:4px;}
+ .conn-grid__field-error{grid-column:1;}
+ .conn__actions{flex-wrap:wrap;}
+ .conn__file{overflow-wrap:anywhere;}
+}

@@ -1,0 +1,209 @@
+@use 'variables' as v;
+
+// Modal stack (UIModal.vue). Depth set from a module-level stack.
+.ui-modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: calc(400 + var(--ui-modal-depth, 0) * 20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: v.$space-8;
+
+  &[data-state='open'] { animation: ui-modal-in .18s ease-out; }
+  &[data-state='closing'] { animation: ui-modal-out .16s ease-in forwards; }
+
+  .ui-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--color-overlay);
+  }
+}
+
+@keyframes ui-modal-in {
+  from { opacity: 0; transform: translateY(6px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-modal-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.ui-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 100%;
+  background: var(--color-dialog-bg);
+  border: 1px solid var(--color-dialog-border);
+  border-radius: v.$radius-modal;
+  box-shadow: 0 16px 48px var(--color-dialog-shadow);
+  overflow: hidden;
+
+  &--sm { max-width: 380px; }
+  &--md { max-width: 560px; }
+  &--lg { max-width: 760px; }
+  &--full { max-width: 1080px; height: 100%; }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: v.$space-3;
+    padding: v.$space-3 v.$space-4;
+    border-bottom: 1px solid var(--color-border);
+    flex: none;
+
+    h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--color-text-strong);
+    }
+  }
+
+  &__close {
+    width: 28px; height: 28px;
+    padding: 0;
+    flex: none;
+  }
+
+  &__body {
+    padding: v.$space-4;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: v.$space-4;
+  }
+
+  &--body-scroll .ui-modal__body { overflow-y: auto; }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: v.$space-2;
+    padding: v.$space-3 v.$space-4;
+    border-top: 1px solid var(--color-border);
+    flex: none;
+  }
+}
+
+// Context menu
+.ui-context-menu {
+  position: fixed;
+  z-index: 600;
+  min-width: 200px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--color-dialog-bg);
+  border: 1px solid var(--color-dialog-border);
+  border-radius: v.$radius-control;
+  box-shadow: 0 8px 24px var(--color-dialog-shadow);
+  animation: ui-menu-in .14s ease-out;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: v.$space-2;
+    width: 100%;
+    height: 28px;
+    padding: 0 v.$space-3;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    font-size: v.$font-size-base;
+    text-align: left;
+    cursor: pointer;
+    transition: background v.$transition-base;
+
+    &:hover { background: var(--color-button-hover-bg); transition: 0s; }
+    &:active { transform: scale(.98); transition: 0s; }
+    &--danger { color: var(--color-error-text); }
+  }
+
+  &__separator {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--color-separator);
+  }
+}
+
+@keyframes ui-menu-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+// Toasts
+.ui-toast-host {
+  position: fixed;
+  z-index: 700;
+  display: flex;
+  flex-direction: column;
+  gap: v.$space-2;
+  max-width: 340px;
+
+  &--bottom-right { right: v.$space-4; bottom: v.$space-4; }
+  &--bottom-left { left: v.$space-4; bottom: v.$space-4; }
+  &--top-right { right: v.$space-4; top: v.$space-4; }
+  &--top-left { left: v.$space-4; top: v.$space-4; }
+}
+
+.ui-toast {
+  padding: v.$space-3;
+  background: var(--ui-toast-bg);
+  border: 1px solid var(--ui-toast-border);
+  border-left: 3px solid var(--ui-toast-border);
+  border-radius: v.$radius-control;
+  box-shadow: 0 6px 20px var(--color-dialog-shadow);
+  animation: ui-toast-in .2s ease-out;
+
+  &[data-p='error'] { border-left-color: var(--ui-toast-error); }
+  &[data-p='warn'] { border-left-color: var(--ui-toast-warn); }
+  &[data-p='success'] { border-left-color: var(--ui-toast-success); }
+  &[data-p='info'] { border-left-color: var(--color-accent); }
+
+  &__content {
+    display: flex;
+    align-items: flex-start;
+    gap: v.$space-2;
+  }
+  &__icon { margin-top: 1px; flex: none; }
+  &__summary { font-size: v.$font-size-base; color: var(--ui-toast-text); }
+  &__detail { font-size: 12px; color: var(--color-text-secondary); }
+  &__close {
+    margin-left: auto;
+    width: 22px; height: 22px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    &:hover { background: var(--color-button-hover-bg); color: var(--color-text); }
+  }
+}
+
+@keyframes ui-toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+// Small windows: modals fill the screen, tight padding.
+@media (max-width: v.$bp-tablet) {
+  .ui-modal-layer { padding: v.$space-3; }
+
+  .ui-modal {
+    &--full { max-width: none; height: 100%; }
+    &__header { padding: v.$space-2 v.$space-3; }
+    &__body { padding: v.$space-3; gap: v.$space-3; }
+    &__footer { padding: v.$space-2 v.$space-3; flex-wrap: wrap; }
+  }
+
+  .ui-toast-host { max-width: calc(100vw - 2 * v.$space-3); }
+}

@@ -1,0 +1,1 @@
+{"message":{"content":null,"tool_calls":[{"id":"chatcmpl-tool-bc2ef3d1c883700f","type":"function","function":{"name":"read_file","arguments":"{\"path\": \"web/src/App.vue\"}"}}],"role":"assistant"},"model":"qwen/qwen4","finish_reason":"tool_calls","usage":{"prompt_tokens":54481,"completion_tokens":162,"total_tokens":54643,"cost_usd":0.0034478200000000003}}

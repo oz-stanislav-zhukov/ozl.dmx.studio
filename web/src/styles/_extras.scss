@@ -1,0 +1,64 @@
+@use 'variables' as v;
+
+// Small shared additions: analysis gain control, EngineX console link,
+// motor switch row in the fixture inspector.
+
+// InputSensitivity (log dB gain for the analysis input).
+.gain-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  &__hint {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--color-text-muted);
+  }
+
+  &__warn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--ui-toast-warn);
+  }
+}
+
+// EngineX Console link in the system monitor head.
+.sysmon__console {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--color-link);
+  text-decoration: none;
+  transition: .2s;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      transition: 0s;
+      background: var(--ui-effect-soft-hover);
+      border-color: var(--color-accent);
+    }
+  }
+
+  &:active {
+    transition: 0s;
+    transform: scale(.98);
+  }
+}
+
+// Motor parking switch row inside the fixture inspector.
+.inspector__motor {
+  display: inline-flex;
+  align-items: center;
+  gap: v.$space-2;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}

@@ -1,0 +1,1 @@
+{"model":"qwen/qwen4","message":{"content":null,"tool_calls":null,"role":"assistant"},"finish_reason":"stop","usage":{"prompt_tokens":36814,"completion_tokens":16286,"total_tokens":53100,"cost_usd":0.0104676}}

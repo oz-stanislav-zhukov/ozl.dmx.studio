@@ -1,0 +1,21 @@
+# Build artifacts
+web/dist/
+internal/webassets/dist/
+*.exe
+*.exe~
+
+# Runtime config (host/ports, written by the app)
+connection.json
+*.bak
+
+# QA binaries (large test/helper builds, keep JSON/MD/CJS)
+QA/*.test
+QA/enginex-mod-helper*
+
+# Node
+node_modules/
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store

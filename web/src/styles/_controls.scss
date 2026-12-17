@@ -1,0 +1,326 @@
+@use 'variables' as v;
+
+// Shared donor controls (shared/ui/*.vue). Compact desktop density.
+
+// Buttons
+.ui-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: v.$space-2;
+  height: v.$control-height-compact;
+  min-height: v.$control-height-compact;
+  padding: 0 v.$space-3;
+  border: 1px solid var(--ui-button-border);
+  border-radius: v.$radius-control;
+  background: var(--ui-button-bg);
+  color: var(--ui-button-text);
+  font-size: v.$font-size-base;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background v.$transition-base, border-color v.$transition-base, color v.$transition-base;
+
+  &:hover:not(:disabled) {
+    background: var(--ui-button-hover-bg);
+    transition: 0s;
+  }
+  &:active:not(:disabled) { transition: 0s; transform: scale(.98); }
+  &:disabled { opacity: .5; cursor: default; }
+
+  &--primary {
+    background: var(--ui-button-primary-bg);
+    color: var(--ui-button-primary-text);
+    border-color: var(--ui-button-primary-border);
+    &:hover:not(:disabled) { background: var(--ui-button-primary-hover-bg); }
+  }
+  &--quiet {
+    background: transparent;
+    border-color: transparent;
+    &:hover:not(:disabled) { background: var(--ui-button-quiet-hover-bg); }
+  }
+  &--danger {
+    border-color: var(--color-error-border);
+    color: var(--color-error-text);
+    background: transparent;
+    &:hover:not(:disabled) { background: var(--color-error-bg); }
+  }
+
+  &__spinner {
+    width: 12px; height: 12px;
+    border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: ui-spin .7s linear infinite;
+  }
+}
+
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+
+.ui-button--icon {
+  width: 28px;
+  padding: 0;
+  &:active:not(:disabled) { transform: scale(.96); }
+}
+
+// Text/number inputs
+.ui-input-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+
+  .ui-input {
+    width: 100%;
+    height: v.$control-height-compact;
+    padding: 0 v.$space-3;
+    border: 1px solid var(--ui-control-border);
+    border-radius: v.$radius-control;
+    background: var(--ui-control-bg);
+    color: var(--ui-control-text);
+    font: inherit;
+    font-size: v.$font-size-base;
+    transition: border-color v.$transition-base;
+
+    &::placeholder { color: var(--ui-control-placeholder); }
+    &:hover:not(:disabled) { border-color: var(--ui-control-hover-border); transition: 0s; }
+    &:focus { outline: none; border-color: var(--ui-control-focus); }
+    &:disabled { opacity: .5; }
+    &[aria-invalid='true'] { border-color: var(--ui-control-invalid); }
+  }
+
+  &__help {
+    position: absolute;
+    right: 6px;
+    display: inline-flex;
+    color: var(--color-text-muted);
+    cursor: help;
+  }
+  &__error {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    font-size: 11px;
+    color: var(--color-error-text);
+    white-space: nowrap;
+  }
+
+  &--spin .ui-input { padding-right: 26px; }
+  &__spin {
+    position: absolute;
+    right: 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  &__spin-btn {
+    width: 18px; height: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    padding: 0;
+    transition: background v.$transition-base;
+    &:hover:not(:disabled) { background: var(--color-button-hover-bg); transition: 0s; color: var(--color-text); }
+    &:disabled { opacity: .4; cursor: default; }
+  }
+  &__spin-up { transform: rotate(-90deg); }
+}
+
+// Select
+.ui-select-field {
+  position: relative;
+  display: inline-flex;
+}
+.ui-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: v.$space-2;
+  width: 100%;
+  height: v.$control-height-compact;
+  padding: 0 v.$space-3;
+  border: 1px solid var(--ui-control-border);
+  border-radius: v.$radius-control;
+  background: var(--ui-control-bg);
+  color: var(--ui-control-text);
+  font: inherit;
+  font-size: v.$font-size-base;
+  cursor: pointer;
+  transition: border-color v.$transition-base;
+
+  &:hover:not(:disabled) { border-color: var(--ui-control-hover-border); transition: 0s; }
+  &:disabled { opacity: .5; cursor: default; }
+  &[aria-invalid='true'] { border-color: var(--ui-control-invalid); }
+
+  &__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.ui-select-field__icon { transform: rotate(90deg); color: var(--color-text-muted); flex: none; }
+
+// Teleported to body: geometry comes from inline styles (trigger width,
+// clamped to viewport). Never min-width:100% here, that would be viewport width.
+.ui-select-menu {
+  position: fixed;
+  z-index: 4000;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--ui-control-popup-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: v.$radius-control;
+  box-shadow: 0 6px 20px var(--ui-control-popup-shadow);
+
+  &__item {
+    padding: 5px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: v.$font-size-base;
+    transition: background v.$transition-base;
+
+    &:hover { background: var(--ui-control-option-hover); transition: 0s; }
+    &--active {
+      background: var(--ui-control-selected-bg);
+      color: var(--ui-control-selected-text);
+    }
+    &--disabled { opacity: .45; cursor: default; }
+  }
+}
+
+// Switch
+.ui-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: v.$space-2;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &__track {
+    position: relative;
+    width: 32px; height: 18px;
+    flex: none;
+    border-radius: 9px;
+    background: var(--ui-switch-track);
+    transition: background v.$transition-base;
+  }
+  &__thumb {
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--ui-switch-thumb);
+    transition: transform v.$transition-base;
+  }
+  input:checked + .ui-switch__track { background: var(--color-accent); }
+  input:checked + .ui-switch__track .ui-switch__thumb { transform: translateX(14px); }
+  input:focus-visible + .ui-switch__track { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+  &--disabled { opacity: .5; cursor: default; }
+}
+
+// Slider
+.ui-slider {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ui-switch-track);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px; height: 12px;
+    margin-top: -4px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-accent);
+    transition: transform v.$transition-base;
+  }
+  &:hover::-webkit-slider-thumb { transform: scale(1.15); transition: 0s; }
+  &:active::-webkit-slider-thumb { transform: scale(1.05); transition: 0s; }
+  &:disabled { opacity: .5; cursor: default; }
+  &--vertical {
+    width: 18px;
+    height: 120px;
+    writing-mode: vertical-lr;
+    direction: rtl;
+  }
+}
+
+// Tabs
+.ui-tab-strip {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--color-border);
+
+  &__viewport {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+
+  &__tab {
+    height: 30px;
+    padding: 0 v.$space-3;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+
+    &[aria-selected='true'] {
+      color: var(--color-text-strong);
+      border-bottom-color: var(--color-accent);
+    }
+  }
+}
+
+// Interaction layer (v-ui-interaction). Opt-in ripple gated by
+// data-ui-ripple="on"; soft hover tint always available via CSS.
+// Colors fall back to currentColor tints so the effect is visible even
+// without theme tokens; subtle, never a bright accent.
+.ui-interaction { position: relative; }
+.ui-interaction__layer,
+.ui-interaction__hover,
+.ui-interaction__wave {
+  position: absolute;
+  pointer-events: none;
+}
+.ui-interaction__layer {
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.ui-interaction__hover {
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--ui-effect-soft-hover, color-mix(in srgb, currentColor 8%, transparent));
+  opacity: 0;
+  transition: opacity v.$transition-base;
+}
+.ui-interaction--hover > .ui-interaction__layer > .ui-interaction__hover { opacity: 1; }
+.ui-interaction__wave {
+  transform: translate(-50%, -50%) scale(.05);
+  border-radius: 50%;
+  background: var(--ui-effect-press, color-mix(in srgb, currentColor 14%, transparent));
+}

@@ -1,0 +1,231 @@
+@use 'variables' as v;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: v.$space-4;
+  max-width: 980px;
+  min-width: 0;
+
+  // Compact desktop: two-column sections once there is room (>=1000px),
+  // single column when narrow.
+  @media (min-width: 1000px) {
+   &--console {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 1280px;
+
+    .panel-title { grid-column: 1 / -1; margin-bottom: 0; }
+   }
+  }
+}
+
+.section {
+  border: 1px solid var(--color-border);
+  border-radius: v.$radius-group;
+  background: var(--color-chrome-bg);
+  min-width: 0;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: v.$space-3;
+    padding: v.$space-2 v.$space-4;
+    border-bottom: 1px solid var(--color-border-subtle);
+
+    h2 {
+      font-size: v.$font-size-section;
+      font-weight: 600;
+      color: var(--color-text-strong);
+    }
+  }
+
+  &__body {
+    padding: v.$space-4;
+    display: flex;
+    flex-direction: column;
+    gap: v.$space-3;
+  }
+}
+
+// Form rows
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 140px) minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: v.$space-3;
+  min-height: 30px;
+
+  &__label {
+    font-size: v.$font-size-base;
+    color: var(--color-text-secondary);
+  }
+  &__value {
+    font-size: 12px;
+    color: var(--color-text-muted);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.transport {
+  flex-direction: row;
+  align-items: center;
+  gap: v.$space-2;
+  flex-wrap: wrap;
+
+  &__spacer { flex: 1; }
+
+  &__dirty {
+    font-size: 12px;
+    color: var(--ui-toast-warn);
+    white-space: nowrap;
+  }
+}
+
+.smoke-btn {
+  min-width: 110px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+
+  &--held {
+    background: var(--color-error-bg);
+    border-color: var(--color-error-border);
+    color: var(--color-error-text);
+  }
+}
+
+// Tables
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: v.$radius-control;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: v.$font-size-base;
+
+  th {
+    padding: v.$space-2 v.$space-3;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--color-text-subtle);
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+  }
+
+  td {
+    height: 28px;
+    padding: 2px v.$space-3;
+    border-bottom: 1px solid var(--color-border-subtle);
+    color: var(--color-text);
+    white-space: nowrap;
+
+    &:last-child { text-align: right; }
+  }
+
+  tr:last-child td { border-bottom: 0; }
+
+  @media (hover: hover) and (pointer: fine) {
+    tbody tr:hover { background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
+  }
+
+  .ui-input, .ui-select-trigger { height: 24px; }
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: v.$space-2;
+  padding: v.$space-7 v.$space-4;
+  color: var(--color-text-muted);
+  font-size: v.$font-size-base;
+  text-align: center;
+
+  .bi { font-size: 22px; color: var(--color-text-subtle); }
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: v.$space-2;
+  padding: v.$space-3;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--ui-toast-warn);
+  border-radius: v.$radius-control;
+  background: var(--color-chrome-bg);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+
+  .bi { color: var(--ui-toast-warn); flex: none; margin-top: 1px; }
+}
+
+// Audio meters (legacy inline style; the reusable AudioMeters component in
+// _meters.scss is preferred). .meter__fill is a <span>: it MUST be
+// display:block, otherwise width/height are ignored and the fill is
+// invisible even though numbers look right.
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: v.$space-2;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: v.$space-3;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+
+  &__track {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--ui-switch-track);
+    overflow: hidden;
+  }
+
+  &__fill {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--color-accent);
+    transition: width .12s linear;
+  }
+
+  &__value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+  }
+
+  &--hit .meter__fill { background: var(--ui-toast-warn); }
+}
+
+// Small windows: tighten paddings, stack label above control.
+@media (max-width: v.$bp-tablet) {
+  .section__header { padding: v.$space-2 v.$space-3; }
+  .section__body { padding: v.$space-3; gap: v.$space-2; }
+
+  .field-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+    padding: 2px 0;
+
+    &__label { grid-column: 1 / -1; }
+    &__value { text-align: left; }
+  }
+
+  .transport { flex-direction: column; align-items: stretch; }
+  .transport__spacer { display: none; }
+  .smoke-btn { width: 100%; }
+}

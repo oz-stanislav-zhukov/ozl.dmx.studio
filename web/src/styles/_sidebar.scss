@@ -1,0 +1,160 @@
+@use 'variables' as v;
+
+.sidebar {
+  grid-area: sidebar;
+  display: flex;
+  flex-direction: column;
+  width: v.$sidebar-width;
+  min-width: 0;
+  background: var(--color-chrome-bg);
+  border-right: 1px solid var(--color-border);
+
+  &__section {
+    padding: v.$space-2 v.$space-3;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--color-text-subtle);
+  }
+
+  &__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: v.$space-2;
+  }
+
+  &__empty {
+    padding: v.$space-3;
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+}
+
+.tree {
+  // Universe rows are full-width rounded buttons, not squares.
+  &__universe {
+    display: flex;
+    align-items: center;
+    gap: v.$space-2;
+    width: calc(100% - #{v.$space-4});
+    margin: 0 v.$space-2;
+    height: 28px;
+    padding: 0 v.$space-2;
+    border: 0;
+    border-radius: v.$radius-control;
+    background: transparent;
+    font-size: v.$font-size-base;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-align: left;
+    cursor: pointer;
+    transition: background v.$transition-base, color v.$transition-base;
+
+    .bi { flex: none; transform: rotate(90deg); transition: transform v.$transition-base; }
+    &:hover { background: var(--color-button-hover-bg); color: var(--color-text); transition: 0s; }
+    &:active { transform: scale(.98); transition: 0s; }
+    &--collapsed .bi { transform: rotate(0deg); }
+
+    &__label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__badge {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: v.$space-2;
+    height: 26px;
+    padding: 0 v.$space-2 0 v.$space-6;
+    margin: 1px v.$space-2;
+    border-radius: v.$radius-control;
+    font-size: v.$font-size-base;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background v.$transition-base;
+
+    .bi { color: var(--color-text-muted); flex: none; }
+    &:hover { background: var(--color-button-hover-bg); transition: 0s; }
+    &:active { transform: scale(.98); transition: 0s; }
+    &:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -1px; }
+    &--selected {
+      background: var(--ui-control-selected-bg);
+      color: var(--ui-control-selected-text);
+      .bi { color: var(--ui-control-selected-text); }
+      .tree__item__addr { color: var(--ui-control-selected-text); border-color: transparent; }
+    }
+
+    // Long profile names truncate instead of overflowing the narrow sidebar.
+    &__name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__addr {
+      flex: none;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--color-border);
+      font-size: 11px;
+      color: var(--color-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+// Inspector lives in the fixtures main panel now (not the narrow sidebar).
+.inspector {
+  border: 1px solid var(--color-border);
+  border-radius: v.$radius-control;
+  background: var(--color-chrome-bg);
+  padding: v.$space-3;
+  display: flex;
+  flex-direction: column;
+  gap: v.$space-3;
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: v.$space-2;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-strong);
+
+    .bi { color: var(--color-text-muted); }
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 320px);
+    align-items: center;
+    gap: v.$space-2;
+    font-size: v.$font-size-base;
+
+    label { color: var(--color-text-secondary); }
+  }
+
+  &__hint {
+    font-size: 11px;
+    color: var(--color-text-muted);
+  }
+}

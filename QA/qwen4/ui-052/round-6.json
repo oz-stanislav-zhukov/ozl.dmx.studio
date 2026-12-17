@@ -1,0 +1,1 @@
+{"model":"qwen/qwen4","message":{"content":null,"tool_calls":[{"id":"chatcmpl-tool-946b1665fb83b94d","type":"function","function":{"name":"list_files","arguments":"{\"path\": \"F:/DJ Work/ozl.dmx.studio/web/src\"}"}}],"role":"assistant"},"finish_reason":"tool_calls","usage":{"prompt_tokens":43731,"completion_tokens":38,"total_tokens":43769,"cost_usd":0.0026487399999999997}}
