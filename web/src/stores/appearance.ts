@@ -92,7 +92,9 @@ export const useAppearanceStore = defineStore('appearance', () => {
 
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(current()))
+      // The top menu bar is session-only: always visible after a reload.
+      const { menubar: _menubar, ...rest } = current()
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(rest))
     } catch {
       // Storage unavailable; keep session-only settings.
     }
