@@ -25,6 +25,7 @@ export default {
     sidebar: 'Боковая панель',
     rail: 'Панель навигации',
     statusbar: 'Строка состояния',
+    engineOsPage: 'Страница Engine OS',
     menubar: 'Верхняя панель',
     shortcuts: 'Горячие клавиши',
     about: 'О программе',

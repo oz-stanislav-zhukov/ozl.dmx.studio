@@ -27,6 +27,7 @@ const en: typeof ru = {
     sidebar: 'Sidebar',
     rail: 'Navigation rail',
     statusbar: 'Status bar',
+    engineOsPage: 'Engine OS page',
     menubar: 'Top bar',
     shortcuts: 'Keyboard shortcuts',
     about: 'About',

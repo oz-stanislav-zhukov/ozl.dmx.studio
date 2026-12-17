@@ -111,7 +111,7 @@ const menus = computed(() => [
       { id: 'sidebar', label: t('menu.sidebar'), icon: 'split', check: props.sidebar },
       { id: 'rail', label: t('menu.rail'), icon: 'layout-sidebar', check: props.rail },
       { id: 'statusbar', label: t('menu.statusbar'), icon: 'layout-bottom', check: props.statusbar },
-      { id: 'engineosToggle', label: t('panels.engineOs'), icon: 'vinyl', check: props.engineos },
+      { id: 'engineosToggle', label: t('menu.engineOsPage'), icon: 'vinyl', check: props.engineos },
       '-',
       ...PANEL_IDS.map(id => ({
         id: `panel:${id}`,
