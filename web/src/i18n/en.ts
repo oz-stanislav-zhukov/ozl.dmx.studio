@@ -25,6 +25,7 @@ const en: typeof ru = {
     refresh: 'Refresh status',
     settings: 'Settings',
     sidebar: 'Sidebar',
+    rail: 'Navigation rail',
     shortcuts: 'Keyboard shortcuts',
     about: 'About',
   },

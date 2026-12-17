@@ -2,10 +2,11 @@
   <div class="app" :style="shellStyle">
     <MenuBar
       :sidebar="appearance.sidebar"
+      :rail="appearance.rail"
       :active="activePanel"
       @action="onMenuAction"
     />
-    <ActivityRail :active="activePanel" @select="selectPanel" @settings="openSettings('appearance')" />
+    <ActivityRail v-if="appearance.rail" :active="activePanel" @select="selectPanel" @settings="openSettings('appearance')" />
     <SidebarTree
       v-if="sidebarVisible"
       :selected="selectedFixture"
@@ -94,8 +95,10 @@ const profileFileInput = ref<HTMLInputElement | null>(null)
   const sidebarVisible = computed(() => appearance.sidebar && activePanel.value === 'fixtures')
 
   const shellStyle = computed(() => sidebarVisible.value ? undefined : {
-    gridTemplateColumns: 'auto 1fr',
-    gridTemplateAreas: "'menubar menubar' 'rail main' 'status status'",
+    gridTemplateColumns: appearance.rail ? 'auto 1fr' : '1fr',
+    gridTemplateAreas: appearance.rail
+      ? "'menubar menubar' 'rail main' 'status status'"
+      : "'menubar menubar' 'main main' 'status status'",
   })
 
 function selectPanel(id: string) {
@@ -178,6 +181,7 @@ function onMenuAction(action: string) {
     case 'refresh': show.refresh().catch(() => {}); break
     case 'settings': openSettings('appearance'); break
     case 'sidebar': appearance.sidebar = !appearance.sidebar; break
+    case 'rail': appearance.rail = !appearance.rail; break
     case 'shortcuts': openSettings('shortcuts'); break
     case 'about': openSettings('about'); break
     default:
@@ -190,11 +194,10 @@ function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null
   const mod = event.ctrlKey || event.metaKey
   if (mod && event.key.toLowerCase() === 'b') {
-    // Works globally, including inside ordinary controls; only editable
-    // text is excluded. Prevent default so no modal or editor reacts.
+    // Ctrl+B toggles the activity rail visibility; editable text is excluded.
     if (target?.isContentEditable) return
     event.preventDefault()
-    appearance.sidebar = !appearance.sidebar
+    appearance.rail = !appearance.rail
     return
   }
   if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return

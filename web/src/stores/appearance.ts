@@ -18,6 +18,7 @@ export interface AppearanceData {
   reduceMotion: boolean
   materialClick: boolean
   sidebar: boolean
+  rail: boolean
 }
 
 const DEFAULTS: AppearanceData = {
@@ -26,6 +27,7 @@ const DEFAULTS: AppearanceData = {
   reduceMotion: false,
   materialClick: false,
   sidebar: true,
+  rail: true,
 }
 
 function load(): Partial<AppearanceData> {
@@ -67,6 +69,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
   const reduceMotion = ref<boolean>(saved.reduceMotion ?? DEFAULTS.reduceMotion)
   const materialClick = ref<boolean>(saved.materialClick ?? DEFAULTS.materialClick)
   const sidebar = ref<boolean>(saved.sidebar ?? DEFAULTS.sidebar)
+  const rail = ref<boolean>(saved.rail ?? DEFAULTS.rail)
 
   function current(): AppearanceData {
     return {
@@ -75,6 +78,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
       reduceMotion: reduceMotion.value,
       materialClick: materialClick.value,
       sidebar: sidebar.value,
+      rail: rail.value,
     }
   }
 
@@ -86,10 +90,10 @@ export const useAppearanceStore = defineStore('appearance', () => {
     }
   }
 
-  watch([theme, lang, reduceMotion, materialClick, sidebar], () => {
+  watch([theme, lang, reduceMotion, materialClick, sidebar, rail], () => {
     applyToDocument(current())
     persist()
   }, { immediate: true, deep: false })
 
-  return { theme, lang, reduceMotion, materialClick, sidebar }
+  return { theme, lang, reduceMotion, materialClick, sidebar, rail }
 })

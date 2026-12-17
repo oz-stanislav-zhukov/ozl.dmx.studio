@@ -23,6 +23,7 @@ export default {
     refresh: 'Обновить статус',
     settings: 'Настройки',
     sidebar: 'Боковая панель',
+    rail: 'Панель навигации',
     shortcuts: 'Горячие клавиши',
     about: 'О программе',
   },

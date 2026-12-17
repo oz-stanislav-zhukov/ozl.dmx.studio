@@ -69,6 +69,7 @@ interface MenuItem {
 
 const props = defineProps<{
   sidebar: boolean
+  rail: boolean
   active: string
 }>()
 
@@ -106,6 +107,7 @@ const menus = computed(() => [
     label: t('menu.view'),
     items: [
       { id: 'sidebar', label: t('menu.sidebar'), icon: 'split', check: props.sidebar },
+      { id: 'rail', label: t('menu.rail'), icon: 'layout-sidebar', check: props.rail },
       '-',
       ...PANEL_IDS.map(id => ({
         id: `panel:${id}`,
