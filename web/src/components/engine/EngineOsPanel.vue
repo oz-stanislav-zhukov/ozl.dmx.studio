@@ -67,7 +67,26 @@
         <span class="eos__mix-title">{{ t('engine.masterMix') }}</span>
         <span class="eos__mix-sub">Engine master tap</span>
       </div>
-      <AudioMeters v-if="audio" :audio="audio" />
+      <div v-if="audio" class="eos__mix-bars">
+        <div v-for="row in mixRows" :key="row.key" class="eos__mix-row">
+          <span class="eos__mix-label">{{ t(row.label) }}</span>
+          <span
+            class="eos__mix-track"
+            role="meter"
+            :aria-label="t(row.label)"
+            :aria-valuemin="0"
+            :aria-valuemax="100"
+            :aria-valuenow="Math.round(pct(row) * 100)"
+          >
+            <span
+              class="eos__mix-fill"
+              :class="{ 'eos__mix-fill--hit': row.hit }"
+              :style="{ width: (pct(row) * 100).toFixed(1) + '%' }"
+            />
+          </span>
+          <span class="eos__mix-value">{{ val(row) }}</span>
+        </div>
+      </div>
       <div v-else class="eos__mix-empty">{{ t('audio.unavailable') }}</div>
     </section>
 
@@ -84,11 +103,42 @@ import { useI18n } from 'vue-i18n'
 import { useShowStore } from '../../stores/show'
 import type { DeckStatus } from '../../services/types'
 import UIIcon from '../../shared/ui/UIIcon.vue'
-import AudioMeters from '../audio/AudioMeters.vue'
 
 const show = useShowStore()
 const { t } = useI18n()
 const audio = computed(() => show.audioView)
+
+// Engine OS style master mix: continuous progress bars, real helper values.
+type MixRow = { key: 'level' | 'bass' | 'mid' | 'high' | 'hit'; label: string; hit?: boolean }
+const mixRows: MixRow[] = [
+  { key: 'level', label: 'audio.level' },
+  { key: 'bass', label: 'audio.bass' },
+  { key: 'mid', label: 'audio.mid' },
+  { key: 'high', label: 'audio.high' },
+  { key: 'hit', label: 'audio.hit', hit: true },
+]
+
+function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, Number.isFinite(Number(v)) ? Number(v) : 0))
+}
+
+function pct(row: MixRow): number {
+  if (!audio.value) return 0
+  if (row.key === 'level') {
+    const db = Number.isFinite(audio.value.dbFS) ? audio.value.dbFS : -120
+    return Math.min(1, Math.max(0, (db + 72) / 72))
+  }
+  return clamp01(audio.value[row.key])
+}
+
+function val(row: MixRow): string {
+  if (!audio.value) return t('common.na')
+  if (row.key === 'level') {
+    const db = audio.value.dbFS
+    return Number.isFinite(db) ? `${db.toFixed(1)} dB` : t('common.na')
+  }
+  return `${Math.round(clamp01(audio.value[row.key]) * 100)}%`
+}
 
 // Replica of the Engine DJ performance screen. Telemetry (BPM, position,
 // pitch, playing state) is real from the helper; the waveform shape is a
