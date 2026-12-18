@@ -17,6 +17,6 @@ const overview = computed(() => props.wave?.kind === 'native-overview' ? shape(p
 const headX = computed(() => {
   const env = props.wave, p = props.positionMs
   if (!env || p === null || !Number.isFinite(p) || p < 0) return null
-  return Math.min(1000, p / 10 / env.duration)
+  return Math.min(1000, p / env.duration) // ms / s = 1000 * fraction
 })
 </script>
