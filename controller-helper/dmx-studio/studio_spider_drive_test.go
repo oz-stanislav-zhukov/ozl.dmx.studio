@@ -24,7 +24,7 @@ func TestSpiderDriveBuildRollAccelerates(t *testing.T) {
 			flashes[int(beats/4)]++
 		}
 		prev = s.age
-		if cue.level < spiderDriveBuildLow-1e-9 || cue.level > 1+1e-9 {
+		if cue.level < 0 || cue.level > 1+1e-9 {
 			t.Fatalf("level %v out of range", cue.level)
 		}
 	}
@@ -42,37 +42,40 @@ func TestSpiderDriveDropAndGrooveAndGate(t *testing.T) {
 	var s spiderDriveState
 	s.cancel()
 	dt := 1 / frameRate
-	// Drop: each attack flashes; non-downbeats alternate halves.
+	// Drop: hard on/off, never an in-between level.
 	cue := s.tick(dt, 0, true, true, true, "drop")
-	if cue.mask != 0xFF || cue.level < .95 {
+	if cue.mask != 0xFF || cue.level != 1 {
 		t.Fatalf("downbeat attack: %+v", cue)
 	}
-	for i := 0; i < 6; i++ {
-		cue = s.tick(dt, .1*float64(i+1), true, false, false, "drop")
+	for i := 0; i < 3; i++ {
+		cue = s.tick(dt, .05*float64(i+1), true, false, false, "drop")
 	}
-	if cue.level > .5 {
-		t.Fatalf("drop flash did not decay: %v", cue.level)
+	if cue.level > .2 {
+		t.Fatalf("drop flash did not cut nearly dark: %v", cue.level)
 	}
-	a := s.tick(dt, .8, true, true, false, "drop")
+	a := s.tick(dt, .3, true, true, false, "drop")
 	for i := 0; i < 4; i++ {
-		s.tick(dt, .9, true, false, false, "drop")
+		s.tick(dt, .35, true, false, false, "drop")
 	}
-	b := s.tick(dt, 1.2, true, true, false, "drop")
+	b := s.tick(dt, .45, true, true, false, "drop")
 	if a.mask == b.mask || a.mask|b.mask != 0xFF {
 		t.Fatalf("halves did not alternate: %02x %02x", a.mask, b.mask)
 	}
 	if b.led(0) == b.led(1) {
 		t.Fatal("half mask not applied per LED")
 	}
-	// Groove: only a downbeat attack fires.
+	// Drop beat grid line: all eight LEDs.
+	for i := 0; i < 4; i++ {
+		s.tick(dt, .7, true, false, false, "drop")
+	}
+	if c := s.tick(dt, 1.01, true, false, false, "drop"); c.mask != 0xFF || c.level != 1 {
+		t.Fatalf("drop beat did not hit with all LEDs: %+v", c)
+	}
+	// Groove: every attack flashes, halves swap off the downbeat.
 	s.cancel()
 	g := s.tick(dt, 0, true, true, false, "groove")
-	if g.level > spiderDriveGrooveLow+1e-9 {
-		t.Fatalf("off-beat attack fired in groove: %v", g.level)
-	}
-	g = s.tick(dt, 1, true, true, true, "groove")
-	if g.level < .95 {
-		t.Fatalf("downbeat attack missed in groove: %v", g.level)
+	if g.level != spiderDrivePeakWeak || g.mask == 0xFF {
+		t.Fatalf("groove attack: %+v", g)
 	}
 	// Gate off or break: nothing, and the state is cleared.
 	if c := s.tick(dt, 2, false, true, true, "drop"); c.active {

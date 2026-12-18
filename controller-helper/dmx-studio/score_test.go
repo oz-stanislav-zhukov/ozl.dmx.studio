@@ -97,11 +97,13 @@ func TestScoreMotorsBreatheThenSettleAndHold(t *testing.T) {
 		x := scoreRender(a, i, scoreSample(level, bass, 0))
 		y := scoreRender(b, i, scoreSample(level, bass, hit))
 		motors := func(f []byte) []byte { return []byte{f[0], f[1], f[15], f[16], f[19], f[20]} }
-		if !bytes.Equal(motors(x), motors(y)) {
-			t.Fatalf("kick stamped a motor target at %d", i)
+		// 2026-12-19: manual music now answers real kicks with the same fixed
+		// poses as Studio (whole pose jumps, never hit-scaled amplitude).
+		if y[15] > 235 || y[19] > 127 || y[20] > 127 {
+			t.Fatalf("pose left its rails at %d: %v", i, motors(y))
 		}
 		if i < 420 {
-			pp[x[19]], pt[x[20]] = true, true
+			pp[y[15]], pt[y[16]] = true, true
 		}
 		if x[15] > 235 {
 			t.Fatalf("BEK cap exceeded at %d", i)
@@ -113,8 +115,10 @@ func TestScoreMotorsBreatheThenSettleAndHold(t *testing.T) {
 			t.Fatalf("audible break must settle in place but retain its soft look at %d", i)
 		}
 	}
-	if len(pp) < 5 || len(pt) < 5 {
-		t.Fatalf("independent panel axes never travelled: %d/%d", len(pp), len(pt))
+	// 2026-12-19: manual music mode uses the same fixed BEK poses as Studio
+	// (one channel per >= 8-beat cue), so the body must change pose here.
+	if len(pp)+len(pt) < 3 {
+		t.Fatalf("BEK head never changed pose: %d/%d", len(pp), len(pt))
 	}
 }
 

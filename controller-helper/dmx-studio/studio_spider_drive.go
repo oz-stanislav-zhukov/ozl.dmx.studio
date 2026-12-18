@@ -16,21 +16,21 @@ import "math"
 //
 // level = 255 * pattern * (floor + (1-floor) * exp(-age/tau))
 const (
-	spiderDriveGap      = .10 // s, never faster than 10 flashes per second
-	spiderDriveDropTau  = .07
-	spiderDriveBuildTau = .09
-	spiderDriveDropLow  = .12
-	spiderDriveBuildLow = .30
-	// groove: a softer full-Spider hit on each bar's downbeat attack only.
-	spiderDriveGrooveTau = .12
-	spiderDriveGrooveLow = .45
+	// Owner 2026-12-19 ("техно", "как у эпилептика"): hard on/off, no fade.
+	// A hit holds the LEDs at full for spiderDriveOn, then they are dark.
+	spiderDriveGap = .066 // s, two frames: at most ~15 flashes per second
+	spiderDriveOn  = .05  // s, at 30 fps this is one or two full frames
+	spiderDriveTau = .03  // s, very short tail after the flash, not a fade
+	// Graded peaks: strong beats full, in-between hits lower, build rising.
+	spiderDrivePeakWeak  = .6
+	spiderDrivePeakBuild = .45 // build roll starts here and rises to 1
 )
 
 type spiderDriveCue struct {
 	active bool
-	level  float64 // floor + flash envelope, 0..1
+	level  float64 // graded peak while a flash is on, then a very short tail
 	floor  float64
-	mask   uint8 // LEDs taking the flash; the others stay at the floor
+	mask   uint8 // LEDs taking the flash; the others stay dark
 }
 
 type spiderDriveState struct {
@@ -40,10 +40,14 @@ type spiderDriveState struct {
 	age                 float64
 	mask                uint8
 	flip                bool
+	peak                float64
 }
 
 func (s *spiderDriveState) cancel() { *s = spiderDriveState{age: math.Inf(1)} }
 
+// Grid: groove every beat, drop every eighth, build quarter -> eighth after
+// 8 beats -> sixteenth after 12. Real attacks fire too. Downbeats light all
+// eight LEDs (in a drop, every beat does), other flashes swap odd/even halves.
 func (s *spiderDriveState) tick(dt, beats float64, on, onset, downbeat bool, section string) spiderDriveCue {
 	if !on || section != "groove" && section != "build" && section != "drop" || math.IsNaN(beats) || math.IsInf(beats, 0) {
 		s.cancel()
@@ -53,55 +57,55 @@ func (s *spiderDriveState) tick(dt, beats float64, on, onset, downbeat bool, sec
 		s.section, s.sectionBeat, s.lastTick = section, beats, math.MinInt
 	}
 	s.age += math.Max(0, math.Min(dt, 1/frameRate))
-	fire, mask := false, uint8(0xFF)
+	sub := 1.0
 	switch section {
-	case "groove":
-		fire = onset && downbeat
 	case "drop":
-		if onset {
-			fire = true
-			if !downbeat {
-				s.flip = !s.flip
-				mask = 0x55
-				if s.flip {
-					mask = 0xAA
-				}
-			}
-		}
+		sub = 2
 	case "build":
 		into := beats - s.sectionBeat
-		sub := 1.0
 		if into >= 12 {
 			sub = 4
 		} else if into >= 8 {
 			sub = 2
 		}
-		n := int(math.Floor(beats * sub))
-		if s.lastTick == math.MinInt {
-			s.lastTick = n // start on the next grid line, not mid-beat
-		}
-		if n != s.lastTick {
-			s.lastTick, fire = n, true
-		}
+	}
+	fire := onset
+	n := int(math.Floor(beats * sub))
+	if s.lastTick == math.MinInt {
+		s.lastTick = n // start on the next grid line, not mid-beat
+	}
+	full := onset && downbeat
+	if n != s.lastTick {
+		s.lastTick, fire = n, true
+		// Drop: every beat hits with all the light, eighths in between swap.
+		full = full || section == "drop" && n%2 == 0
 	}
 	if fire && s.age >= spiderDriveGap {
-		s.age, s.mask = 0, mask
+		mask, peak := uint8(0xFF), 1.0
+		if !full {
+			peak = spiderDrivePeakWeak
+			s.flip = !s.flip
+			mask = 0x55
+			if s.flip {
+				mask = 0xAA
+			}
+		}
+		if section == "build" {
+			// The roll grows brighter toward the drop over 16 beats.
+			peak = spiderDrivePeakBuild + (1-spiderDrivePeakBuild)*math.Min(1, (beats-s.sectionBeat)/16)
+		}
+		s.age, s.mask, s.peak = 0, mask, peak
 	}
-	tau, low := spiderDriveDropTau, spiderDriveDropLow
-	switch section {
-	case "build":
-		tau, low = spiderDriveBuildTau, spiderDriveBuildLow
-	case "groove":
-		tau, low = spiderDriveGrooveTau, spiderDriveGrooveLow
+	level := 0.0
+	if s.age < spiderDriveOn {
+		level = s.peak
+	} else if !math.IsInf(s.age, 1) {
+		level = s.peak * math.Exp(-(s.age-spiderDriveOn)/spiderDriveTau)
 	}
-	env := 0.0
-	if !math.IsInf(s.age, 1) {
-		env = math.Exp(-s.age / tau)
-	}
-	return spiderDriveCue{active: true, level: low + (1-low)*env, floor: low, mask: s.mask}
+	return spiderDriveCue{active: true, level: level, mask: s.mask}
 }
 
-// For LED i of the Spider bank: the drive level or the floor.
+// For LED i of the Spider bank: full while flashing and in the mask, else dark.
 func (cue spiderDriveCue) led(i int) float64 {
 	if cue.mask&(1<<uint(i%8)) != 0 {
 		return cue.level

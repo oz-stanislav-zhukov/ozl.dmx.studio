@@ -14,8 +14,10 @@ func TestSustainedSingleTrackAccentsAreMusicalNotTrackChangeTriggered(t *testing
 			"showAccent": .65, "showLasers": true, "showYellowStrobe": true, "showYellowSpeed": 201.0,
 		})
 	}
-	configureStudioAutoTest(t, auto, map[string]any{"studioAuto": true})
-	configureStudioAutoTest(t, base, map[string]any{"studioAuto": true, "showLEDStrobe": false})
+	// 0.2026-12-19: Studio honors the owner's optical toggles; protection is
+	// checked with lasers/yellow off as the owner leaves them by default.
+	configureStudioAutoTest(t, auto, map[string]any{"studioAuto": true, "showLasers": false, "showYellowStrobe": false})
+	configureStudioAutoTest(t, base, map[string]any{"studioAuto": true, "showLEDStrobe": false, "showLasers": false, "showYellowStrobe": false})
 	legacy.Running, auto.Running, base.Running = true, true, true // local renderer gates only; no routes
 	// Case reproduced without metadata or deck handoffs: quiet entry, early
 	// drop, twenty-plus seconds of continuous groove, late in-track buildup

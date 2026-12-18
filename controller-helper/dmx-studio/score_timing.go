@@ -21,6 +21,9 @@ type scoreCue struct {
 	stepMix                     float64
 	studioBase, studioPulse     float64
 	studioOnset, studioDownbeat bool
+	// Same corroborated attack / downbeat in every music mode (manual too):
+	// fixed motor poses and the LED drive answer them, not only Studio.
+	onset, downbeat bool
 	studioHue                   studioHueCue
 }
 
@@ -244,8 +247,9 @@ func (s *musicalScore) tick(beats, bpm, dt float64, a audioSnapshot, valid, audi
 	return scoreCue{
 		section: section, trigger: s.trigger, advance: advance, pulse: pulse, gold: gold, flash: flash,
 		studioBase: studioBase, studioPulse: studioPulse, studioOnset: studio && onset, studioDownbeat: studio && downbeat,
+		onset: onset, downbeat: downbeat,
 		studioHue: hue,
-		colorMix: smooth01(s.sinceCue / 1.15), shapeMix: smooth01(s.sinceShape / 4),
+		colorMix: smooth01(s.sinceCue / .12), shapeMix: smooth01(s.sinceShape / 4),
 		tone: s.tone, previousTone: s.previousTone, reply: s.reply, previousReply: s.previousReply,
 		scene: s.scene, previousScene: s.previousScene,
 		step: s.step, previousStep: s.previousStep, stepMix: smooth01(s.onsetAge / .14),

@@ -280,7 +280,7 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 			if fr.spiderDrive.active {
 				// Beat strobe from ordinary LED dimmers only; the score's
 				// pattern still shapes which LEDs read brighter.
-				level = 255 * (.55 + .45*v) * fr.spiderDrive.led(i)
+				level = 255 * fr.spiderDrive.led(i)
 			} else if punch > 0 && i%4 == fr.ledPunch.pair {
 				level = 255 * studioLEDPunchLift(level/255, strength, punch)
 			}

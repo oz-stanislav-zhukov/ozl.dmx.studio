@@ -141,7 +141,7 @@ func (f *Feature) moveBekMusic(frame *showFrame, c map[string]any, pos *showPos,
 	panelWidth, panelHeight := math.Min(34, num(c["width"])/256), math.Min(34, num(c["height"])/256)
 	// Swing entirely inside the 0..127 position branch, never through 128.
 	ca, cb := bekPanelPositionMax-panelWidth, bekPanelPositionMax-panelHeight
-	if studioOwnsLights(c) && f.verifiedBekHeadCommand() {
+	if f.verifiedBekHeadCommand() {
 		pos.bek.body, pos.bek.panel = bekCircuit{}, bekCircuit{}
 		var rails [4]manualRange
 		var low, high [4]int

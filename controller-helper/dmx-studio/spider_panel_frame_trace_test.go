@@ -88,11 +88,11 @@ func TestSpiderFixedPosesAndBekPanelPositionFinalFrame(t *testing.T) {
 		sec := float64(i+1) / frameRate
 		p, q := int(fr[0]), int(fr[1])
 		if p != lastP || q != lastT {
-			if sec >= staleFrom && sec < staleTo+.5 {
+			if sec >= staleFrom && sec < staleTo+.3 { // fast poses may answer the first fresh beat
 				t.Fatalf("Spider moved on stale audio at %.2fs", sec)
 			}
-			// Shortest musical hold: one bar (drop/build), floor 1.5 s.
-			if first >= 0 && float64(i-lastChange)/frameRate < math.Max(spiderHoldFloor, 4*60/traceBPM)-1e-9 {
+			// Shortest musical hold: one beat (drop/build), floor spiderHoldFloor.
+			if first >= 0 && float64(i-lastChange)/frameRate < math.Max(spiderHoldFloor, 60/traceBPM)-1e-9 {
 				t.Fatalf("Spider pose held only %.2fs at %.2fs", float64(i-lastChange)/frameRate, sec)
 			}
 			if first >= 0 && p != lastP && q != lastT && p == q {
@@ -159,7 +159,7 @@ func checkBekFixedPoses(t *testing.T, frames [][]byte) {
 			t.Fatalf("%d BEKBOES channels changed in one frame at %.2fs", n, sec)
 		}
 		if n == 1 {
-			if sec >= staleFrom && sec < staleTo+.5 {
+			if sec >= staleFrom && sec < staleTo+.3 { // fast poses may answer the first fresh beat
 				t.Fatalf("BEKBOES moved on stale audio at %.2fs", sec)
 			}
 			if lastChange >= 0 && float64(i-lastChange)/frameRate < math.Max(bekHeadHoldSeconds, bekHeadHoldBeats*60/traceBPM)-1e-9 {

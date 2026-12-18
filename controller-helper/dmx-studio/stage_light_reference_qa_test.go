@@ -28,7 +28,7 @@ func TestMusicalCandidateReferenceDigest(t *testing.T) {
 		}
 		configureStudioAutoTest(t, f, map[string]any{
 			"studioAuto": tc.auto, "showStyle": tc.style, "intensity": 255.0,
-			"showLasers": true, "showYellowStrobe": true, "showLEDStrobe": true, "showYellowSpeed": 60.0,
+			"showLasers": !tc.auto, "showYellowStrobe": !tc.auto, "showLEDStrobe": true, "showYellowSpeed": 60.0,
 		})
 		f.Running = true // Memory-only.
 		if len(f.Routes) != 0 || f.looping {

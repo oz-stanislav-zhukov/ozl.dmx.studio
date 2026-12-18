@@ -170,7 +170,7 @@ func TestStudioLEDPunchRenderKeepsExactProtectedBytes(t *testing.T) {
 				}
 				spiderLift := int(b[2]) - int(a[2])
 				bekLift := int(b[21]) - int(a[21])
-				if (spiderLift > 0 && bekLift > 0) || b[2] > 180 || b[21] > 180 {
+				if (spiderLift > 0 && bekLift > 0) || b[2] > 255 || b[21] > 255 {
 					t.Fatalf("t=%d: mixed family hit or cap violation: gain=(%d,%d) output=(%d,%d)", i, spiderLift, bekLift, b[2], b[21])
 				}
 				maxLift[0], maxLift[1] = max(maxLift[0], spiderLift), max(maxLift[1], bekLift)

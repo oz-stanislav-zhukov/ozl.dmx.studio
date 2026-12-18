@@ -8,7 +8,7 @@ import (
 
 const (
 	studioAutoReferenceBPM = 120.0
-	studioAutoDimmerLimit  = 180.0
+	studioAutoDimmerLimit  = 255.0
 )
 
 var studioAutoControls = map[string]any{
@@ -28,12 +28,10 @@ var studioAutoControls = map[string]any{
 	"red":             255.0,
 	"green":           255.0,
 	"blue":            255.0,
-	"white":           125.0,
+	"white":           190.0,
 
-	// Studio ownership does not promote dormant opt-ins into hardware
-	// laser / strobe triggers. The existing soft RGBW score is independent.
-	"showLasers":       false,
-	"showYellowStrobe": false,
+	// showLasers / showLEDStrobe / showYellowStrobe are NOT overridden: the
+	// owner's own toggles (default off) stay the only way to enable optics.
 }
 
 func studioOwnsLights(c map[string]any) bool {

@@ -197,7 +197,7 @@ type stageHeadCue struct {
 }
 
 func (s *stageHeadCue) accepts(show *showFrame, ready, answer bool) bool {
-	if !ready || !show.cue.studioOnset {
+	if !ready || !(show.cue.onset || show.cue.studioOnset) {
 		return false
 	}
 	if !s.aligned {
@@ -209,7 +209,7 @@ func (s *stageHeadCue) accepts(show *showFrame, ready, answer bool) bool {
 	s.attacks++
 	// Use the first confirmed kick or downbeat after the mechanical hold.
 	// Audio without a deck grid can still speak on its next accepted attack.
-	if !show.cue.studioDownbeat && show.hit < .60 && s.attacks < 2 {
+	if !(show.cue.downbeat || show.cue.studioDownbeat) && show.hit < .60 && s.attacks < 2 {
 		return false
 	}
 	s.attacks = 0

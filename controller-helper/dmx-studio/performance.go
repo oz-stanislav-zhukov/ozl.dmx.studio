@@ -394,18 +394,23 @@ func (f *Feature) showValues(fr *showFrame, c map[string]any, fx map[string]any,
 
 	// Light panel axes (8-bit): a gentle sway around center.
 	axis := .75 * math.Sin(math.Pi*cycle+float64(seed%8))
-	panelPan := clamp255(128 + math.Min(34, num(c["width"])/256)*axis)
-	panelTilt := clamp255(128 + math.Min(34, num(c["height"])/256)*.6*axis)
 	panelWidth, panelHeight := math.Min(34, num(c["width"])/256), math.Min(34, num(c["height"])/256)
+	panelCX, panelCY := 128.0, 128.0
+	if pyStr(fx["profile"]) == panelProfile {
+		// Swing entirely inside the 0..127 position branch, never into rotation.
+		panelCX, panelCY = bekPanelPositionMax-panelWidth, bekPanelPositionMax-panelHeight
+	}
+	panelPan := clamp255(panelCX + panelWidth*axis)
+	panelTilt := clamp255(panelCY + panelHeight*.6*axis)
 	if scored {
-		panelPan, panelTilt = 128+pose.panelPan*panelWidth, 128+pose.panelTilt*panelHeight
+		panelPan, panelTilt = panelCX+pose.panelPan*panelWidth, panelCY+pose.panelTilt*panelHeight
 	}
 	if !headCircuit {
-		pos.panelPan, pos.panelPanV = fr.axis(pos.panelPan, pos.panelPanV, panelPan, math.Min(coarse, 20), 128-panelWidth, 128+panelWidth, scored)
-		pos.panelTilt, pos.panelTiltV = fr.axis(pos.panelTilt, pos.panelTiltV, panelTilt, math.Min(coarse, 20), 128-panelHeight, 128+panelHeight, scored)
+		pos.panelPan, pos.panelPanV = fr.axis(pos.panelPan, pos.panelPanV, panelPan, math.Min(coarse, 20), panelCX-panelWidth, panelCX+panelWidth, scored)
+		pos.panelTilt, pos.panelTiltV = fr.axis(pos.panelTilt, pos.panelTiltV, panelTilt, math.Min(coarse, 20), panelCY-panelHeight, panelCY+panelHeight, scored)
 	}
-	if studioOwnsLights(c) && pyStr(fx["profile"]) == panelProfile {
-		// Owner map: 128+ on A020/A021 selects rotation. Auto stays in position.
+	if pyStr(fx["profile"]) == panelProfile {
+		// Owner map: 128+ on A020/A021 selects rotation. Music stays in position.
 		pos.panelPan, pos.panelTilt = math.Min(bekPanelPositionMax, pos.panelPan), math.Min(bekPanelPositionMax, pos.panelTilt)
 	}
 	pos.panelPanByte, pos.panelTiltByte = motorByte(pos.panelPan*256, pos.panelPanByte), motorByte(pos.panelTilt*256, pos.panelTiltByte)

@@ -14,11 +14,12 @@ func TestStudioHonorsVisualStyleAndReportsAppliedSafetyCeiling(t *testing.T) {
 	c := studioRenderConfig(f.Config)
 	status := f.statusLocked()["studioAutoV1"].(map[string]any)
 	if c["showStyle"] != "energetic" || status["showStyle"] != "energetic" || status["motionStyle"] != "balanced" ||
-		status["masterRequested"] != 255.0 || status["masterLimit"] != 180.0 || status["masterCap"] != 180.0 {
+		status["masterRequested"] != 255.0 || status["masterLimit"] != 255.0 || status["masterCap"] != 255.0 {
 		t.Fatalf("stored != applied: c=%+v status=%+v", c["showStyle"], status)
 	}
-	if c["showLasers"] != false || c["showYellowStrobe"] != false || f.Config["showLasers"] != true {
-		t.Fatal("Studio may neither promote nor modify stored optical preferences")
+	// Owner 2026-12-19: Studio honors the owner's own optical toggles.
+	if c["showLasers"] != true || c["showYellowStrobe"] != true || f.Config["showLasers"] != true {
+		t.Fatal("Studio must pass the owner's stored optical toggles through unchanged")
 	}
 	if f.Running || len(f.Routes) != 0 || f.midiRunning {
 		t.Fatal("configuration opened an output")

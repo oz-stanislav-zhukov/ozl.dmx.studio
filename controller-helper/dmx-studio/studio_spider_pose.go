@@ -6,19 +6,19 @@ const (
 	// Reach as in the Direct Auto Spider session (direct_head_auto.go).
 	// Hold is a musical length (see spiderHold) with this floor; travel time
 	// of the real motors has not been measured.
-	spiderHoldFloor = 1.5
+	spiderHoldFloor = .45
 	spiderPoseReach = 30
 )
 
 // Pose cadence by section: groove one leg every 2 bars, build one leg every
 // bar, drop both legs crosswise every bar (a rolling "wave").
 func spiderHold(section string, bpm float64) (seconds float64, both bool) {
-	beats := 8.0
+	beats := 2.0
 	switch section {
 	case "build":
-		beats = 4
+		beats = 1
 	case "drop":
-		beats, both = 4, true
+		beats, both = 1, true
 	}
 	return math.Max(spiderHoldFloor, beats*60/math.Max(30, bpm)), both
 }
@@ -91,7 +91,7 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 }
 
 func (f *Feature) isStudioSpider(c, fx map[string]any, scored bool) bool {
-	if !scored || !studioOwnsLights(c) || pyStr(fx["profile"]) != "LED Mini Spider 15CH Show" {
+	if !scored || pyStr(fx["profile"]) != "LED Mini Spider 15CH Show" {
 		return false
 	}
 	profile := "LED Mini Spider 15CH Show"

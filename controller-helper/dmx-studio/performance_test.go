@@ -272,14 +272,15 @@ func TestShowCapsAndSeek(t *testing.T) {
 		t.Fatal("white exceeded zero cap on a hit")
 	}
 	// First-frame movement, including panels, starts at center and slews.
-	if math.Abs(float64(v["pan"])-128) > 3 || math.Abs(float64(v["panelPan"])-128) > 3 {
+	// BEK half-heads center below 128 (128+ selects rotation).
+	if math.Abs(float64(v["pan"])-128) > 3 || v["panelPan"] > 127 {
 		t.Fatal("first-frame motor jump")
 	}
 	f.Config["width"], f.Config["height"] = 0.0, 0.0
 	f.perf = newShowEngine()
 	fr = f.beginShow(f.Config, 300, 2, patch)
 	v = f.showValues(fr, f.Config, patch[1], 300, map[string]int{})
-	if v["panelPan"] != 128 || v["panelTilt"] != 128 {
+	if v["panelPan"] != 127 || v["panelTilt"] != 127 {
 		t.Fatal("panel motion ignored zero extent")
 	}
 }

@@ -79,7 +79,7 @@ func TestStudioAutoOwnsLightingAndTimingOnlyWhenAppliedStopped(t *testing.T) {
 	if cap := status["capabilities"].(map[string]any)["studioAuto"]; cap != 1 {
 		t.Fatalf("missing capability: %v", cap)
 	}
-	if auto["masterCap"] != 180.0 || auto["tempoSource"] != "deck" || clock["bpm"] != 128.001 || clock["followDeck"] != true {
+	if auto["masterCap"] != 200.0 || auto["tempoSource"] != "deck" || clock["bpm"] != 128.001 || clock["followDeck"] != true {
 		t.Fatalf("effective status vs raw: clock=%v, auto=%v", clock, auto)
 	}
 	f.clock.updated -= clockStale + 1
@@ -142,7 +142,7 @@ func checkStudioAutoFromPriorPose(t *testing.T, centered bool) {
 		configureStudioAutoTest(t, f, stationaryOperatorSettings())
 		f.Config["showLasers"], f.Config["showYellowStrobe"] = false, false // previous live measured optic bytes were zero
 	}
-	configureStudioAutoTest(t, auto, map[string]any{"studioAuto": true, "showLasers": true, "showYellowStrobe": true})
+	configureStudioAutoTest(t, auto, map[string]any{"studioAuto": true})
 	// A previously sent zero-width frame is the seed. A parked pose far
 	// outside the current working window must not be automatically dragged
 	// across unverified positions. A confirmed nearby pose still gets cues.
@@ -172,11 +172,11 @@ func checkStudioAutoFromPriorPose(t *testing.T, centered bool) {
 		}
 		sample := scoreSample(.72, .58, hit)
 		a, b := scoreRender(old, i, sample), scoreRender(auto, i, sample)
-		if a[0] != 38 || a[1] != 38 || a[15] != 38 || a[16] != 38 || a[19] != 128 || a[20] != 128 {
+		if a[0] != 38 || a[1] != 38 || a[15] != 38 || a[16] != 38 || a[19] != 127 || a[20] != 127 { // half-heads never enter rotation (128+)
 			t.Fatalf("the old zero-width symptom wasn't reproduced: %v", a[:33])
 		}
 		checkStudioAutoProtected(t, b, i)
-		if b[2] > 180 || b[21] > 180 || b[15] > 235 {
+		if b[15] > 235 || b[19] > 127 || b[20] > 127 {
 			t.Fatalf("safety rail at frame %d: %v", i, b[:33])
 		}
 		for j, axis := range axes {

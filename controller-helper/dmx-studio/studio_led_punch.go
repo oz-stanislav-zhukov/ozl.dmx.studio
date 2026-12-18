@@ -136,9 +136,11 @@ func (f *Feature) studioLEDPunchFrame(fr *showFrame, c map[string]any, totalBeat
 	// clock is not a trigger either: only the score's corroborated onset is.
 	confirmedOutput := f.lastOutputAt >= 0 && now >= f.lastOutputAt && now-f.lastOutputAt <= ledPunchFrame &&
 		f.lastOutputSignature == f.perf.signature
-	on := f.Running && confirmedOutput && realDeck && fr.music && fr.fresh && fr.energy >= .16 &&
-		studioOwnsLights(c) && fr.style == "energetic" && c["showLEDStrobe"] == true && num(c["showAccent"]) > 0
-	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, totalBeats, on, fr.cue.studioOnset, fr.cue.studioDownbeat, fr.cue.section)
+	drive := f.Running && confirmedOutput && realDeck && fr.music && fr.fresh && fr.energy >= .16 &&
+		fr.style == "energetic" && c["showLEDStrobe"] == true && num(c["showAccent"]) > 0
+	on := drive && studioOwnsLights(c)
+	// The Spider drive runs in the manual music program too (same opt-in).
+	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, totalBeats, drive, fr.cue.onset, fr.cue.downbeat, fr.cue.section)
 	return f.perf.ledPunch.tick(now, totalBeats, clock, on, fr.cue.studioOnset, fr.cue.studioDownbeat, fr.cue.section)
 }
 
