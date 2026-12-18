@@ -42,6 +42,79 @@ type detailEntry struct {
 
 var detailWaves detailCache
 
+// Progress of the detailed wave per deck generation, for the lane label:
+// queued -> download n% -> analyze n% -> ready.
+type detailProgress struct {
+	Phase   string  `json:"phase"`
+	Percent float64 `json:"percent"`
+}
+
+var detailState = struct {
+	sync.Mutex
+	m map[string]detailProgress
+}{m: map[string]detailProgress{}}
+
+func setDetailProgress(key, phase string, percent float64) {
+	detailState.Lock()
+	defer detailState.Unlock()
+	if phase == "" {
+		delete(detailState.m, key)
+		return
+	}
+	detailState.m[key] = detailProgress{phase, math.Round(math.Max(0, math.Min(100, percent)))}
+	if len(detailState.m) > 16 {
+		for k := range detailState.m {
+			if k != key {
+				delete(detailState.m, k)
+				break
+			}
+		}
+	}
+}
+
+func serveDetailProgress(w http.ResponseWriter, r *http.Request, media *mediaRelay, spec mediaRequest) {
+	_, track, ok := media.assetSource(mediaRequest{spec.deck, spec.generation, "waveform"})
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	key := strconv.Itoa(spec.deck) + "/" + spec.generation + "/" + track.SourceID
+	p := detailProgress{Phase: "idle"}
+	if detailWaves.get(key) != nil {
+		p = detailProgress{"ready", 100}
+	} else {
+		detailState.Lock()
+		if v, ok := detailState.m[key]; ok {
+			p = v
+		}
+		detailState.Unlock()
+	}
+	body, _ := json.Marshal(p)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(body)
+}
+
+type countingReader struct {
+	r         io.Reader
+	n, total  int64
+	key       string
+	phase     string
+	lastShown float64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	if c.total > 0 {
+		if pct := 100 * float64(c.n) / float64(c.total); pct-c.lastShown >= 1 || err != nil {
+			c.lastShown = pct
+			setDetailProgress(c.key, c.phase, pct)
+		}
+	}
+	return n, err
+}
+
 func (c *detailCache) get(key string) []byte {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -72,18 +145,21 @@ func serveDetailWave(w http.ResponseWriter, r *http.Request, media *mediaRelay, 
 	key := strconv.Itoa(spec.deck) + "/" + spec.generation + "/" + track.SourceID
 	body := detailWaves.get(key)
 	if body == nil {
+		setDetailProgress(key, "queued", 0)
 		detailWaves.compute.Lock()
 		body = detailWaves.get(key)
 		if body == nil {
 			var err error
-			body, err = buildDetailWave(r.Context(), media, at, spec, track)
+			body, err = buildDetailWave(r.Context(), media, at, spec, track, key)
 			if err != nil {
+				setDetailProgress(key, "failed", 0)
 				detailWaves.compute.Unlock()
 				http.Error(w, "detailed waveform unavailable", http.StatusBadGateway)
 				return
 			}
 			detailWaves.put(key, body)
 		}
+		setDetailProgress(key, "", 0)
 		detailWaves.compute.Unlock()
 	}
 	if active, latest, ok := media.assetSource(gate); !ok || active != at || latest.SourceID != track.SourceID {
@@ -96,7 +172,7 @@ func serveDetailWave(w http.ResponseWriter, r *http.Request, media *mediaRelay, 
 	_, _ = w.Write(body)
 }
 
-func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation, spec mediaRequest, track mediaTrack) ([]byte, error) {
+func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation, spec mediaRequest, track mediaTrack, key string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(parent, 90*time.Second)
 	defer cancel()
 	deck := strconv.Itoa(spec.deck)
@@ -117,7 +193,8 @@ func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation
 		!singleHeader(resp.Header, assetGenerationHeader, spec.generation) || resp.ContentLength > maxAudioBytes {
 		return nil, errors.New("audio unavailable")
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAudioBytes+1))
+	setDetailProgress(key, "download", 0)
+	data, err := io.ReadAll(&countingReader{r: io.LimitReader(resp.Body, maxAudioBytes+1), total: resp.ContentLength, key: key, phase: "download"})
 	if err != nil || len(data) == 0 || len(data) > maxAudioBytes {
 		return nil, errors.New("audio size")
 	}
@@ -126,7 +203,7 @@ func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation
 	var rate int
 	switch mtype {
 	case "audio/mpeg":
-		mono, rate, err = decodeMP3(data)
+		mono, rate, err = decodeMP3(data, func(pct float64) { setDetailProgress(key, "analyze", pct) })
 	case "audio/wav":
 		mono, rate, err = decodeWAV(data)
 	default:
@@ -162,12 +239,16 @@ func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation
 	})
 }
 
-func decodeMP3(data []byte) ([]float32, int, error) {
+func decodeMP3(data []byte, progress func(float64)) ([]float32, int, error) {
 	d, err := mp3.NewDecoder(bytes.NewReader(data))
 	if err != nil {
 		return nil, 0, err
 	}
-	pcm, err := io.ReadAll(d)
+	var src io.Reader = d
+	if progress != nil {
+		src = &countingFunc{r: d, total: d.Length(), progress: progress}
+	}
+	pcm, err := io.ReadAll(src)
 	if err != nil && len(pcm) == 0 {
 		return nil, 0, err
 	}
@@ -286,4 +367,23 @@ func abs32(v float32) float32 {
 		return -v
 	}
 	return v
+}
+
+type countingFunc struct {
+	r        io.Reader
+	n, total int64
+	last     float64
+	progress func(float64)
+}
+
+func (c *countingFunc) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	if c.total > 0 {
+		if pct := 100 * float64(c.n) / float64(c.total); pct-c.last >= 1 {
+			c.last = pct
+			c.progress(pct)
+		}
+	}
+	return n, err
 }
