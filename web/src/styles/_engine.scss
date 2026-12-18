@@ -390,14 +390,18 @@
     }
   }
   &__deck-artist { color: #aab0bb; font-size: 11px; font-weight: 450; }
-  &__lane { position: relative; }
-  &__lane-hint { position: absolute; left: 9px; bottom: 6px; color: #9aa0ab; background: rgba(11, 12, 15, .85); font-size: 10px; padding: 2px 4px; }
+  &__lane { position: relative; display: flex; flex-direction: column; min-height: 0; }
+  &__lane > .eos__wave { flex: 1 1 auto; min-height: 0; height: auto; }
+  &__overview { flex: 0 0 22px; width: 100%; display: block; border-top: 1px solid #22252d; background: #0d0e12; }
+  &__beat-line line { stroke: rgba(235, 238, 245, .16); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  &__beat-line--down line { stroke: rgba(217, 75, 77, .55); stroke-width: 1.5; }
+  &__lane-hint { position: absolute; left: 9px; top: 6px; color: #9aa0ab; background: rgba(11, 12, 15, .85); font-size: 10px; padding: 2px 4px; }
   &__wave-core { fill: rgba(224, 243, 255, .58); }
   &__wave-band--0 { fill: rgba(57, 146, 244, .83); }
   &__wave-band--1 { fill: rgba(138, 226, 52, .8); }
   &__wave-band--2 { fill: rgba(224, 243, 255, .75); }
-  &__beat-mark path { stroke: #747983; stroke-width: 1; vector-effect: non-scaling-stroke; }
-  &__beat-mark--down path { stroke: #d94b4d; stroke-width: 2; }
+  &__beat-mark path { stroke: #eef0f4; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  &__beat-mark--down path { stroke: #ff3b3f; stroke-width: 2.5; }
   &__not-reported { opacity: .62; cursor: default; }
 }
 

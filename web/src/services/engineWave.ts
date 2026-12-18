@@ -20,7 +20,18 @@ export function shape(env: Envelope, start: number, end: number, count=340): Sha
     const a = start + i*(end-start)/count, b = start + (i+1)*(end-start)/count
     const lo = Math.max(0,Math.floor(a*rate)), hi = Math.min(env.peaks.length, Math.max(lo+1, Math.ceil(b*rate)))
     let p=0, r=0, l=0, m=0, h=0
-    if (b > 0 && a < measuredEnd) for (let j=lo; j<hi; j++) {
+    if (b > 0 && a < measuredEnd && (b-a)*rate < 1.5) {
+      // Zoomed past the analysis resolution (Engine overview ~ a few bins/s):
+      // interpolate between bins so the scrolling lane is smooth, not blocky.
+      const x = (a+b)/2*rate - .5
+      const at = (v: Float32Array) => {
+        const i = Math.max(0, Math.min(v.length-1, Math.floor(x))), k = Math.min(v.length-1, i+1), f = Math.max(0, Math.min(1, x-i))
+        return v[i]! + (v[k]!-v[i]!)*f
+      }
+      p = at(env.peaks)
+      if (env.rms) r = at(env.rms)
+      if (env.bands) { l = at(env.bands[0]); m = at(env.bands[1]); h = at(env.bands[2]) }
+    } else if (b > 0 && a < measuredEnd) for (let j=lo; j<hi; j++) {
       p = Math.max(p, env.peaks[j]!)
       if (env.rms) r = Math.max(r, env.rms[j]!)
       if (env.bands) {
