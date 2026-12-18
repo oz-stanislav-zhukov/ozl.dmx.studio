@@ -62,7 +62,7 @@
             <span class="eos__meta-slip eos__not-reported" :title="t('engine.slipUnavailable')">SLIP</span>
           </div>
         </div>
-        <EngineDeckOverview :wave="assetOf(media[deck.id])?.wave" :position-ms="deck.live ? deck.positionMs : null" />
+        <EngineDeckOverview :wave="waveOf(deck.id)?.wave" :position-ms="deck.live ? deck.positionMs : null" />
       </div>
       <div class="eos__xfader">
         <span class="eos__xfader-label" aria-hidden="true">{{ t('engine.crossfader') }}</span>
@@ -83,7 +83,7 @@
     </section>
 
     <section class="eos__waves">
-      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="assetOf(media[deck.id])?.wave" :detail-wave="assetOf(media[deck.id])?.detail" />
+      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" />
     </section>
 
     <section v-if="mixVisible" id="eos-mix" class="eos__mix" :aria-label="t('engine.masterMix')">
@@ -216,6 +216,12 @@ const media = computed(() => presentation.value.media)
 const mixer = computed(() => presentation.value.mixer)
 const initialLoading = computed(() => show.loading && show.status === null)
 const assetOf = useEngineAssets(media)
+// Waves survive a slow/dropped link: while a deck's media row is missing,
+// keep drawing the last loaded wave until a different track is reported.
+function waveOf(id: number) {
+  const ref = media.value[id]
+  return ref ? assetOf(ref) : assetOf.held(id)
+}
 
 function keyBadgeStyle(key: string | null | undefined) {
   const ink = engineKeyInk(key)

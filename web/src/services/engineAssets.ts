@@ -118,7 +118,9 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
   function reconcile() {
     for (const [id, slot] of work) {
       const target = media.value[id]
-      if (!target || slot.key !== identity(target)) clear(id, slot)
+      // A slow or dropped link (mobile internet: up to ~5 s) only hides the
+      // media row; keep the loaded wave until a different track appears.
+      if (target && slot.key !== identity(target)) clear(id, slot)
     }
     for (const ref of Object.values(media.value)) {
       let slot = work.get(ref.deck)
@@ -144,7 +146,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
 
   watch(() => JSON.stringify([laneWaveMode.value, Object.values(media.value).map(m => [m.deck, identity(m), m.artwork, m.waveform])]), reconcile, { immediate: true })
   onScopeDispose(() => { for (const [id, slot] of work) clear(id, slot) })
-  return function assetOf(ref: EngineMedia | undefined): EngineAsset | undefined {
+  function assetOf(ref: EngineMedia | undefined): EngineAsset | undefined {
     if (!ref) return
     const a = assets.value[ref.deck]
     if (a && identity(ref) === identity(a.ref)) return {
@@ -155,4 +157,9 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       detail: ref.waveform && laneWaveMode.value === 'detail' ? a.detail : undefined,
     }
   }
+  // Last loaded asset of a deck while its media row is temporarily missing.
+  function held(deck: number): EngineAsset | undefined {
+    return assets.value[deck]
+  }
+  return Object.assign(assetOf, { held })
 }

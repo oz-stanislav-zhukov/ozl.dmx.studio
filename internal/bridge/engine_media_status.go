@@ -19,7 +19,7 @@ const (
 	// Track identity (title/artist/cover/color) is published by the console
 	// about every 1.3 s, so its age routinely reaches ~1.45 s. A new track is a
 	// new generation and replaces the card at once; only the hold is longer.
-	mediaTrackTTL = 5000 * time.Millisecond
+	mediaTrackTTL = 10000 * time.Millisecond // mobile internet: RTT up to ~5 s
 	mediaPollOK      = 350 * time.Millisecond
 	mediaPollFail    = 3 * time.Second
 	mediaPollRetry   = 200 * time.Millisecond

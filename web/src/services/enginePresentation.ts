@@ -8,7 +8,7 @@ const ttl = 1500
 // "Snapshot" badge. The badge appears only once data is this old.
 const staleGrace = 700
 // Track identity is slow by nature: badge only when it stopped refreshing.
-const mediaStaleGrace = 3000
+const mediaStaleGrace = 6000
 const mediaFreshAt = (observedAt: number, now: number) => now >= observedAt && now - observedAt < MEDIA_FRESH_MS
 const mediaStaleAt = (observedAt: number, now: number) => now - observedAt > mediaStaleGrace
 const ids = [1, 2] as const
