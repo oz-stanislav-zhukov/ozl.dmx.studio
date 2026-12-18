@@ -101,7 +101,7 @@ test('different deck, simultaneous generation, stale/invalid data or wrong track
   assert.equal(newest[1].generation, c)
   assert.equal(normalizeWaveform(native(old), newest[1]), null, 'an old response must not follow a same-title reload')
   assert.ok(normalizeWaveform(native(right), newest[2]))
-  const stale = engineMedia({ decks: [{ ...next, ageMs: 1490 }, right] }, [live(1), live(2)], 18)
+  const stale = engineMedia({ decks: [{ ...next, ageMs: 4990 }, right] }, [live(1), live(2)], 18)
   assert.equal(stale[1], undefined)
   assert.equal(stale[2].generation, b)
   assert.equal(engineMedia({ decks: [next, right] }, [live(1, false), live(2)], 10)[1], undefined)

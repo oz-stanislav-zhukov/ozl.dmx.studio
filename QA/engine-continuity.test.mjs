@@ -20,7 +20,7 @@ test('same independent native generation preserves bounded confirmed fields with
   const first = c.read(status(), true, 0, 0, 500)
   const blank = media(1, 'g1', { title: null, key: '', waveform: undefined, artwork: undefined, deckColor: '' })
   const snapshot = status([deck(1, { stale: true }), deck(2, { at: 40, positionMs: 5000 })], [blank, media(2)])
-  const gap = c.read(snapshot, true, 0, 0, 900)
+  const gap = c.read(snapshot, true, 0, 0, 1300) // clock held 800 ms: snapshot
   assert.deepEqual(gap.media[1], first.media[1])
   assert.equal(gap.decks[0].positionMs, first.decks[0].positionMs)
   assert(gap.stale.has(1))
@@ -28,7 +28,7 @@ test('same independent native generation preserves bounded confirmed fields with
   assert.equal(gap.decks[1].positionMs, 5000)
   const repeat = c.read(snapshot, true, 20, 0, 1600)
   assert.equal(repeat.decks[0].positionMs, first.decks[0].positionMs)
-  const expired = c.read(snapshot, true, 0, 0, 2001)
+  const expired = c.read(snapshot, true, 0, 0, 5501) // track identity hold is 5 s
   assert.equal(expired.media[1].title, null)
   assert.equal(expired.media[1].waveform, false)
   assert.equal(expired.decks[0].live, false)
@@ -72,7 +72,7 @@ test('legacy clock defaults and duplicate/wrong-source media cannot introduce a 
   assert.equal(malformed.decks[0].playing, null)
 
   const valid = c.read(status(), true, 0, 0, 600)
-  const fallback = c.read(status([deck(1, { at: 39, currentBpm: 0, playing: false }), deck(2)]), true, 0, 0, 900)
+  const fallback = c.read(status([deck(1, { at: 39, currentBpm: 0, playing: false }), deck(2)]), true, 0, 0, 1400)
   assert(fallback.stale.has(1))
   assert.equal(fallback.decks[0].bpm, valid.decks[0].bpm)
   assert.equal(fallback.decks[0].playing, false)
@@ -102,9 +102,9 @@ test('stale transport, forged producer and failed link never refresh a previous 
   c.read(status(), true, 0, 0, 1000)
   const noMix = { engine: { deckMixer: { source: 'audio', ch1: 1, ageMs: 0 } } }
   assert.equal(c.read(status(undefined, undefined, noMix), true, 0, 0, 1300).mixer.ch1, null)
-  const late = c.read(status(), true, 800, 800, 1800)
+  const late = c.read(status(), true, 800, 800, 2100)
   assert(late.stale.has(1), 'a late transport may only show the held card as a snapshot')
-  assert.equal(c.read(status(), true, 800, 800, 2900).media[1], undefined, 'it never refreshed the hold (last fresh at 1300)')
+  assert.equal(c.read(status(), true, 2600, 2600, 6400).media[1], undefined, 'too-late transport never refreshes the hold (last fresh at 1300)')
   assert.equal(c.read(status(), true, -1, 0, 1900).decks[0].live, false)
 })
 
@@ -118,13 +118,20 @@ test('owner report: 60 ms media gaps do not erase title, cover or color; long lo
     assert.equal(blip.decks[0].bpm, 120, 'tempo keeps arriving')
     c.read(status(), true, 0, 0, now + 20)
   }
-  const longer = c.read(status([deck(1, { at: 900 }), deck(2)], [media(2)]), true, 0, 0, 1000)
+  // Live console: track identity arrives ~every 1.3 s with ageMs up to ~1.45 s.
+  for (const now of [1200, 2500, 3800]) {
+    const slow = c.read(status([deck(1, { at: now }), deck(2)], [media(1, 'g1', { ageMs: 1440 }), media(2)]), true, 0, 300, now)
+    assert.equal(slow.media[1].title, 'Track 1', 'slow identity refresh keeps the card')
+    assert.equal(slow.stale.has(1), false, 'and never shows Snapshot')
+  }
+  const seen = 3800 - 1440 - 300
+  const longer = c.read(status([deck(1, { at: seen + 3200 }), deck(2)], [media(2)]), true, 0, 0, seen + 3200)
   assert.equal(longer.media[1].title, 'Track 1')
   assert(longer.stale.has(1), 'badge only after a real interruption')
-  const lost = c.read(status([deck(1, { at: 2400 }), deck(2)], [media(2)]), true, 0, 0, 2500)
+  const lost = c.read(status([deck(1, { at: seen + 5100 }), deck(2)], [media(2)]), true, 0, 0, seen + 5100)
   assert.equal(lost.media[1], undefined)
-  const next = c.read(status([deck(1, { at: 2600 }), deck(2)],
-    [media(1, 'next', { title: null, artist: null, deckColor: '', key: '', artwork: false }), media(2)]), true, 0, 0, 2600)
+  const next = c.read(status([deck(1, { at: seen + 5200 }), deck(2)],
+    [media(1, 'next', { title: null, artist: null, deckColor: '', key: '', artwork: false }), media(2)]), true, 0, 0, seen + 5200)
   assert.equal(next.media[1].generation, 'next')
   assert.deepEqual([next.media[1].title, next.media[1].artist, next.media[1].deckColor, next.media[1].artwork], [null, null, null, false])
 })

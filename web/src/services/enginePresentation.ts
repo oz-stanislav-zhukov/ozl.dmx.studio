@@ -1,12 +1,16 @@
 import { engineDecks, freshDeckSamples, type EngineDeck } from './engineTelemetry.ts'
-import { engineMediaObservations, type EngineMedia, type EngineMediaObservation } from './engineMedia.ts'
+import { engineMediaObservations, MEDIA_FRESH_MS, type EngineMedia, type EngineMediaObservation } from './engineMedia.ts'
 import { engineMixer, type EngineMixerReadings } from './engineMixer.ts'
 import type { HelperStatus } from './types'
 
 const ttl = 1500
 // A single late/missing status (tens of ms) must not flash the card or the
 // "Snapshot" badge. The badge appears only once data is this old.
-const staleGrace = 250
+const staleGrace = 700
+// Track identity is slow by nature: badge only when it stopped refreshing.
+const mediaStaleGrace = 3000
+const mediaFreshAt = (observedAt: number, now: number) => now >= observedAt && now - observedAt < MEDIA_FRESH_MS
+const mediaStaleAt = (observedAt: number, now: number) => now - observedAt > mediaStaleGrace
 const ids = [1, 2] as const
 const epochPattern = /^[a-f0-9]{32}:[a-f0-9]{1,16}$/
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -53,8 +57,8 @@ function mediaFor(track: Track, reading: EngineMediaObservation, epoch: string, 
       track.fields.set(key, { value: next, observedAt: Math.max(observedAt, last?.observedAt ?? observedAt) })
       return next
     }
-    if (last && freshAt(last.observedAt, now)) {
-      if (staleAt(last.observedAt, now)) held = true
+    if (last && mediaFreshAt(last.observedAt, now)) {
+      if (mediaStaleAt(last.observedAt, now)) held = true
       return last.value as EngineMedia[K]
     }
     track.fields.delete(key)
@@ -130,12 +134,12 @@ export class EnginePresentationCache {
       const sampled = timingSample(current, samples, now)
       const observation = observations[id]
       const kept = this.tracks.get(id)
-      if (!observation && kept?.media && kept.seenAt !== undefined && freshAt(kept.seenAt, now) &&
+      if (!observation && kept?.media && kept.seenAt !== undefined && mediaFreshAt(kept.seenAt, now) &&
           (!sampled || sampled.view.sourceId === kept.media.sourceId)) {
         // Short gap in the media witness only: keep the same card. A new
         // generation still starts from an empty Track (no inheritance).
         media[id] = kept.media
-        if (staleAt(kept.seenAt, now)) stale.add(id)
+        if (mediaStaleAt(kept.seenAt, now)) stale.add(id)
         if (sampled) return sampled.view
         if (kept.clock && freshAt(kept.clock.observedAt, now)) {
           if (staleAt(kept.clock.observedAt, now)) stale.add(id)

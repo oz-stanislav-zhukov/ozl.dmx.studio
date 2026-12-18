@@ -102,7 +102,7 @@ func TestEngineMediaDeckColorAPI(t *testing.T) {
 	await("", "")
 	report("A3", `"#112233"`, "local:1", 10)
 	await("A3", "#112233")
-	report("A3", `"#112233"`, "local:1", 1500)
+	report("A3", `"#112233"`, "local:1", 5000)
 	await("", "")
 	clockBody.Store(strings.Replace(body, `"observedAgeMs":10,`, "", 1))
 	report("A4", `"#aabbcc"`, "local:1", 20)

@@ -16,6 +16,10 @@ import (
 const (
 	mediaStatusBytes = 16 << 10
 	mediaTTL         = 1500 * time.Millisecond
+	// Track identity (title/artist/cover/color) is published by the console
+	// about every 1.3 s, so its age routinely reaches ~1.45 s. A new track is a
+	// new generation and replaces the card at once; only the hold is longer.
+	mediaTrackTTL = 5000 * time.Millisecond
 	mediaPollOK      = 350 * time.Millisecond
 	mediaPollFail    = 3 * time.Second
 	mediaPollRetry   = 200 * time.Millisecond
@@ -106,7 +110,7 @@ func (m *mediaRelay) currentStatus() (mediaLocation, []mediaTrack, *deckMixerFra
 	current := make([]mediaTrack, 0, len(m.cached))
 	for _, entry := range m.cached {
 		age := *entry.AgeMS + float64(now.Sub(m.received).Milliseconds())
-		if age < float64(mediaTTL.Milliseconds()) {
+		if age < float64(mediaTrackTTL.Milliseconds()) {
 			entry.AgeMS = &age
 			current = append(current, entry)
 		}
@@ -185,7 +189,7 @@ func (m *mediaRelay) readMediaAndMixer(parent context.Context, at mediaLocation)
 	for _, entry := range envelope.Media.Tracks {
 		if entry.Deck < 1 || entry.Deck > 4 || entry.SourceID != "local:"+strconv.Itoa(entry.Deck) ||
 			!validASCII(entry.Generation, 64, "_-") || entry.AgeMS == nil ||
-			*entry.AgeMS < 0 || *entry.AgeMS >= float64(mediaTTL.Milliseconds()) {
+			*entry.AgeMS < 0 || *entry.AgeMS >= float64(mediaTrackTTL.Milliseconds()) {
 			continue
 		}
 		seen[entry.Deck]++

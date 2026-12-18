@@ -19,7 +19,9 @@ export const MAX_ART_BYTES = 1 << 20
 export const MAX_WAVE_BYTES = 2 << 20
 const MAX_WAVE_BINS = 180000
 const MAX_DURATION_MS = 21600000
-const freshLimitMs = 1500
+// Track identity refreshes ~every 1.3 s on the console; see enginePresentation.
+export const MEDIA_FRESH_MS = 5000
+const freshLimitMs = MEDIA_FRESH_MS
 const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const object = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 const generationOK = (x: unknown): x is string => typeof x === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x)
