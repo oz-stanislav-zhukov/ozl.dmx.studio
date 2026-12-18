@@ -39,16 +39,16 @@
               :aria-pressed="mode === 'full'" @click="mode = 'full'"
             >{{ t('full') }}</button>
           </div>
-          <ul class="monitor-channels__legend" :aria-label="t('channels')">
+          <!--ul class="monitor-channels__legend" :aria-label="t('channels')">
             <li><b>0</b>{{ t('zero') }}</li>
             <li><b class="monitor-channels__legend-value">1–255</b>{{ t('nonzero') }}</li>
             <li><b class="monitor-channels__legend-missing">{{ t('noValue') }}</b>{{ t('missing') }}</li>
-          </ul>
+          </ul-->
         </div>
-        <p class="monitor-channels__note" data-testid="monitor-frame-note">
+        <!--p class="monitor-channels__note" data-testid="monitor-frame-note">
           <UIIcon name="info-circle" :size="13" />
           <span>{{ sourceNote }}<span v-if="frame.received > 0 && frame.received < DMX_SIZE"> {{ t('partialFrame') }}</span></span>
-        </p>
+        </p-->
 
         <div v-if="mode === 'patched' && groups.length" class="monitor-channels__groups">
           <div v-for="group in groups" :key="group.fixture.index" class="monitor-channels__group">

@@ -29,7 +29,7 @@
     --eos-cover-size: 36px;
     display: grid;
     grid-template-columns: var(--eos-cover-size) minmax(0, 1fr);
-    grid-template-areas: 'head head' 'art title' 'art meta';
+    grid-template-areas: 'head head' 'art title' 'art meta' 'wave wave';
     align-items: center;
     gap: 2px 9px;
     min-width: 0;
@@ -180,8 +180,8 @@
   }
 
   &__wave-shape {
-    .eos__lane--1 & { fill: rgba(138, 226, 52, .75); }
-    .eos__lane--2 & { fill: rgba(63, 140, 255, .7); }
+    .eos__lane--1 &, .eos__deck--1 & { fill: rgba(138, 226, 52, .75); }
+    .eos__lane--2 &, .eos__deck--2 & { fill: rgba(63, 140, 255, .7); }
   }
 
   &__playhead {
@@ -392,7 +392,8 @@
   &__deck-artist { color: #aab0bb; font-size: 11px; font-weight: 450; }
   &__lane { position: relative; display: flex; flex-direction: column; min-height: 0; }
   &__lane > .eos__wave { flex: 1 1 auto; min-height: 0; height: auto; }
-  &__overview { flex: 0 0 22px; width: 100%; display: block; border-top: 1px solid #22252d; background: #0d0e12; }
+  &__deck-overview { grid-area: wave; width: 100%; height: 40px; display: block; margin-top: 4px; background: #0d0e12; border-radius: 2px; }
+  &__deck-overview-played { fill: rgba(11, 12, 15, .45); }
   &__beat-line line { stroke: rgba(235, 238, 245, .16); stroke-width: 1; vector-effect: non-scaling-stroke; }
   &__beat-line--down line { stroke: rgba(217, 75, 77, .55); stroke-width: 1.5; }
   &__lane-hint { position: absolute; left: 9px; top: 6px; color: #9aa0ab; background: rgba(11, 12, 15, .85); font-size: 10px; padding: 2px 4px; }
@@ -408,7 +409,7 @@
 @container eos-decks (max-width: 460px) {
   .eos__deck {
     --eos-cover-size: 30px;
-    grid-template-areas: 'head head' 'art title' 'meta meta';
+    grid-template-areas: 'head head' 'art title' 'meta meta' 'wave wave';
     padding: 7px 6px 6px;
     column-gap: 5px;
   }

@@ -134,6 +134,13 @@
             </div>
             <div class="settings-group__row">
               <div class="settings-group__text">
+                <strong>{{ t('settings.laneWave') }}</strong>
+                <span>{{ t('settings.laneWaveDesc') }}</span>
+              </div>
+              <UISelect v-model="laneWaveMode" :options="laneWaveOptions" :aria-label="t('settings.laneWave')" />
+            </div>
+            <div class="settings-group__row">
+              <div class="settings-group__text">
                 <strong>{{ t('status.rtt') }}</strong>
               </div>
               <span class="settings-group__stat is-selectable">
@@ -187,6 +194,7 @@ import { getNy27AdminControl, useNy27AdminSettingsCopy } from '../ny27/ny27Admin
 import { useAppearanceStore, STUDIO_THEMES, type LangId } from '../../stores/appearance'
 import { useShowStore } from '../../stores/show'
 import { VERSION } from '../../services/types'
+import { laneWaveMode } from '../../stores/laneWave'
 
 type SectionId = 'appearance' | 'effects' | 'lights' | 'shortcuts' | 'connection' | 'ny27' | 'about'
 
@@ -237,6 +245,11 @@ const pollModel = computed<string>({
   get: () => String(show.pollIntervalMs ?? 200),
   set: (value) => { show.setPollInterval(Number(value)) },
 })
+
+const laneWaveOptions = computed(() => [
+  { value: 'detail', label: t('settings.laneWaveDetail') },
+  { value: 'simple', label: t('settings.laneWaveSimple') },
+])
 
 const pollOptions = computed(() =>
   [100, 200, 500, 1000].map((ms) => ({

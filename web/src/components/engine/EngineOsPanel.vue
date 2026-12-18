@@ -62,6 +62,7 @@
             <span class="eos__meta-slip eos__not-reported" :title="t('engine.slipUnavailable')">SLIP</span>
           </div>
         </div>
+        <EngineDeckOverview :wave="assetOf(media[deck.id])?.wave" :position-ms="deck.live ? deck.positionMs : null" />
       </div>
       <div class="eos__xfader">
         <span class="eos__xfader-label" aria-hidden="true">{{ t('engine.crossfader') }}</span>
@@ -82,7 +83,7 @@
     </section>
 
     <section class="eos__waves">
-      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="assetOf(media[deck.id])?.wave" />
+      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="assetOf(media[deck.id])?.wave" :detail-wave="assetOf(media[deck.id])?.detail" />
     </section>
 
     <section v-if="mixVisible" id="eos-mix" class="eos__mix" :aria-label="t('engine.masterMix')">
@@ -154,6 +155,7 @@ import { useEngineAssets } from '../../services/engineAssets'
 import { batteryIcon, engineSystem, statusPercent } from '../../services/engineSystem'
 import EngineMixerTrack from './EngineMixerTrack.vue'
 import EngineLane from './EngineLane.vue'
+import EngineDeckOverview from './EngineDeckOverview.vue'
 import EngineCover from './EngineCover.vue'
 import EngineTrackLine from './EngineTrackLine.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'

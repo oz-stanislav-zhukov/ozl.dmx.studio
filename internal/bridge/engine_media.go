@@ -56,7 +56,7 @@ func parseMediaRequest(u *url.URL) (mediaRequest, bool) {
 	}
 	p := strings.Split(tail, "/")
 	if len(p) != 3 || len(p[0]) != 1 || p[0][0] < '1' || p[0][0] > '4' || !validASCII(p[1], 64, "_-") ||
-		(p[2] != "artwork" && p[2] != "waveform") {
+		(p[2] != "artwork" && p[2] != "waveform" && p[2] != "detail") {
 		return mediaRequest{}, false
 	}
 	return mediaRequest{int(p[0][0] - '0'), p[1], p[2]}, true
@@ -96,6 +96,10 @@ func engineMediaHandler(media *mediaRelay) http.Handler {
 		}
 
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		if spec.asset == "detail" {
+			serveDetailWave(w, r, media, spec)
+			return
+		}
 		at, track, advertised := media.assetSource(spec)
 		if !advertised {
 			http.NotFound(w, r)

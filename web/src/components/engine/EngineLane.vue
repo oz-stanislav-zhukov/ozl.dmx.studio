@@ -15,11 +15,6 @@
       </g>
       <line v-if="headX !== null" class="eos__playhead" :x1="headX" :x2="headX" y1="0" y2="100" />
     </svg>
-    <svg v-if="overview" class="eos__overview" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-      <path class="eos__wave-shape" :d="overview.outer" />
-      <path v-for="(color, i) in overview.colors" :key="i" class="eos__wave-band" :class="'eos__wave-band--' + i" :d="color" />
-      <line v-if="overviewX !== null" class="eos__playhead" :x1="overviewX" :x2="overviewX" y1="0" y2="100" />
-    </svg>
     <span v-if="paths" class="eos__lane-hint" data-native-wave>{{ t(zoomed ? 'engine.nativeWave' : 'engine.nativeOverview') }}</span>
     <span v-else-if="!deck.live" class="eos__lane-hint">{{ t('overview.noTelemetry') }}</span>
     <span v-else-if="nativeWave" class="eos__lane-hint">{{ t('engine.nativeNoPosition') }}</span>
@@ -33,7 +28,7 @@ import type { EngineDeck } from '../../services/engineTelemetry'
 import { shape, type Envelope } from '../../services/engineWave'
 
 const { t } = useI18n()
-const props = defineProps<{ deck: EngineDeck; nativeWave?: Envelope }>()
+const props = defineProps<{ deck: EngineDeck; nativeWave?: Envelope; detailWave?: Envelope }>()
 const gridX = Array.from({ length: 21 }, (_, i) => i * 50)
 const span = 16
 const wholeOverview = computed(() => props.nativeWave?.kind === 'native-overview')
@@ -65,17 +60,10 @@ const paths = computed(() => {
   if (!env) return null
   if (!zoomed.value) return wholeOverview.value ? shape(env, 0, env.duration) : null
   const time = d.positionMs! / 1000, width = span * d.msPerBeat! / 1000
-  if (time < 0 || time > env.duration) return null
-  return shape(env, time - width / 2, time + width / 2)
-})
-// Thin whole-track strip under the lane, like the deck's overview.
-const overview = computed(() => {
-  const env = props.nativeWave
-  return env && wholeOverview.value && zoomed.value ? shape(env, 0, env.duration, 300) : null
-})
-const overviewX = computed(() => {
-  const d = props.deck, env = props.nativeWave
-  if (!env || d.positionMs === null || !Number.isFinite(d.positionMs) || d.positionMs < 0) return null
-  return Math.min(1000, d.positionMs / 10 / env.duration)
+  // Prefer the detailed wave decoded from the track; the coarse overview
+  // stays as the fallback while it loads or when a file cannot be decoded.
+  const lane = props.detailWave ?? env
+  if (time < 0 || time > lane.duration) return null
+  return shape(lane, time - width / 2, time + width / 2, 500)
 })
 </script>

@@ -1,7 +1,7 @@
 import type { EngineDeck } from './engineTelemetry'
 import type { Envelope } from './engineWave'
 
-export type AssetKind = 'artwork' | 'waveform'
+export type AssetKind = 'artwork' | 'waveform' | 'detail'
 export interface EngineMedia {
   deck: number
   sourceId: string
@@ -76,7 +76,7 @@ export function engineMedia(raw: unknown, decks: EngineDeck[], elapsedMs: number
 }
 
 export function mediaAssetPath(ref: Pick<EngineMedia, 'deck' | 'generation'>, kind: AssetKind): string | null {
-  if (!deckOK(ref.deck) || !generationOK(ref.generation) || (kind !== 'artwork' && kind !== 'waveform')) return null
+  if (!deckOK(ref.deck) || !generationOK(ref.generation) || (kind !== 'artwork' && kind !== 'waveform' && kind !== 'detail')) return null
   return '/api/engine-media/' + ref.deck + '/' + ref.generation + '/' + kind
 }
 

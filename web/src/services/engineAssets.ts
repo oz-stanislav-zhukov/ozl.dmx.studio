@@ -1,17 +1,20 @@
 import { onScopeDispose, shallowRef, watch, type ComputedRef } from 'vue'
 import { MAX_ART_BYTES, MAX_WAVE_BYTES, mediaAssetPath, normalizeWaveform, validArtwork, type AssetKind, type EngineMedia } from './engineMedia'
 import type { Envelope } from './engineWave'
+import { laneWaveMode } from '../stores/laneWave'
 
 export interface EngineAsset {
   ref: EngineMedia
   artwork?: string
   artworkPending?: boolean
   wave?: Envelope
+  // Detailed wave decoded on the PC from the deck's own track file (0.6.30).
+  detail?: Envelope
 }
 
-async function pull(path: string, signal: AbortSignal, max: number) {
+async function pull(path: string, signal: AbortSignal, max: number, timeoutMs = 4500) {
   const res = await fetch(path, { method: 'GET', credentials: 'same-origin', mode: 'same-origin',
-    redirect: 'error', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(4500)]) })
+    redirect: 'error', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) })
   const mime = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
   if (!res.ok || !res.body || Number(res.headers.get('content-length')) > max) throw new Error('Media unavailable')
   const reader = res.body.getReader()
@@ -53,6 +56,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
   function clear(id: number, slot: Active) {
     cancel(slot, 'artwork')
     cancel(slot, 'waveform')
+    cancel(slot, 'detail')
     const next = { ...assets.value }
     delete next[id]
     assets.value = next
@@ -82,7 +86,8 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       if (!path || !current()) return
       let retry = false
       try {
-        const payload = await pull(path, job.abort.signal, kind === 'artwork' ? MAX_ART_BYTES : MAX_WAVE_BYTES)
+        // The PC downloads and decodes the whole track for the detail wave.
+        const payload = await pull(path, job.abort.signal, kind === 'artwork' ? MAX_ART_BYTES : MAX_WAVE_BYTES, kind === 'detail' ? 120000 : 4500)
         if (!current()) return
         if (kind === 'artwork') {
           if (!validArtwork(payload.bytes, payload.mime)) return
@@ -95,7 +100,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
         } else {
           if (payload.mime !== 'application/json') return
           const wave = normalizeWaveform(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload.bytes)), ref)
-          if (wave) publish(id, { ...assets.value[id], ref, wave })
+          if (wave) publish(id, kind === 'detail' ? { ...assets.value[id], ref, detail: wave } : { ...assets.value[id], ref, wave })
         }
       } catch {
         if (current() && attempt < 1) {
@@ -123,20 +128,21 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
         publish(ref.deck, { ref })
       }
       if (!slot) continue
-      for (const kind of ['artwork', 'waveform'] as const) {
-        if (ref[kind]) {
+      for (const kind of ['artwork', 'waveform', 'detail'] as const) {
+        if (kind === 'detail' ? ref.waveform && laneWaveMode.value === 'detail' : ref[kind]) {
           if (!slot.jobs[kind]) start(ref, slot, kind)
         } else if (slot.jobs[kind]) {
           cancel(slot, kind)
           publish(ref.deck, kind === 'artwork'
             ? { ...assets.value[ref.deck], ref, artwork: undefined, artworkPending: false }
+            : kind === 'detail' ? { ...assets.value[ref.deck], ref, detail: undefined }
             : { ...assets.value[ref.deck], ref, wave: undefined })
         }
       }
     }
   }
 
-  watch(() => JSON.stringify(Object.values(media.value).map(m => [m.deck, identity(m), m.artwork, m.waveform])), reconcile, { immediate: true })
+  watch(() => JSON.stringify([laneWaveMode.value, Object.values(media.value).map(m => [m.deck, identity(m), m.artwork, m.waveform])]), reconcile, { immediate: true })
   onScopeDispose(() => { for (const [id, slot] of work) clear(id, slot) })
   return function assetOf(ref: EngineMedia | undefined): EngineAsset | undefined {
     if (!ref) return
@@ -146,6 +152,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       artwork: ref.artwork ? a.artwork : undefined,
       artworkPending: ref.artwork ? a.artworkPending : false,
       wave: ref.waveform ? a.wave : undefined,
+      detail: ref.waveform && laneWaveMode.value === 'detail' ? a.detail : undefined,
     }
   }
 }
