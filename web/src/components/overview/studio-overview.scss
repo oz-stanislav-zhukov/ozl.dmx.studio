@@ -1,0 +1,80 @@
+.overview.studio-overview {
+  max-width: 1240px;
+
+  .overview__decks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .deck, .mix {
+    padding: 12px;
+    border-radius: 8px;
+    min-width: 0;
+    background: color-mix(in srgb, var(--color-chrome-bg) 80%, var(--color-editor-bg));
+  }
+
+  .deck__head .ui-icon { color: var(--color-link); }
+  .deck__head h2 { margin: 0; }
+  .deck__badges .chip { display: inline-flex; gap: 2px; align-items: center; }
+
+  .mix {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 9px 22px;
+  }
+
+  .mix__head { grid-column: 1 / -1; align-items: center; }
+  .mix .gain-control { border-left: 1px solid var(--color-border); padding-left: 16px; }
+  .mix .gain-control .field-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .mix .gain-control .field-row__label { grid-column: 1 / -1; }
+}
+
+.studio-deck__top { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.studio-deck__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 6px;
+  margin: 2px 0 0;
+
+  > div { min-width: 0; }
+  dt { color: var(--color-text-secondary); font-size: 11px; }
+  dd { margin: 2px 0 0; color: var(--color-text-strong); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .beat { min-height: 18px; }
+  small { color: var(--color-text-secondary); font-size: 10px; font-weight: 500; }
+
+  .studio-deck__tempo dd { font-size: 19px; line-height: 1.1; }
+  .studio-deck__source {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--color-border-subtle);
+    padding-top: 4px;
+    dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
+  }
+}
+
+.studio-deck__skeleton {
+  display: flex;
+  gap: 8px;
+  height: 48px;
+  align-items: center;
+
+  span {
+    display: block;
+    width: 22%;
+    height: 13px;
+    border-radius: 3px;
+    background: var(--color-button-hover-bg);
+  }
+}
+
+@media (max-width: 800px) {
+  .overview.studio-overview {
+    .mix { grid-template-columns: minmax(0, 1fr); }
+    .mix .gain-control { border-left: 0; border-top: 1px solid var(--color-border-subtle); padding: 8px 0 0; }
+  }
+}
+
+@media (max-width: 620px) {
+  .overview.studio-overview .overview__decks { grid-template-columns: minmax(0, 1fr); }
+}

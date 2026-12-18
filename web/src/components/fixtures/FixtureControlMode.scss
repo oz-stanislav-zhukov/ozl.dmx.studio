@@ -1,0 +1,65 @@
+@use '../../styles/button-feedback' as motion;
+
+.fixture-control-mode {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+
+  &__choices {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  &__choice {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 29px;
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-text);
+    cursor: pointer;
+    @include motion.surface(var(--color-button-bg));
+
+    &[aria-pressed='true'] {
+      --button-surface: color-mix(in srgb, var(--color-accent) 18%, var(--ui-control-selected-bg));
+      color: var(--ui-control-selected-text);
+      font-weight: 600;
+      .ui-icon { color: var(--color-link); }
+    }
+    &:disabled:not([aria-pressed='true']) { opacity: .55; cursor: not-allowed; }
+    &[aria-pressed='true']:disabled { cursor: default; }
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 6px;
+  }
+
+  &__head-scope {
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  &__state,
+  &__error {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+  }
+
+  &__error { color: var(--color-error-text); }
+}
+
+@media (pointer: coarse) {
+  .fixture-control-mode__choice { min-height: 44px; }
+}

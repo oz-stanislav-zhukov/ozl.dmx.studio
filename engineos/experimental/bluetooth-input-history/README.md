@@ -1,0 +1,25 @@
+# EngineX Bluetooth input history (offline candidate)
+
+This standalone Go module is not a mod, not imported by Studio, and not part of any build or release. It starts no HTTP listener, makes no hardware calls on its own, and needs a separately implemented local D-Bus adapter. `VerifiedReceiver` is false by default; leave it false until the exact Numark Mixstream Pro GO (NH10) build passes a supervised, off-air test.
+
+## Signals
+
+- Vendor documents incoming Bluetooth on the Mixstream Pro GO; it can be assigned to a hardware channel or directly to master. The pinned EngineX `GET /v1/enginex/bluetooth` selects **outgoing** speaker routing, not playback or incoming routing. Do not poll it for this. The current DMX status also does not expose an incoming Bluetooth signal.
+- A BlueZ `MediaTransport1.UUID` identifies the local endpoint. The full A2DP sink UUID `0000110b-0000-1000-8000-00805f9b34fb` identifies the incoming role; the source UUID `0000110a-0000-1000-8000-00805f9b34fb` feeding Bluetooth speakers is not input. `State=active` means an acquired transport; idle/pending are excluded. Some implementations transiently keep active on pause. Pairing, absence of a track title, an adapter being powered, and a master FFT/meter are not proof.
+- Require a fresh, transport-matched playback/receive-flow corroboration if available. An explicit confirmed pause/stop takes precedence over active. Use `VerifiedTransportOnly` only if no-AVRCP play/pause/disconnect were unambiguous on that exact firmware. Do not manufacture a route from Bluetooth or channel numbers: omit the route unless a separately verified Engine input selector identifies the same transport. A hardware channel is not inherently a deck.
+
+## Future integration
+
+Use a non-monitoring system D-Bus client and implement `Bus.Subscribe` using only the supplied sender/interface/member/path/arg0 matches. For BlueZ transport updates, forward an opaque path only when State changed or was invalidated; for BlueZ owner replacement or disappearance, send the owner change. Close the feed on dropped updates or disconnection, don't continue with a partial cache. Read only the requested `org.freedesktop.DBus.Properties.Get` for transport UUID/State. Map UnknownObject to `ErrTransportGone`; a transient error is not definitive removal. No transport acquisition, PCM devices, audio capture, discovery, Device1, broad GetManagedObjects, pairing, connection, settings or control commands. No names, track data, addresses, raw object paths or absolute timestamps in logs, files, or the HTTP/API payload. Object references are ephemeral and kept in this process only.
+
+On startup, this observer deliberately waits for the next transport State change before learning about an input; it will not discover already running audio by enumerating paired devices. It fails closed on unsupported/ambiguous/expired sources. If Engine later provides a read-only matching route/status, use the optional `Probe`; this candidate does not claim that API exists. Any receiver-frame indicator must come from an existing verified input-only counter without opening a stream or copying audio. Pass `Status()` as `bluetoothInput` in a preexisting authenticated local status response only after verification. Do not expose a separate listener or public device endpoint.
+
+- `version:1,supported,state` always present; supported is enrolled for the verified target, not evidence of an active stream.
+- `observedAgeMs` is relative to a fresh monotonic reading; expires in 1.5 s. `observationId` advances for newly sampled known states only, not for additional Status() reads.
+- `generation` is random per contiguous active interval, not derived from hardware/peer identity. `route` is optional. Only `active` with a new observation/the same generation may add elapsed time. Gaps/unknown state must never add time. Export only the generic Bluetooth input label and authorized elapsed intervals; no title or source fabrications.
+
+References: [Engine DJ input support](https://support.enginedj.com/support/solutions/articles/69000851408-engine-dj-3-4-release-notes), [BlueZ local endpoint role](https://kernel.googlesource.com/pub/scm/bluetooth/bluez/+/d6d9a13775af63dd5ac77fae9e307e5d0b518840/doc/functional-a2dp.rst), [BlueZ transport properties](https://bluez.readthedocs.io/en/latest/media-api/#mediatransport1-hierarchy).
+
+## Verification
+
+`go test ./...` and `go vet ./...` run with fake bus/probe and no host D-Bus connection or dependencies. Before enabling any real integration: verify on the exact NH10 build that pairing without play, an outgoing speaker, and an ordinary local track never start a Bluetooth history span; press play/pause/resume on a test source with and without remote playback support; verify disappearance, pause, and daemon/Studio disconnect handling without inflating duration. Verify master and both supported assigned hardware channels against actual Engine input routing before exposing route. If policy allows only capability metadata on a live system, do not try to infer playback from it. Nothing here has been run or installed on the device.

@@ -28,21 +28,35 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 	}
 	fr.music = true
 	s := f.audio.snapshot()
-	fr.fresh = s.Available && s.Level > .01
 	bpm := f.clock.bpm
-	if bpm <= 0 {
+	if f.clock.deck == 0 || bpm <= 0 {
 		bpm = num(c["bpm"])
 	}
 	playing := f.clock.deck == 0 || f.clock.playing
+	valid := validScoreAudio(s) && playing && !math.IsNaN(beats) && !math.IsInf(beats, 0) && !math.IsNaN(now) && !math.IsInf(now, 0)
+	if !valid {
+		s = audioSnapshot{}
+	}
+	fr.fresh = valid && s.Level > .01 && s.State != "silent"
 	fr.director = f.perf.director.update(directorInput{Beats: beats, Seconds: now, BPM: bpm, Level: s.Level, Bass: s.Bass, Mid: s.Mid, High: s.High, Hit: s.Hit, Fresh: s.Available, Playing: playing})
+	fr.cue = f.perf.score.tick(beats, bpm, fr.dt, s, valid, fr.fresh, f.clock.deck != 0 && playing, fr.director.Stage, fr.phrase, studioOwnsLights(c))
 	f.perf.directorState = fr.director
+	f.perf.directorState.Stage = fr.cue.section
+	f.perf.scoreTrigger = fr.cue.trigger
 	fr.period = math.Max(num(c["speed"]), math.Max(8, fr.director.MotionPeriod))
+	if studioOwnsLights(c) {
+		// Stage-led music stays within the same motor slew limits. This
+		// trims the exceptionally long steady cycles, not the motor rails.
+		fr.period = math.Max(8, fr.period*.72)
+	}
 	if fr.fresh {
 		fr.energy = s.Level
 	} else {
 		fr.energy = 0
 	}
-	f.perf.cycle += bpm / 60 * fr.dt / fr.period
+	if fr.fresh && fr.cue.section != "break" {
+		f.perf.cycle += fr.cue.advance / fr.period
+	}
 	fr.cycle = f.perf.cycle
 }
 func (f *Feature) programAccents(fr *showFrame, c map[string]any, out map[string]int) {

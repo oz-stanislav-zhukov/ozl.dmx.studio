@@ -1,4 +1,5 @@
 @use 'variables' as v;
+@use 'button-feedback' as motion;
 
 // Shared donor controls (shared/ui/*.vue). Compact desktop density.
 
@@ -12,38 +13,28 @@
   height: v.$control-height-compact;
   min-height: v.$control-height-compact;
   padding: 0 v.$space-3;
-  border: 1px solid var(--ui-button-border);
+  border: 0;
   border-radius: v.$radius-control;
-  background: var(--ui-button-bg);
   color: var(--ui-button-text);
   font-size: v.$font-size-base;
   cursor: pointer;
   overflow: hidden;
-  transition: background v.$transition-base, border-color v.$transition-base, color v.$transition-base;
+  @include motion.surface(var(--ui-button-bg));
 
-  &:hover:not(:disabled) {
-    background: var(--ui-button-hover-bg);
-    transition: 0s;
-  }
-  &:active:not(:disabled) { transition: 0s; transform: scale(.98); }
   &:disabled { opacity: .5; cursor: default; }
 
   &--primary {
-    background: var(--ui-button-primary-bg);
+    --button-surface: var(--ui-button-primary-bg);
+    --button-tint: var(--ui-button-primary-text);
+    --button-hover-strength: 8%;
+    --button-press-strength: 14%;
     color: var(--ui-button-primary-text);
-    border-color: var(--ui-button-primary-border);
-    &:hover:not(:disabled) { background: var(--ui-button-primary-hover-bg); }
   }
-  &--quiet {
-    background: transparent;
-    border-color: transparent;
-    &:hover:not(:disabled) { background: var(--ui-button-quiet-hover-bg); }
-  }
+  &--quiet { --button-surface: transparent; }
   &--danger {
-    border-color: var(--color-error-border);
+    --button-surface: color-mix(in srgb, var(--color-error-text) 8%, transparent);
+    --button-tint: var(--color-error-text);
     color: var(--color-error-text);
-    background: transparent;
-    &:hover:not(:disabled) { background: var(--color-error-bg); }
   }
 
   &__spinner {
@@ -60,7 +51,6 @@
 .ui-button--icon {
   width: 28px;
   padding: 0;
-  &:active:not(:disabled) { transform: scale(.96); }
 }
 
 // Text/number inputs
@@ -225,7 +215,10 @@
     transition: transform v.$transition-base;
   }
   input:checked + .ui-switch__track { background: var(--color-accent); }
-  input:checked + .ui-switch__track .ui-switch__thumb { transform: translateX(14px); }
+  input:checked + .ui-switch__track .ui-switch__thumb {
+    background: var(--ui-switch-thumb-on, var(--ui-switch-thumb));
+    transform: translateX(14px);
+  }
   input:focus-visible + .ui-switch__track { outline: 2px solid var(--color-focus); outline-offset: 1px; }
   &--disabled { opacity: .5; cursor: default; }
 }

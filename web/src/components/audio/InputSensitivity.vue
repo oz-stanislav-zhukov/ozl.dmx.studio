@@ -2,13 +2,13 @@
   <div class="gain-control">
     <div class="field-row">
       <span class="field-row__label">{{ t('audio.gain') }}</span>
-      <UISlider v-model="dbModel" :min="-40" :max="18" :step="0.5" />
+      <UISlider v-model="dbModel" :aria-label="t('audio.gain')" :min="-40" :max="18" :step="0.5" />
       <span class="field-row__value">{{ dbText }}</span>
     </div>
     <p class="gain-control__hint">{{ t('audio.gainHint') }}</p>
     <p v-if="saturated" class="gain-control__warn">
       <UIIcon name="warning" :size="12" />
-      <span>{{ t('audio.gainSaturated') }}</span>
+      <span>{{ analysisScaleMessage ?? t('audio.gainSaturated') }}</span>
     </p>
   </div>
 </template>
@@ -27,6 +27,7 @@ import type { AudioStatus } from '../../services/types'
 const props = defineProps<{
   value: number
   audio?: AudioStatus | null
+  analysisScaleMessage?: string
 }>()
 const emit = defineEmits<{ 'update:value': [value: number] }>()
 

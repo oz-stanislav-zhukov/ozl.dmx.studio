@@ -15,6 +15,7 @@ type Config struct {
 	Upstream, Authority, ProfilesDirectory, SSHHost, TunnelPort, Version string
 	Assets                                                               http.Handler
 	ConsoleURL                                                           string
+	MediaEndpoint                                                        func() (string, string, uint64)
 	Connection                                                           interface {
 		http.Handler
 		Info() map[string]any
@@ -25,6 +26,9 @@ type Config struct {
 // New retains the existing bridge wire contract, independent of the Vue UI.
 func New(c Config) http.Handler {
 	mux := http.NewServeMux()
+	media := newMediaRelay(c.Client, c.MediaEndpoint)
+	mediaHandler := engineMediaHandler(media)
+	presentationScope := newPresentationScope()
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		var path string
 		switch r.URL.Path {
@@ -95,6 +99,10 @@ func New(c Config) http.Handler {
 			}
 			body = bytes.NewReader(data)
 		}
+		var viewAt mediaLocation
+		if path == "/status" {
+			viewAt = media.location()
+		}
 		upstream, host := c.Upstream, "127.0.0.1:17834"
 		if c.Connection != nil {
 			upstream, host = c.Connection.Endpoint()
@@ -118,6 +126,32 @@ func New(c Config) http.Handler {
 			return
 		}
 		defer resp.Body.Close()
+		if path == "/status" && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			if resp.StatusCode != http.StatusOK {
+				http.Error(w, "invalid DMX helper status", http.StatusBadGateway)
+				return
+			}
+			data, err := io.ReadAll(io.LimitReader(resp.Body, statusResponseLimit+1))
+			if err != nil || len(data) > statusResponseLimit {
+				http.Error(w, "invalid DMX helper status", http.StatusBadGateway)
+				return
+			}
+			at, tracks, mixer := media.currentStatus()
+			if viewAt != at {
+				// A reconnect overlapped this read. Do not attribute either
+				// optional observation to the previous helper response.
+				tracks, mixer = nil, nil
+			}
+			data = mergeDeckPresentation(mergeDeckMixer(mergeEngineMedia(data, tracks), mixer), presentationScope, at, tracks)
+			if data == nil {
+				http.Error(w, "invalid DMX helper status", http.StatusBadGateway)
+				return
+			}
+			w.Header().Set("Content-Type", resp.Header.Get("Content-Type"))
+			w.WriteHeader(resp.StatusCode)
+			_, _ = w.Write(data)
+			return
+		}
 		w.Header().Set("Content-Type", resp.Header.Get("Content-Type"))
 		w.WriteHeader(resp.StatusCode)
 		io.Copy(w, io.LimitReader(resp.Body, 1<<20))
@@ -146,6 +180,11 @@ func New(c Config) http.Handler {
 		}
 		if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 			http.Error(w, "cross-site request rejected", 403)
+			return
+		}
+		// Check canonical media paths here, before ServeMux can redirect path spelling.
+		if r.URL.Path == "/api/engine-media" || strings.HasPrefix(r.URL.Path, browserMediaPrefix) {
+			mediaHandler.ServeHTTP(w, r)
 			return
 		}
 		mux.ServeHTTP(w, r)

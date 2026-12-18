@@ -22,8 +22,8 @@
   display: flex;
   align-items: stretch;
   min-width: 0;
+  padding-bottom: 1px;
   background: var(--color-chrome-bg);
-  border-bottom: 1px solid var(--color-border);
 
   &__brand {
     display: inline-flex;
@@ -34,8 +34,15 @@
     font-weight: 600;
     color: var(--color-text-strong);
     white-space: nowrap;
+  }
 
-    .bi { color: var(--color-accent); }
+  &__mark {
+    display: block;
+    flex: none;
+  }
+
+  &__mark-accent {
+    stroke: color-mix(in srgb, currentColor 54%, var(--color-accent, currentColor));
   }
 
   &__menus {
@@ -59,12 +66,6 @@
     white-space: nowrap;
     transition: background v.$transition-base, color v.$transition-base;
 
-    &:hover, &[aria-expanded='true'] {
-      background: var(--color-button-hover-bg);
-      color: var(--color-text-strong);
-      transition: 0s;
-    }
-    &:active { transform: scale(.98); transition: 0s; }
   }
 }
 
@@ -97,10 +98,7 @@
   cursor: pointer;
   transition: background v.$transition-base;
 
-  .bi { color: var(--color-text-muted); transition: transform v.$transition-base; }
-  &:hover { background: var(--color-button-hover-bg); transition: 0s; }
-  &:hover .bi { transform: scale(1.15); transition: 0s; }
-  &:active { transform: scale(.98); transition: 0s; }
+  .bi { color: var(--color-text-muted); }
   &:disabled { opacity: .45; cursor: default; }
 
   &--danger { color: var(--color-error-text); }
@@ -129,7 +127,6 @@
   flex: none;
   padding: v.$space-2 0;
   background: var(--color-chrome-bg);
-  border-right: 1px solid var(--color-border);
 
   &__btn {
     position: relative;
@@ -145,8 +142,6 @@
     overflow: hidden;
     transition: background v.$transition-base, color v.$transition-base;
 
-    &:hover { background: var(--color-button-hover-bg); color: var(--color-text); transition: 0s; }
-    &:active { transform: scale(.96); transition: 0s; }
     &:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
     &--active {
       background: var(--ui-control-selected-bg);
@@ -165,13 +160,15 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--color-editor-bg);
+  background: var(--color-chrome-bg);
 
   &__body {
     flex: 1;
     min-height: 0;
     overflow: auto;
     padding: v.$space-4;
+    border-top-left-radius: v.$radius-control;
+    background: var(--color-editor-bg);
 
     @media (max-width: v.$bp-tablet) { padding: v.$space-3; }
   }
@@ -253,6 +250,6 @@
 
 @media (max-width: 768px) {
   .app { grid-template-columns:44px 0 minmax(0,1fr); }
-  .sidebar { display:none; }
+  .app > .sidebar { display:none; }
   .panel-title { flex-wrap:wrap; }
 }

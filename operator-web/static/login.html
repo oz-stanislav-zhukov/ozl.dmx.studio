@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ozl.dmx.studio · Вход оператора</title>
+  <link rel="stylesheet" href="/assets/operator.css">
+  <script defer src="/assets/login.js"></script>
+</head>
+<body class="login">
+  <main class="login__card">
+    <p class="kicker">ozl.dmx.studio</p>
+    <h1>Вход оператора света</h1>
+    <p class="muted">Доступ привязан к разрешённой учётной записи Tailscale. Введите отдельный код, выданный владельцем студии.</p>
+    <form id="login" method="post" action="/api/operator/login">
+      <label for="code">Код доступа</label>
+      <input type="password" id="code" name="code" required minlength="64" maxlength="64"
+        pattern="[A-Fa-f0-9]{64}" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button type="submit" class="primary">Войти</button>
+      <p id="login-note" role="status"></p>
+    </form>
+  </main>
+</body>
+</html>

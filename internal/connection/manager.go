@@ -26,6 +26,9 @@ type Manager struct {
 	config                 Config
 	active                 *Config
 	session                *tunnel.Session
+	mediaSession           *tunnel.Session
+	mediaPort              int
+	mediaRevision          uint64
 	connected, closed      bool
 	err, path, binary, web string
 	client                 *http.Client
@@ -113,11 +116,15 @@ func (m *Manager) Reconnect() error {
 		m.mu.Unlock()
 		return fmt.Errorf("application is closing")
 	}
-	c, old := m.config, m.session
-	m.session = nil
+	c, old, oldMedia := m.config, m.session, m.mediaSession
+	m.session, m.mediaSession = nil, nil
+	m.mediaRevision++
 	m.connected = false
 	m.err = ""
 	m.mu.Unlock()
+	if oldMedia != nil {
+		oldMedia.Close()
+	}
 	if old != nil {
 		old.Close()
 	}
@@ -178,6 +185,7 @@ func (m *Manager) Reconnect() error {
 	m.session = s
 	m.connected = true
 	m.mu.Unlock()
+	go m.startMedia(s, c)
 	go func() {
 		<-s.Done()
 		m.mu.Lock()
@@ -192,9 +200,14 @@ func (m *Manager) Reconnect() error {
 func (m *Manager) Close() {
 	m.mu.Lock()
 	m.closed = true
-	s := m.session
+	s, media := m.session, m.mediaSession
+	m.mediaSession = nil
+	m.mediaRevision++
 	m.connected = false
 	m.mu.Unlock()
+	if media != nil {
+		media.Close()
+	}
 	if s != nil {
 		s.Close()
 	}

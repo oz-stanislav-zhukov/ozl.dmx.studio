@@ -1,41 +1,51 @@
 <template>
-  <div class="overview">
-    <div class="panel-title">
-      <h1>{{ t('overview.title') }}</h1>
-      <p>{{ t('overview.subtitle') }}</p>
-    </div>
+  <div class="overview studio-workspace studio-overview">
+    <WorkspaceHeader
+      icon="speedometer2"
+      :title="t('overview.title')"
+      :subtitle="t('overview.subtitle')"
+      :pending="show.dirty"
+    >
+      <span class="workspace-indicator" :class="{ 'workspace-indicator--on': show.connected }">
+        <UIIcon :name="show.connected ? 'broadcast' : 'plug'" :size="12" />
+        {{ show.loading ? t('status.loading') : t(show.connected ? 'status.connected' : 'workbench.notReceiving') }}
+      </span>
+    </WorkspaceHeader>
 
     <div class="overview__decks">
-      <section v-for="n in [1, 2]" :key="n" class="deck">
-        <div class="deck__head">
-          <span class="deck__name">{{ t('overview.deck', { n }) }}</span>
-          <span v-if="deckOf(n)" class="deck__badges">
-            <span v-if="deckOf(n)!.master" class="chip chip--on">{{ t('overview.master') }}</span>
-            <span v-if="deckOf(n)!.lead" class="chip chip--on">{{ t('overview.lead') }}</span>
-            <span v-if="deckOf(n)!.playing" class="chip chip--on">{{ t('overview.playing') }}</span>
-            <span v-if="deckOf(n)!.cue" class="chip">{{ t('overview.cue') }}</span>
-            <span v-if="!deckOf(n)!.playing && !deckOf(n)!.cue" class="chip">{{ t('overview.paused') }}</span>
-          </span>
+      <section v-for="{ n, deck } in decks" :key="n" class="deck" :aria-label="t('overview.deck', { n })" :aria-busy="show.loading">
+        <div class="studio-deck__top">
+          <div class="deck__head">
+            <UIIcon name="vinyl" :size="15" />
+            <h2 class="deck__name">{{ t('overview.deck', { n }) }}</h2>
+          </div>
+          <div v-if="deck" class="deck__badges">
+            <span v-if="deck.master" class="chip chip--on">{{ t('overview.master') }}</span>
+            <span v-if="deck.lead" class="chip">{{ t('overview.lead') }}</span>
+            <span v-if="deck.playing" class="chip chip--on"><UIIcon name="play" :size="10" />{{ t('overview.playing') }}</span>
+            <span v-if="deck.cue" class="chip">{{ t('overview.cue') }}</span>
+            <span v-if="!deck.playing && !deck.cue" class="chip">{{ t('overview.paused') }}</span>
+          </div>
         </div>
 
-        <div v-if="deckOf(n)" class="deck__rows">
-          <span class="deck__label">{{ t('overview.source') }}</span>
-          <span class="deck__value" :title="deckOf(n)!.sourceId">{{ deckOf(n)!.source }}</span>
-          <span class="deck__label">{{ t('overview.bpm') }}</span>
-          <span class="deck__value">{{ (deckOf(n)!.currentBpm || deckOf(n)!.bpm).toFixed(1) }}</span>
-          <span class="deck__label">{{ t('overview.pitch') }}</span>
-          <span class="deck__value">{{ signed(deckOf(n)!.pitch) }}</span>
-          <span class="deck__label">{{ t('overview.position') }}</span>
-          <span class="deck__value">{{ formatPosition(deckOf(n)!.positionMs) }}</span>
-          <span class="deck__label">{{ t('overview.beat') }}</span>
-          <span class="deck__value beat">
-            <span
-              v-for="i in 4"
-              :key="i"
-              class="beat__dot"
-              :class="{ 'beat__dot--on': beatActive(deckOf(n)!) === i - 1 }"
-            />
-          </span>
+        <dl v-if="deck" class="studio-deck__metrics">
+          <div class="studio-deck__tempo">
+            <dt>{{ t('overview.bpm') }}</dt>
+            <dd>{{ formatTempo(deck) }} <small>BPM</small></dd>
+          </div>
+          <div><dt>{{ t('overview.position') }}</dt><dd>{{ formatPosition(deck.positionMs) }}</dd></div>
+          <div><dt>{{ t('overview.pitch') }}</dt><dd>{{ formatPitch(deck) }}</dd></div>
+          <div>
+            <dt>{{ t('overview.beat') }}</dt>
+            <dd class="beat">
+              <span class="sr-only">{{ beatActive(deck) < 0 ? t('common.na') : beatActive(deck) + 1 }}</span>
+              <span v-for="i in 4" :key="i" class="beat__dot" :class="{ 'beat__dot--on': beatActive(deck) === i - 1 }" />
+            </dd>
+          </div>
+          <div class="studio-deck__source"><dt>{{ t('overview.source') }}</dt><dd :title="deck.sourceId">{{ deck.source || t('common.na') }}</dd></div>
+        </dl>
+        <div v-else-if="show.loading" class="studio-deck__skeleton" role="status" :aria-label="t('status.loading')">
+          <span /><span /><span />
         </div>
 
         <p v-else class="deck__unknown">
@@ -52,7 +62,7 @@
 
     <section class="mix">
       <div class="mix__head">
-        <h2>{{ t('overview.masterMix') }}</h2>
+        <h2><UIIcon name="soundwave" :size="15" />{{ t('overview.masterMix') }}</h2>
         <span v-if="audio" class="mix__source">{{ audio.source ?? '' }}</span>
       </div>
 
@@ -81,6 +91,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import WorkspaceHeader from '../overview/WorkspaceHeader.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import { useShowStore } from '../../stores/show'
 import AudioMeters from '../audio/AudioMeters.vue'
@@ -88,22 +99,22 @@ import AudioSpectrum from '../audio/AudioSpectrum.vue'
 import LevelHistory from '../audio/LevelHistory.vue'
 import InputSensitivity from '../audio/InputSensitivity.vue'
 import SystemMonitor from './SystemMonitor.vue'
+import './studio-overview.scss'
 import { isCanonicalBekboes } from '../../app/bekboes'
+import { deckPitchPercent, freshDeckSamples } from '../../services/engineTelemetry'
 import type { AudioStatus, DeckStatus } from '../../services/types'
 
 const show = useShowStore()
 const { t } = useI18n()
 
-// Telemetry gate: connected link and deck data younger than 1500 ms.
-const decksFresh = computed(() => {
-  const s = show.status
-  return show.connected && !!s && Number.isFinite(s.decksAgeMs) && s.decksAgeMs! >= 0 && s.decksAgeMs! < 1500
+const decks = computed(() => {
+  const samples = freshDeckSamples(show.status, show.connected, show.statusElapsedMs)
+  return [1, 2].map(n => ({ n, deck: samples.get(n)?.sample ?? null }))
 })
 
-function deckOf(n: number): DeckStatus | null {
-  const d = show.status?.decks?.find(x => x.deck === n)
-  if (!decksFresh.value || !d || d.stale) return null
-  return d
+function formatTempo(deck: DeckStatus) {
+  const bpm = deck.currentBpm || deck.bpm
+  return Number.isFinite(bpm) && bpm > 0 ? bpm.toFixed(1) : t('common.na')
 }
 
 const deckError = computed(() => show.status?.deckError ?? '')
@@ -129,8 +140,9 @@ function onGainChange(value: number) {
   show.draft.audioGain = value
 }
 
-function signed(v: number) {
-  return `${v >= 0 ? '+' : ''}${v.toFixed(1)}`
+function formatPitch(deck: DeckStatus) {
+  const pitch = deckPitchPercent(deck)
+  return pitch === null ? t('common.na') : `${pitch >= 0 ? '+' : ''}${pitch.toFixed(2)}%`
 }
 
 function formatPosition(ms: number) {

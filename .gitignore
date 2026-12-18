@@ -23,3 +23,26 @@ node_modules/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Agent scratch/source copies under QA (full trees with caches, not product source)
+QA/ozl-*/
+QA/offline-reviews/
+QA/before-performance/
+QA/**/*.zip
+QA/**/*.mp3
+QA/helper-*/bin/
+QA/helper-*/*.jsonl
+
+# Desktop build outputs and local caches
+desktop/release/
+desktop/.work/
+.gocache/
+.gomodcache/
+.electron-cache/
+.builder-cache/
+.npm-cache/
+.node-cache/
+.tmp/
+QA/.axis-cache/
+engineos/**/.work/
+engineos/**/dist/

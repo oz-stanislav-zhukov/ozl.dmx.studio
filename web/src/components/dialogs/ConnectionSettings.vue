@@ -1,5 +1,5 @@
 <template>
-  <div class="conn">
+  <div class="conn" :aria-busy="loading || busy !== 'none'">
     <div v-if="loading" class="conn__skeleton" aria-busy="true">
       <span class="conn__skeleton-row" /><span class="conn__skeleton-row" /><span class="conn__skeleton-row" />
     </div>
@@ -154,6 +154,8 @@ function message(e: unknown): string {
 
 const dirty = computed(() =>
   !!state.value && !!draft.value && JSON.stringify(draft.value) !== JSON.stringify(state.value.config))
+
+defineExpose({ dirty, busy })
 
 const mismatch = computed(() =>
   !!state.value?.active && JSON.stringify(state.value.active) !== JSON.stringify(state.value.config))

@@ -1,0 +1,84 @@
+@use '../styles/button-feedback' as motion;
+
+.menubar .menubar__menus {
+  align-items: center;
+  gap: 3px;
+  padding-inline: 2px;
+
+  .menu__trigger {
+    --menu-trigger-engaged: color-mix(in srgb, var(--color-text) 5%, var(--color-chrome-bg));
+    min-height: 25px;
+    border: 0;
+    border-radius: 8px;
+    padding: 0 8px;
+    color: var(--color-text-secondary);
+    @include motion.surface($tint: var(--menu-trigger-engaged), $hover: 100%, $press: 100%);
+
+    &[aria-expanded='true'] {
+      --button-surface: var(--menu-trigger-engaged);
+      color: var(--color-text-strong);
+      transition-duration: 0s;
+    }
+  }
+}
+
+@media (max-width: 520px) {
+  .menubar .menubar__menus {
+    flex: 1 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .menubar .menubar__menus .menu__trigger { padding-inline: 6px; }
+}
+
+.menu__panel.studio-menu {
+  width: min(270px, calc(100vw - 12px));
+  min-width: 0;
+  max-height: calc(100dvh - 12px);
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  .menu__item {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto 13px;
+    align-items: center;
+    min-height: 28px;
+    height: auto;
+    gap: 7px;
+    padding: 4px 7px;
+    text-align: start;
+    @include motion.surface();
+
+    > .ui-icon:first-child { grid-column: 1; }
+    &[aria-checked='true'][role='menuitemradio'] {
+      --button-surface: var(--ui-control-selected-bg);
+      color: var(--ui-control-selected-text);
+      font-weight: 600;
+    }
+    &[aria-checked='true'] .menu__check { color: var(--color-link); }
+    &:focus-visible { outline-offset: -2px; }
+    &--danger { --button-tint: var(--color-error-text); }
+  }
+
+  .studio-menu__label { grid-column: 2; }
+  .studio-menu__shortcut {
+    grid-column: 3;
+    font: inherit;
+    font-size: 10px;
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+  }
+  .menu__check { grid-column: 4; }
+  .studio-menu__caption {
+    padding: 6px 7px 3px;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .045em;
+    color: var(--color-text-secondary);
+  }
+}
+
+@media (pointer: coarse) {
+  .menu__panel.studio-menu .menu__item { min-height: 39px; }
+}

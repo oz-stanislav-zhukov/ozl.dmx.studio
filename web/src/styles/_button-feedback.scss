@@ -1,0 +1,29 @@
+// Shared visual feedback for real buttons and standalone navigation links.
+// Color responds immediately, then returns smoothly; no motion or action handlers.
+@mixin surface($rest: transparent, $tint: var(--color-accent), $hover: 11%, $press: 23%) {
+  --button-surface: #{$rest};
+  --button-tint: #{$tint};
+  --button-hover-strength: #{$hover};
+  --button-press-strength: #{$press};
+  --ui-effect-soft-hover: transparent;
+
+  background-color: var(--button-surface);
+  transition: background-color .2s ease, color .2s ease;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:where(:not(:disabled, [aria-disabled='true'])) {
+      background-color: color-mix(in srgb, var(--button-surface), var(--button-tint) var(--button-hover-strength));
+      transition-duration: 0s;
+    }
+  }
+
+  &:active:where(:not(:disabled, [aria-disabled='true'])) {
+    background-color: color-mix(in srgb, var(--button-surface), var(--button-tint) var(--button-press-strength));
+    transition-duration: 0s;
+    transform: none;
+  }
+
+  :root[data-ui-motion='reduced'] & {
+    transition-duration: 0s;
+  }
+}

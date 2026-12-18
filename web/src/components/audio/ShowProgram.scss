@@ -8,3 +8,53 @@
 .show-program__note--warn {
   color: var(--color-warning, var(--color-text-secondary));
 }
+
+.show-program__diagnostics {
+  margin: 14px 0 0;
+  padding: 12px;
+  background: color-mix(in srgb, var(--color-text-secondary) 6%, transparent);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.show-program__diagnostics h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.show-program__diagnostics dl {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 0;
+}
+
+.show-program__diagnostics dl > div {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1.75fr);
+  gap: 8px;
+}
+
+.show-program__diagnostics dt,
+.show-program__diagnostics dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.show-program__diagnostics dd,
+.show-program__applied,
+.show-program__addresses {
+  color: var(--color-text-secondary);
+}
+
+.show-program__applied,
+.show-program__addresses {
+  display: block;
+  font-size: 11px;
+}
+
+.show-program__addresses {
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deck Control · локальная проверка</title>
+  <link rel="stylesheet" href="/demo.css">
+  <script src="/demo.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="mode">ТОЛЬКО СИМУЛЯЦИЯ</span>
+      <h1>Deck Control</h1>
+      <p>Две тестовые деки на ПК. Команды не отправляются на Numark.</p>
+    </header>
+    <div class="decks">
+      <section data-deck="1" aria-label="Deck 1">
+        <h2>Deck 1</h2>
+        <output class="transport">—</output>
+        <output class="position" aria-label="Позиция">—</output>
+        <div class="actions">
+          <button type="button" data-action="play" disabled>Play</button>
+          <button type="button" data-action="pause" disabled>Pause</button>
+          <button type="button" data-action="cue" disabled>Cue</button>
+        </div>
+      </section>
+      <section data-deck="2" aria-label="Deck 2">
+        <h2>Deck 2</h2>
+        <output class="transport">—</output>
+        <output class="position" aria-label="Позиция">—</output>
+        <div class="actions">
+          <button type="button" data-action="play" disabled>Play</button>
+          <button type="button" data-action="pause" disabled>Pause</button>
+          <button type="button" data-action="cue" disabled>Cue</button>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <button type="button" id="refresh">Обновить состояние</button>
+      <p id="message" role="status" aria-live="polite">Загружается…</p>
+    </footer>
+  </main>
+</body>
+</html>

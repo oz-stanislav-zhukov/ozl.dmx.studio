@@ -1,0 +1,19 @@
+--- a/docs/mods/src/cpu-ram-monitor/TimeIndicator.qml
++++ b/docs/mods/src/cpu-ram-monitor/TimeIndicator.qml
+@@ -11,6 +11,16 @@
+     height: statusBar.height
+     spacing: 10
+ 
++    // Reference only: keep inactive until verified in the actual QML runtime.
++    Loader {
++        width: 0
++        height: 0
++        visible: false
++        active: false
++        source: "DeckDisplayObserver.qml"
++        onLoaded: item.observing = true
++    }
++
+     property alias dividerVisible: divider.visible
+     property string loadText: ""
+ 

@@ -6,6 +6,9 @@ import {defaultConfig} from '../services/defaults'
 import {plain,profileDefinition,validateConfig,validatePatch,widths,buildConfig,importedShow} from '../services/configuration'
 import {ClockCursor} from '../services/clock'
 import {FlashLease} from '../services/flash'
+import {fixtureLayoutConfigure} from '../services/fixtureLayoutMerge'
+import {appliedStudioAuto,studioAutoPartialConfigure} from '../services/studioAuto'
+import {draftManualAudioSource,editManualAudioBinding,manualAudioConfigure,type ManualAudioField,type ManualAudioFixture,type ManualSourceChoice} from '../services/manualChannelAudio'
 
 export const useShowStore=defineStore('show',()=>{
  const status=ref<HelperStatus|null>(null),draft=ref<ShowConfig>(defaultConfig()),baseline=ref<ShowConfig>(defaultConfig())
@@ -14,6 +17,7 @@ export const useShowStore=defineStore('show',()=>{
  const pollIntervalMs=ref(200)
  try{const saved=Number(localStorage.getItem('ozldmx.pollMs'));if([100,200,500,1000].includes(saved))pollIntervalMs.value=saved}catch{/* Session defaults if storage is unavailable. */}
  const rawConnectionError=ref(''),actionError=ref(''),actionMessage=ref(''),pending=ref(0)
+ const statusElapsedMs=computed(()=>Math.max(0,now.value-lastReceived.value))
  const connected=computed(()=>linkAlive.value&&now.value-lastReceived.value<=1500)
  const connectionError=computed(()=>rawConnectionError.value||(linkAlive.value&&!connected.value?'Status is stale; waiting for the controller':''))
  const busy=computed(()=>pending.value>0)
@@ -42,6 +46,16 @@ export const useShowStore=defineStore('show',()=>{
   const received=performance.now();rtt.value=received-started;lastReceived.value=received;now.value=received;linkAlive.value=true;rawConnectionError.value=''
   const initial=!status.value,canReplace=!dirty.value
   if(initial&&dirty.value){const changes=Object.fromEntries(Object.entries(draft.value).filter(([key,value])=>JSON.stringify(value)!==JSON.stringify(baseline.value[key])));const normalized={...defaultConfig(),...plain(s.config)};baseline.value=plain(normalized);draft.value={...normalized,...changes} as ShowConfig}
+  // Rebase the independently applied mode if it was not edited locally (or
+  // already committed elsewhere). Leaving other draft values intact matters.
+  const lightOwner=appliedStudioAuto(s)
+  if(!initial&&!canReplace&&lightOwner!==null){
+   const requested=draft.value.studioAuto
+   if(requested===undefined||requested===baseline.value.studioAuto||requested===lightOwner){
+    baseline.value.studioAuto=lightOwner
+    draft.value.studioAuto=lightOwner
+   }
+  }
   status.value=s;if(canReplace)replaceDraft(s.config)
   if(refreshInfo)void api.getBridgeInfo().then(info=>{if(!disposed)bridgeInfo.value=info}).catch(()=>{})
   cursor.update(s.clock,received,rtt.value);clockView.value=cursor.view(received)
@@ -55,6 +69,9 @@ export const useShowStore=defineStore('show',()=>{
   catch(error){if(!disposed&&revision===epoch){linkAlive.value=false;rawConnectionError.value=message(error);cursor.clear();clockView.value=cursor.view(performance.now());flash.end()}}
   finally{inFlight=false;loading.value=false;if(queued&&!pending.value&&!disposed)queueMicrotask(()=>void refresh())}
  }
+ // A manual fixture ACK is not a full status. Discard an older in-flight
+ // GET and let the existing poller confirm it without stalling Blackout.
+ function refreshAfterFixtureAction(){++epoch;void refresh()}
  function mutate(data:Record<string,unknown>,sentDraft?:ShowConfig):Promise<void>{
   ++epoch;pending.value++;flash.end();actionError.value='';actionMessage.value=''
   const run=async()=>{
@@ -76,11 +93,21 @@ export const useShowStore=defineStore('show',()=>{
  }
  async function apply(){
   if(!connected.value||!status.value){actionError.value='Connect to the controller before applying configuration';throw new Error(actionError.value)}
-  let config:ShowConfig
-  try{config=buildConfig(status.value,plain(draft.value),baseline.value)
+  let command:Record<string,unknown>
+  try{const localDraft=plain(draft.value),config=buildConfig(status.value,localDraft,baseline.value)
    if(status.value.running&&['outputs','patch','customProfiles'].some(key=>JSON.stringify(config[key])!==JSON.stringify(status.value!.config[key])))throw new Error('Stop output before changing patch, routes or channel maps')
+   const withLayout=fixtureLayoutConfigure(status.value,config,localDraft,baseline.value)
+   const withOwnership=studioAutoPartialConfigure(status.value,withLayout,localDraft,baseline.value)
+   command=manualAudioConfigure(status.value,withOwnership,localDraft,baseline.value)
   }catch(error){actionError.value=message(error);throw error}
-  await mutate({action:'configure',config},plain(draft.value))
+  await mutate(command,plain(draft.value))
+ }
+ // Rebase only the field confirmed by the controller. Never send, revert or
+ // mark other draft edits as applied, including local edits made in flight.
+ function settleManualSource(fixture:ManualAudioFixture,field:ManualAudioField,source:ManualSourceChoice,draftAtClick:ManualSourceChoice){
+  const draftNow=draftManualAudioSource(draft.value,fixture,field)
+  editManualAudioBinding(baseline.value,fixture,field,source)
+  if(draftNow===draftAtClick||draftNow===source)editManualAudioBinding(draft.value,fixture,field,source)
  }
  async function startOutput(){
   if(!connected.value){actionError.value='Controller is offline';throw new Error(actionError.value)}
@@ -122,5 +149,5 @@ export const useShowStore=defineStore('show',()=>{
   window.addEventListener('blur',releaseSmoke);window.addEventListener('pagehide',releaseSmoke);document.addEventListener('visibilitychange',onVisibility)
  }
  function dispose(){disposed=true;controller?.abort();clearInterval(poll);clearInterval(timer);flash.end();window.removeEventListener('blur',releaseSmoke);window.removeEventListener('pagehide',releaseSmoke);document.removeEventListener('visibilitychange',onVisibility)}
- return{status,draft,catalog,bridgeInfo,connected,loading,busy,rtt,dirty,connectionError,actionError,actionMessage,clockView,audioView,profiles,fixtureCount,pollIntervalMs,setPollInterval,start,dispose,refresh,apply,startOutput,blackout,revert,addFixture,removeFixture,importProfile,importShow,setJSON,holdSmoke,releaseSmoke,clearAction}
+ return{status,draft,catalog,bridgeInfo,connected,statusElapsedMs,loading,busy,rtt,dirty,connectionError,actionError,actionMessage,clockView,audioView,profiles,fixtureCount,pollIntervalMs,setPollInterval,start,dispose,refresh,refreshAfterFixtureAction,settleManualSource,apply,startOutput,blackout,revert,addFixture,removeFixture,importProfile,importShow,setJSON,holdSmoke,releaseSmoke,clearAction}
 })

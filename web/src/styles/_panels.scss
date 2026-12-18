@@ -85,15 +85,15 @@
   }
 }
 
-.smoke-btn {
+.smoke-btn.ui-button {
   min-width: 110px;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
 
-  &--held {
-    background: var(--color-error-bg);
-    border-color: var(--color-error-border);
+  &.smoke-btn--held {
+    --button-surface: var(--color-error-bg);
+    --button-tint: var(--color-error-text);
     color: var(--color-error-text);
   }
 }

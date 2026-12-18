@@ -1,7 +1,8 @@
 // DJ Studio theme tokens. Semantic CSS variables copied from devline-ui-web
 // (_colors.scss). Themes override the base palette; derived tokens (buttons,
 // controls, toasts) are defined once on :root and inherit theme values.
-:root {
+:root,
+.studio-themes__sample[data-theme='default'] {
   color-scheme: dark;
 
   // Base palette (dark default, same values as devline standard/dark).
@@ -103,7 +104,8 @@
 }
 
 // Light theme (devline light palette).
-:root[data-theme='light'] {
+:root[data-theme='light'],
+.studio-themes__sample[data-theme='light'] {
   color-scheme: light;
   --color-background: #f5f5f5;
   --color-text: #292929;
@@ -155,7 +157,8 @@
 
 // Emerald theme (devline standard: dark green-teal). Renamed from 'standard':
 // the default 'standard' theme is the neutral dark one below.
-:root[data-theme='emerald'] {
+:root[data-theme='emerald'],
+.studio-themes__sample[data-theme='emerald'] {
   color-scheme: dark;
   --color-background: #080b09;
   --color-text: #f4f6f5;
@@ -204,7 +207,8 @@
 }
 
 // Night-blue theme (devline night-blue: cool dark blue).
-:root[data-theme='night-blue'] {
+:root[data-theme='night-blue'],
+.studio-themes__sample[data-theme='night-blue'] {
   color-scheme: dark;
   --color-background: #0b1327;
   --color-text: #e5edff;
@@ -254,7 +258,8 @@
 
 // Par8DJ theme (professional dark DJ workstation, MASTER PROMPT section 2).
 // Graphite background, near-black panels, thin separators, cyan accent.
-:root[data-theme='par8dj'] {
+:root[data-theme='par8dj'],
+.studio-themes__sample[data-theme='par8dj'] {
   color-scheme: dark;
   --color-background: #111315;
   --color-text: #e8edf2;
@@ -312,7 +317,8 @@
 
 // NY27 theme (release 0.5.2 default): near-black purple background, dark
 // purple panels, subtle purple borders, violet accent, lavender text.
-:root[data-theme='ny27'] {
+:root[data-theme='ny27'],
+.studio-themes__sample[data-theme='ny27'] {
   color-scheme: dark;
   --color-background: #0c0714;
   --color-text: #e8dff2;

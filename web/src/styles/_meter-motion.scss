@@ -1,0 +1,12 @@
+// Presentation only: follow the latest measurement without changing its value.
+@mixin meter-fill-motion {
+  transition: width .12s linear;
+
+  :root[data-ui-motion='reduced'] & {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}

@@ -1,3 +1,5 @@
+@use 'meter-motion';
+
 // Engine OS replica: Engine DJ performance screen look on the MixStream Pro Go.
 .eos {
   display: grid;
@@ -13,70 +15,112 @@
   &__decks {
     grid-column: 1;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1px;
     background: #1d1f26;
+    container: eos-decks / inline-size;
   }
 
   &__deck {
-    padding: 8px 12px;
-    background: #0b0c0f;
-    border-left: 3px solid transparent;
+    // Only a verified native deck color may override these neutral fallbacks.
+    --eos-deck-color: var(--eos-observed-deck-color, #b9c1d0);
+    --eos-deck-strip: var(--eos-observed-deck-color, #363c47);
+    --eos-deck-glow: rgb(177 186 204 / .065);
+    --eos-cover-size: 36px;
+    display: grid;
+    grid-template-columns: var(--eos-cover-size) minmax(0, 1fr);
+    grid-template-areas: 'head head' 'art title' 'art meta';
+    align-items: center;
+    gap: 2px 9px;
+    min-width: 0;
+    padding: 8px 10px 7px;
+    background:
+      linear-gradient(var(--eos-deck-strip, #363c47), var(--eos-deck-strip, #363c47)) top / 100% 3px no-repeat,
+      linear-gradient(to bottom, var(--eos-deck-glow, rgb(177 186 204 / .065)), transparent) top / 100% 16px no-repeat,
+      #0b0c0f;
 
-    &--1 { border-left-color: #8ae234; }
-    &--2 { border-left-color: #3f8cff; }
+    &[data-deck-color] {
+      --eos-deck-glow: color-mix(in srgb, var(--eos-observed-deck-color) 24%, transparent);
+    }
   }
 
   &__deck-head {
+    grid-area: head;
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 11px;
+    gap: 6px;
+    min-width: 0;
+    margin-bottom: 2px;
+    font-size: 10px;
     color: #9aa0ab;
   }
 
   &__deck-dot {
-    width: 8px;
-    height: 8px;
+    flex: 0 0 6px;
+    height: 6px;
     border-radius: 50%;
     background: #3a3d45;
-
-    .eos__deck--1 & { background: #8ae234; }
-    .eos__deck--2 & { background: #3f8cff; }
   }
 
-  &__deck-state { margin-left: auto; }
+  &__deck[data-live="true"] &__deck-dot { background: var(--eos-deck-color, #b9c1d0); }
+  &__deck-name { flex: none; }
+  &__deck-role, &__deck-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__deck-role { color: #c4cbd6; }
+  &__deck-state { margin-inline-start: auto; }
 
   &__deck-title {
-    margin: 4px 0 6px;
-    font-size: 13px;
+    grid-area: title;
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    color: #f1f2f5;
     font-weight: 600;
-    color: #d6d8dc;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 14px;
+    line-height: 1.2;
   }
 
   &__deck-meta {
+    grid-area: meta;
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px 9px;
+    min-width: 0;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__deck-values, &__deck-rhythm {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  &__deck-values { flex-wrap: wrap; row-gap: 2px; }
+  &__deck-rhythm { flex: none; margin-inline-start: auto; }
+  &__meta-time, &__meta-pitch { color: #aeb4bf; }
+
+  &__meta-tempo {
+    display: inline-flex;
     align-items: baseline;
-    gap: 14px;
-    font-size: 12px;
+    gap: 2px;
+    white-space: nowrap;
+    small { font-size: 9px; color: #aeb4bf; }
   }
 
-  &__meta-time { color: #b9bcc2; }
+  &__meta-bpm { font-size: 19px; line-height: 1; font-weight: 700; color: #eef0f4; }
 
-  &__meta-bpm {
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--color-accent);
+  &__meta-key {
+    border-radius: 3px;
+    padding: 1px 4px;
+    background: #20232b;
+    color: var(--eos-key-ink, #d0d5df);
+    font-weight: 650;
   }
-
-  &__meta-key { color: #b9bcc2; }
-  &__meta-pitch { color: #b9bcc2; }
 
   &__meta-beat {
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -87,9 +131,12 @@
     height: 4px;
     border-radius: 2px;
     background: #2c2f38;
-    transition: background .12s;
+    transition: background-color .12s;
 
-    &--on { background: var(--color-accent); }
+    &--on {
+      background: var(--eos-deck-color);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--eos-deck-color) 77%, #e3e8f1);
+    }
   }
 
   &__meta-slip {
@@ -97,7 +144,7 @@
     border: 1px solid #2c2f38;
     border-radius: 4px;
     font-size: 10px;
-    color: #8ae234;
+    color: #b9bcc2;
   }
 
   &__waves {
@@ -149,76 +196,16 @@
     vector-effect: non-scaling-stroke;
   }
 
-  &__fx {
-    grid-column: 1;
-    display: flex;
-    align-items: stretch;
-    gap: 1px;
-    background: #1d1f26;
-    border-top: 1px solid #1d1f26;
-  }
-
-  &__fx-group {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0 14px;    background: #101116;
-
-    &--amount { flex: 1.4; }
-  }
-
-  &__fx-label {
-    font-size: 10px;
-    letter-spacing: .08em;
-    color: #7d838d;
-  }
-
-  &__fx-value {
-    font-size: 13px;
-    font-weight: 600;
-    color: #d6d8dc;
-  }
-
-  &__fx-btn {
-    width: 22px;
-    height: 22px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid #2c2f38;
-    border-radius: 4px;
-    font-size: 13px;
-    color: #b9bcc2;
-    background: #171921;
-  }
-
-  &__fx-slider {
-    position: relative;
-    flex: 1;
-    height: 4px;
-    border-radius: 2px;
-    background: #2c2f38;
-  }
-
-  &__fx-knob {
-    position: absolute;
-    top: 50%;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #d6d8dc;
-    transform: translate(-50%, -50%);
-  }
-
   &__mix {
+    --eos-mix-background: #101116;
+
     grid-column: 1;
     grid-row: 3;
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding: 8px 12px;
-    background: #101116;
+    background: var(--eos-mix-background);
     border-top: 1px solid #1d1f26;
   }
 
@@ -255,23 +242,40 @@
 
   &__mix-label { color: #9aa0ab; }
 
-  // Continuous progress bars, Engine OS style: no segments.
   &__mix-track {
-    position: relative;
-    height: 6px;
-    border-radius: 3px;
-    background: #23252c;
-    overflow: hidden;
+    --eos-mix-ink: var(--color-accent);
+    --eos-mix-pitch: 7px;
+    --eos-mix-segment: 4px;
+
+    min-width: 0;
+    height: 8px;
+
+    &--hit { --eos-mix-ink: var(--color-warning, #d9a441); }
+  }
+
+  // One mask for both states keeps every 4px LED aligned. Leave any
+  // fractional cell unpainted; the fill eases between whole-cell targets.
+  &__mix-segments {
+    display: block;
+    width: 100%;
+    width: round(down, 100%, var(--eos-mix-pitch));
+    height: 100%;
+    background: color-mix(in srgb, var(--eos-mix-ink) 23%, var(--eos-mix-background));
+    mask-image: repeating-linear-gradient(
+      to right,
+      #000 0 var(--eos-mix-segment),
+      transparent var(--eos-mix-segment) var(--eos-mix-pitch)
+    );
   }
 
   &__mix-fill {
     display: block;
+    width: var(--eos-mix-level);
+    width: round(nearest, var(--eos-mix-level), var(--eos-mix-pitch));
+    max-width: 100%;
     height: 100%;
-    border-radius: 3px;
-    background: var(--color-accent);
-    transition: width .12s linear;
-
-    &--hit { background: var(--color-warning, #d9a441); }
+    background: var(--eos-mix-ink);
+    @include meter-motion.meter-fill-motion;
   }
 
   &__mix-value {
@@ -325,5 +329,100 @@
 
   &__status-spacer { flex: 1; }
 
+  &__status-readings { display: grid; gap: 6px; }
+  &__status-reading {
+    display: grid;
+    grid-template-columns: 14px 25px;
+    gap: 4px;
+    align-items: center;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
   &__status-clock { font-size: 11px; color: #d6d8dc; }
+
+  &__cover-slot {
+    grid-area: art;
+    align-self: center;
+    display: grid;
+    place-items: center;
+    width: var(--eos-cover-size);
+    height: var(--eos-cover-size);
+  }
+
+  &__deck-cover, &__cover-empty {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  &__cover-empty {
+    display: grid;
+    place-items: center;
+    background: #191b22;
+    color: #798392;
+  }
+  &__cover-generated {
+    background: #191b22;
+    color: transparent;
+  }
+  &__title-skeletons > span {
+    display: flex;
+    align-items: center;
+  }
+  &__title-skeleton { width: min(70%, 188px); height: 9px; border-radius: 2px; }
+  &__artist-skeleton { width: min(46%, 110px); height: 6px; border-radius: 2px; }
+  &__skeleton {
+    background: linear-gradient(94deg, #262a32 20%, #3c4250 45%, #262a32 69%) 100% 0 / 240% 100%;
+    animation: eos-skeleton-advance 1.2s linear infinite;
+  }
+  &__track-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content max-content;
+    gap: 1px;
+
+    // Loading, empty and filled rows use the same typography at each size.
+    > :is(.eos__track-name, .eos__deck-artist) {
+      block-size: 1lh;
+    }
+  }
+  &__deck-artist { color: #aab0bb; font-size: 11px; font-weight: 450; }
+  &__lane { position: relative; }
+  &__lane-hint { position: absolute; left: 9px; bottom: 6px; color: #9aa0ab; background: rgba(11, 12, 15, .85); font-size: 10px; padding: 2px 4px; }
+  &__wave-core { fill: rgba(224, 243, 255, .58); }
+  &__wave-band--0 { fill: rgba(57, 146, 244, .83); }
+  &__wave-band--1 { fill: rgba(138, 226, 52, .8); }
+  &__wave-band--2 { fill: rgba(224, 243, 255, .75); }
+  &__beat-mark path { stroke: #747983; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  &__beat-mark--down path { stroke: #d94b4d; stroke-width: 2; }
+  &__not-reported { opacity: .62; cursor: default; }
 }
+
+@container eos-decks (max-width: 460px) {
+  .eos__deck {
+    --eos-cover-size: 30px;
+    grid-template-areas: 'head head' 'art title' 'meta meta';
+    padding: 7px 6px 6px;
+    column-gap: 5px;
+  }
+  .eos__deck-head { gap: 4px; }
+  .eos__deck-title { font-size: 12px; }
+  .eos__deck-artist { font-size: 10px; }
+  .eos__deck-values { gap: 2px 5px; }
+  .eos__deck-rhythm { gap: 5px; }
+  .eos__meta-bpm { font-size: 16px; }
+  .eos__meta-slip { padding-inline: 4px; }
+}
+
+// Paper's accent is selected for a light canvas; mix a brighter shade only
+// for its unchanging dark meter panel.
+:root[data-theme='paper'] .eos__mix-track:not(.eos__mix-track--hit) {
+  --eos-mix-ink: color-mix(in srgb, var(--color-accent) 74%, #fff);
+}
+
+@keyframes eos-skeleton-advance { to { background-position: -100% 0; } }
+:root[data-ui-motion="reduced"] .eos__skeleton { animation: none; background-position: 50% 0; }
+:root[data-ui-motion="reduced"] .eos__beat-tick { transition: none; }

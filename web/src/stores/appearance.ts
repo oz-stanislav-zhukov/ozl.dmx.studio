@@ -1,7 +1,11 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
-export type ThemeId = 'default' | 'light' | 'emerald' | 'night-blue' | 'par8dj' | 'ny27'
+export const STUDIO_THEMES = [
+  'ny27', 'default', 'light', 'emerald', 'night-blue', 'par8dj',
+  'engine-dj', 'mono', 'copper', 'phosphor', 'paper',
+] as const
+export type ThemeId = typeof STUDIO_THEMES[number]
 export type LangId = 'ru' | 'en'
 
 const STORAGE_KEY = 'ozldmx.appearance'

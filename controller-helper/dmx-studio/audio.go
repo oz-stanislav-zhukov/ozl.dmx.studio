@@ -32,6 +32,8 @@ type audioSnapshot struct {
 	Response   float64   `json:"response"`
 	Spectrum   []float64 `json:"spectrum,omitempty"`
 	SpectrumHz []float64 `json:"spectrumHz,omitempty"`
+
+	Pulse *audioPulseView `json:"pulse,omitempty"`
 }
 type audioEngine struct {
 	mu         sync.Mutex
@@ -89,6 +91,7 @@ func (a *audioEngine) snapshot() audioSnapshot {
 		s.Response = 0
 		s.DBFS = -120
 		s.Spectrum = nil
+		s.Pulse = nil
 	}
 	return s
 }
@@ -97,6 +100,9 @@ type audioDSP struct {
 	spectrum                                                spectrumDSP
 	low30, low180, low2200                                  [2]float64
 	meanBass, level, bass, mid, high, hit, lastHit, elapsed float64
+
+	pulse      audioPulseDSP
+	sampleRate uint32
 }
 
 func unit(v float64) float64    { return math.Max(0, math.Min(1, v)) }
@@ -115,6 +121,9 @@ func (d *audioDSP) process(samples []float32, frames int, rate uint32, settings 
 		s.State = "unavailable"
 		return s
 	}
+	if d.sampleRate != rate {
+		*d = audioDSP{sampleRate: rate, pulse: newAudioPulseDSP(rate)}
+	}
 	dt := float64(frames) / float64(rate)
 	d.elapsed += dt
 	a30 := 1 - math.Exp(-2*math.Pi*30/float64(rate))
@@ -123,6 +132,7 @@ func (d *audioDSP) process(samples []float32, frames int, rate uint32, settings 
 	var total, low, mid, high float64
 	for f := 0; f < frames; f++ {
 		var stereo [2]float64
+		var framePower, frameLow, frameMid float64
 		for ch := 0; ch < 2; ch++ {
 			v := float64(samples[f*4+ch])
 			if math.IsNaN(v) || math.IsInf(v, 0) {
@@ -136,11 +146,16 @@ func (d *audioDSP) process(samples []float32, frames int, rate uint32, settings 
 			b := d.low180[ch] - d.low30[ch]
 			m := d.low2200[ch] - d.low180[ch]
 			h := v - d.low2200[ch]
-			total += v * v
-			low += b * b
-			mid += m * m
+			power, bassPower, midPower := v*v, b*b, m*m
+			total += power
+			low += bassPower
+			mid += midPower
 			high += h * h
+			framePower += power
+			frameLow += bassPower
+			frameMid += midPower
 		}
+		d.pulse.push(framePower, frameLow, frameMid, settings.GateDB)
 		d.spectrum.push(stereo[0], stereo[1])
 	}
 	denom := float64(frames * 2)
@@ -178,6 +193,9 @@ func (d *audioDSP) process(samples []float32, frames int, rate uint32, settings 
 	if s.Level < .001 {
 		s.Level = 0
 		s.Response = 0
+	}
+	if audible {
+		s.Pulse = d.pulse.view
 	}
 	s.Spectrum, s.SpectrumHz = d.spectrum.analyze(rate, dt, settings.Gain, audible)
 	return s
@@ -253,6 +271,8 @@ func (f *Feature) audioLoop() {
 				failure(state, err.Error())
 				continue
 			}
+			// A newly armed writer has no continuity with a previous reader.
+			dsp = audioDSP{}
 			lastRead = time.Now()
 		}
 		status := reader.Status()
@@ -264,6 +284,20 @@ func (f *Feature) audioLoop() {
 		}
 		reader.Heartbeat()
 		n := reader.ReadAvailable(buffer, 4096)
+		readStatus := reader.Status()
+		if !readStatus.WriterAlive || !reader.WriterUnchanged() || readStatus.SampleRate != status.SampleRate || readStatus.ActiveChans < 2 {
+			reader.Close()
+			reader = nil
+			failure("unavailable", "Engine master audio format/writer changed")
+			continue
+		}
+		if readStatus.Overruns != status.Overruns {
+			// A gap cannot carry smoothing, catch-up pulses or confidence past it.
+			dsp = audioDSP{}
+			lastRead = time.Now()
+			failure("stale", "Engine master audio ring skipped samples")
+			continue
+		}
 		if n > 0 {
 			f.audio.publish(dsp.process(buffer, n, status.SampleRate, settings), time.Now(), generation)
 			lastRead = time.Now()
@@ -280,7 +314,7 @@ type fmtAudioError string
 func (e fmtAudioError) Error() string { return string(e) }
 
 func (f *Feature) musicFactor(beats float64) float64 {
-	mode, _ := f.Config["musicMode"].(string)
+	mode, _ := studioAutoValue(f.Config, "musicMode").(string)
 	if mode == "" || mode == "off" {
 		return 1
 	}

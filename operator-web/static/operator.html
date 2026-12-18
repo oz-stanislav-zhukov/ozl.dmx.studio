@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ozl.dmx.studio · Оператор света</title>
+  <link rel="stylesheet" href="/assets/operator.css">
+  <script type="module" src="/assets/overview.js"></script>
+</head>
+<body>
+  <main class="operator">
+    <header class="operator__head">
+      <div>
+        <p class="kicker">ozl.dmx.studio</p>
+        <h1>Оператор света</h1>
+        <p class="muted">Снимок дек Numark и состояние центрального выхода DMX</p>
+      </div>
+      <div class="operator__actions">
+        <span class="badge" id="output" role="status">Получаем состояние</span>
+        <button type="button" id="logout">Выйти</button>
+      </div>
+    </header>
+    <p id="link-state" class="muted" role="status">Подключаемся к студии…</p>
+    <section aria-labelledby="decks-title">
+      <h2 id="decks-title">Деки Engine OS</h2>
+      <div id="decks" class="decks"></div>
+      <p class="help-text">Только просмотр. Управление воспроизведением остаётся на Numark.</p>
+    </section>
+    <section aria-labelledby="fixture-title" id="manual-fixture" class="fixture">
+      <div class="fixture__head">
+        <div>
+          <h2 id="fixture-title">Назначенный прибор</h2>
+          <p id="fixture-name" class="muted"></p>
+        </div>
+        <p id="fixture-state" class="badge" role="status"></p>
+      </div>
+      <div class="fixture__actions">
+        <button type="button" id="take-fixture" class="primary" disabled>Взять управление</button>
+        <button type="button" id="release-fixture" disabled>Вернуть под музыку</button>
+      </div>
+      <form id="fixture-controls" hidden>
+        <div id="levels" class="levels"></div>
+        <button type="submit" class="primary">Применить значения</button>
+      </form>
+      <p class="help-text">Один прибор, только яркость и RGBW. Остальной свет остаётся под музыкой. При потере связи управление прибором возвращается программе по истечении аренды.</p>
+    </section>
+  </main>
+  <template id="deck-card">
+    <article class="deck">
+      <header class="deck__head">
+        <div class="cover" data-field="cover" aria-hidden="true">
+          <span data-field="art-fallback"></span>
+          <img data-field="image" alt="">
+        </div>
+        <div class="track">
+          <p class="kicker" data-field="id"></p>
+          <h3 data-field="title">Ждём данные</h3>
+          <p class="muted" data-field="artist"></p>
+        </div>
+        <span data-field="play" class="badge"></span>
+      </header>
+      <dl class="deck__metrics">
+        <div><dt>BPM</dt><dd data-field="bpm">н/д</dd></div>
+        <div><dt>Доля</dt><dd data-field="beat">н/д</dd></div>
+        <div><dt>Позиция</dt><dd data-field="position">н/д</dd></div>
+      </dl>
+      <div class="wave">
+        <canvas data-field="wave" hidden aria-label="Анализированная дорожка"></canvas>
+        <span data-field="wave-note">Нет анализированной дорожки</span>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

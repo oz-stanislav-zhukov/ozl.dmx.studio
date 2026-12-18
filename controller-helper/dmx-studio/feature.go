@@ -62,6 +62,10 @@ type Feature struct {
 	frames              map[int][]byte
 	lastOutputFrames    map[int][]byte
 	lastOutputSignature string
+	lastOutputAt        float64
+	panels              panelLanes
+	manual              fixtureManualState
+	positionSequence    uint64
 	mu                  sync.Mutex
 	stop                chan struct{}
 	done                chan struct{}
@@ -103,12 +107,13 @@ func New(env modkit.Env) (modkit.Feature, error) {
 func NewFeature(state string) (*Feature, error) {
 	f := &Feature{
 		state: state,
+		panels: localPanelLanes(state),
 		Config: map[string]any{
 			"musicMode": "off", "audioGain": 2.0, "audioGateDB": -60.0, "audioSensitivity": 1.0,
 			"showStyle": "manual", "showPhraseBeats": 16.0, "white": 255.0,
 			"showProgram": "phrases", "showLasers": false, "showLEDStrobe": false, "showYellowStrobe": false, "showYellowSpeed": 0.0, "showAccent": .6,
 			"outputs": []any{}, "patch": []any{}, "bpm": 120.0, "effect": "Circle", "speed": 4.0,
-			"followDeck": true, "phraseBeats": 0.0, "phraseScenes": []any{}, "midiClock": false,
+			"followDeck": true, "phraseBeats": 0.0, "phraseScenes": []any{}, "midiClock": false, "studioAuto": false,
 			"pan": 32768.0, "tilt": 32768.0, "width": 16000.0, "height": 16000.0,
 			"intensity": 0.0, "red": 255.0, "green": 255.0, "blue": 255.0,
 			"smokeLevel": 0.0, "smokeInterval": 30.0, "smokeDuration": 2.0, "smokeArmed": false,
@@ -141,11 +146,12 @@ func NewFeature(state string) (*Feature, error) {
 	}
 	f.Config["smokeArmed"] = false
 	f.customProfiles, _ = parseProfiles(f.Config["customProfiles"])
-	f.audio.configure(f.Config)
+	f.audio.configure(studioRenderConfig(f.Config))
 	f.cid = make([]byte, 16)
 	rand.Read(f.cid)
 	f.cid[6] = f.cid[6]&0x0f | 0x40 // a version-4 UUID, as before
 	f.cid[8] = f.cid[8]&0x3f | 0x80
+	f.manual.clear(true)
 	return f, nil
 }
 
@@ -322,6 +328,9 @@ func (f *Feature) Validated(config map[string]any) (map[string]any, error) {
 			return nil, modkit.Bad("protocol must be artnet, sacn, ftdi or udmx")
 		}
 	}
+	if err := validateStudioAuto(c, patch, custom); err != nil {
+		return nil, err
+	}
 	occupied := map[[2]int]bool{}
 	for _, fx := range patch {
 		p, err := get(fx, "profile")
@@ -387,6 +396,9 @@ func (f *Feature) Validated(config map[string]any) (map[string]any, error) {
 			occupied[k] = true
 		}
 	}
+	if err := validateManualChannelAudio(c, patch, custom); err != nil {
+		return nil, err
+	}
 	return c, nil
 }
 
@@ -412,7 +424,7 @@ func num(v any) float64 {
 
 // Render computes every universe's 512 channels at monotonic time now.
 func (f *Feature) Render(now float64) map[int][]byte {
-	c := f.Config
+	c := studioRenderConfig(f.Config)
 	totalBeats := f.clock.beats(now, c["bpm"].(float64))
 	eff := applyPhrase(c, totalBeats)
 	// Without a deck clock this is the old wall-clock phase: now * bpm / 60 beats.
@@ -474,6 +486,12 @@ func (f *Feature) Render(now float64) map[int][]byte {
 				}
 				frame[address-1+offset] = byte(max(0, min(channel.Max, value)))
 			}
+			if len(f.manual.leases) != 0 {
+				f.renderFixtureManual(fx, frame, now, showFrame)
+			}
+			f.renderDirectHeadAuto(fx, frame, now, showFrame)
+			f.renderParkedManualHead(fx, frame)
+			f.renderPanelLanes(fx, frame, now, showFrame)
 			continue
 		}
 		for offset, channel := range Profiles[fx["profile"].(string)] {
@@ -484,6 +502,7 @@ func (f *Feature) Render(now float64) map[int][]byte {
 			frame[address-1+offset] = byte(v)
 		}
 	}
+	f.manual.ready = f.manual.revision
 	return frames
 }
 
@@ -522,6 +541,9 @@ func (f *Feature) sendAll(frames map[int][]byte, terminated bool) error {
 // Blackout extinguishes light while holding known motor positions.
 func (f *Feature) Blackout() {
 	f.Running = false
+	for _, lane := range f.panels { lane.restart() }
+	f.lastOutputAt = -1
+	f.manual.clear(false)
 	f.FlashUntil = 0
 	f.Config["smokeArmed"] = false
 	f.frames = f.darkFrames()
@@ -552,13 +574,14 @@ func (f *Feature) loop() {
 		case <-tick.C:
 		}
 		f.mu.Lock()
-		f.frames = f.Render(f.now())
+		now := f.now()
+		f.frames = f.Render(now)
 		if f.Running {
 			if err := f.sendAll(f.frames, false); err != nil {
 				f.Error = err.Error()
 				f.Blackout()
 			} else {
-				f.lastOutputFrames = f.frames
+				f.lastOutputFrames, f.lastOutputAt = f.frames, now
 				patch, _ := objects(f.Config["patch"])
 				f.lastOutputSignature = patchSignature(patch)
 			}
@@ -574,9 +597,8 @@ func (f *Feature) Status() (any, error) {
 }
 
 func (f *Feature) clockStatusLocked(now float64) map[string]any {
-	st := f.clock.status(now, f.Config["bpm"].(float64), f.Config["phraseBeats"].(float64))
-	follow, _ := f.Config["followDeck"].(bool)
-	st["followDeck"] = follow
+	st := f.clock.status(now, studioTimingBPM(f.Config), studioAutoValue(f.Config, "phraseBeats").(float64))
+	st["followDeck"] = studioFollowDeck(f.Config)
 	if f.midiErr != "" {
 		st["midiClockError"] = f.midiErr
 	}
@@ -598,18 +620,25 @@ func (f *Feature) statusLocked() map[string]any {
 	}
 	decks, age := f.deckTelemetry(time.Now())
 	stage := f.perf.directorState.Stage
-	if c := f.Config["showProgram"]; c != "music" {
+	trigger := f.perf.scoreTrigger
+	if c := studioAutoValue(f.Config, "showProgram"); c != "music" {
+		trigger = ""
 		stage = "phrases"
 	} else if stage == "" {
 		stage = "waiting"
 	}
-	if f.Config["musicMode"] == "off" || f.Config["showStyle"] == "manual" {
-		stage = "manual"
-	} else if f.Config["musicMode"] == "beat" {
-		stage = "beat"
+	if studioAutoValue(f.Config, "musicMode") == "off" || studioAutoValue(f.Config, "showStyle") == "manual" {
+		stage, trigger = "manual", ""
+	} else if studioAutoValue(f.Config, "musicMode") == "beat" {
+		stage, trigger = "beat", ""
 	}
-	return map[string]any{"config": config, "showDirector": map[string]any{"stage": stage}, "system": f.systemStatus(), "decks": decks, "decksAgeMs": age, "deckError": f.deckError, "profiles": f.profileSummary(), "capabilities": map[string]any{"customProfiles": 1, "audioReactive": 1, "lightingShow": 1, "deckTelemetry": 1, "systemMonitor": 1, "audioSpectrum": 1, "motorParking": 1, "showDirector": 1}, "audio": f.audio.snapshot(), "running": f.Running, "error": f.Error, "frames": frames,
-		"clock": f.clockStatusLocked(f.now())}
+	director := map[string]any{"stage": stage}
+	if trigger != "" {
+		director["trigger"] = trigger
+	}
+	clock := f.clockStatusLocked(f.now())
+	return map[string]any{"config": config, "studioAutoV1": studioAutoStatus(f.Config, clock), "patchRevision": f.manual.revision, "fixturePositionRevision": f.fixturePositionRevisionLocked(), "fixtureManualV1": f.fixtureManualStatus(f.now()), "showDirector": director, "system": f.systemStatus(), "decks": decks, "decksAgeMs": age, "deckError": f.deckError, "profiles": f.profileSummary(), "capabilities": map[string]any{"customProfiles": 1, "audioReactive": 1, "lightingShow": 1, "deckTelemetry": 1, "systemMonitor": 1, "audioSpectrum": 1, "motorParking": 1, "showDirector": 1, "fixtureManual": 1, "fixturePosition": 1, "studioAuto": 1}, "audio": f.audio.snapshot(), "running": f.Running, "error": f.Error, "frames": frames,
+		"clock": clock}
 }
 
 func (f *Feature) Action(req map[string]any) (any, error) {
@@ -626,7 +655,16 @@ func (f *Feature) Action(req map[string]any) (any, error) {
 		return nil, err
 	}
 	switch action {
+	case "fixture-manual-source":
+		return f.commitManualAudioSource(req, f.now())
+	case "fixture-manual":
+		return f.fixtureManualAction(req, f.now())
+	case "fixture-position":
+		return f.setFixturePositionLocked(req)
 	case "configure":
+		if err := validateManualChannelAudioBefore(req, f.Config); err != nil {
+			return nil, err
+		}
 		raw, err := get(req, "config")
 		if err != nil {
 			return nil, err
@@ -635,11 +673,23 @@ func (f *Feature) Action(req map[string]any) (any, error) {
 		if !ok {
 			return nil, modkit.Bad("config must be an object")
 		}
+		if guard, supplied := req["fixturePositionRevision"]; supplied {
+			if revision, valid := guard.(string); !valid || revision != f.fixturePositionRevisionLocked() {
+				return nil, modkit.Bad("fixture layout changed; refresh before applying the patch")
+			}
+		}
 		config, err := f.Validated(in)
 		if err != nil {
 			return nil, err
 		}
-		if f.Running && (!reflect.DeepEqual(config["outputs"], f.Config["outputs"]) || !reflect.DeepEqual(config["patch"], f.Config["patch"]) || !reflect.DeepEqual(config["customProfiles"], f.Config["customProfiles"])) {
+		ownershipChanged := studioOwnsLights(f.Config) != studioOwnsLights(config)
+		if f.Running && ownershipChanged {
+			return nil, modkit.Bad("stop output before changing Studio Auto ownership")
+		}
+		routingChanged := !reflect.DeepEqual(config["outputs"], f.Config["outputs"]) ||
+			!reflect.DeepEqual(config["patch"], f.Config["patch"]) ||
+			!reflect.DeepEqual(config["customProfiles"], f.Config["customProfiles"])
+		if f.Running && routingChanged {
 			return nil, modkit.Bad("stop output before changing patch or routes")
 		}
 		saved := map[string]any{}
@@ -651,10 +701,25 @@ func (f *Feature) Action(req map[string]any) (any, error) {
 			return nil, err
 		}
 		f.Config = config
+		if ownershipChanged { f.manual.autoHeads = nil; f.manual.heldHeads = nil }
+		if routingChanged {
+			for _, lane := range f.panels { lane.restart() }
+			f.manual.clear(true)
+		}
 		f.customProfiles, _ = parseProfiles(config["customProfiles"])
-		f.audio.configure(config)
-		if follow, _ := f.Config["followDeck"].(bool); !follow && f.clock.deck != 0 {
-			f.clock.toManual(f.now(), f.Config["bpm"].(float64))
+		f.audio.configure(studioRenderConfig(config))
+		if ownershipChanged {
+			// The ownership change is allowed only while stopped. Reset
+			// Auto's musical memory but seed positions from our last frame.
+			f.seedShowMotors()
+			f.lastExternalClock = -1e9
+			if studioOwnsLights(config) && f.clock.sourceOrigin == "panel" {
+				f.clock.toManual(f.now(), studioTimingBPM(config))
+				f.pollerActive = false
+			}
+		}
+		if !studioFollowDeck(f.Config) && f.clock.deck != 0 {
+			f.clock.toManual(f.now(), studioTimingBPM(f.Config))
 			f.pollerActive = false
 			f.lastExternalClock = -1e9
 		}
@@ -686,15 +751,22 @@ func (f *Feature) Action(req map[string]any) (any, error) {
 				}
 				f.Routes = append(f.Routes, route{output: o, adapter: a})
 			}
+			f.manual.clear(false) // a preview lease never starts physical output
 			f.seedShowMotors()
-			f.Running, f.Error = true, ""
+			f.Running, f.Error, f.lastOutputAt = true, "", -1
 		}
 	case "stop":
 		f.Blackout()
 	case "clock":
+		if studioOwnsLights(f.Config) {
+			return nil, modkit.Bad("Studio Auto follows the controller clock directly")
+		}
 		// Memory only, a small reply (never writes show.json).
 		return f.clockAction(req, f.now(), wallMillis())
 	case "follow":
+		if studioOwnsLights(f.Config) {
+			return nil, modkit.Bad("Studio Auto owns the clock source")
+		}
 		en, err := get(req, "enabled")
 		if err != nil {
 			return nil, err

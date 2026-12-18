@@ -1,0 +1,397 @@
+diff -ruN '--exclude=dmx.test' '--exclude=*.bin' zip128/src/dmx-studio/auto_bek_motion.go new/src/dmx-studio/auto_bek_motion.go
+--- zip128/src/dmx-studio/auto_bek_motion.go	2026-12-18 00:00:00.000000000 +0500
++++ new/src/dmx-studio/auto_bek_motion.go	2026-12-19 00:51:10.350723200 +0500
+@@ -105,6 +105,9 @@
+ 	return x, vx, y, vy
+ }
+ 
++// BEKBOES local 5/6: 0..127 absolute half-head position; 128..255 rotation.
++const bekPanelPositionMax = 127
++
+ func smoothBekMusic(frame *showFrame, c, fx map[string]any, scored bool) bool {
+ 	enabled, _ := fx["motionEnabled"].(bool)
+ 	return enabled && scored && frame.music && pyStr(fx["profile"]) == "BEKBOES DW-8BLL 18CH" &&
+@@ -142,8 +145,10 @@
+ 	}
+ 
+ 	panelWidth, panelHeight := math.Min(34, num(c["width"])/256), math.Min(34, num(c["height"])/256)
+-	panelA := boundedBekAxis(pos.panelPan, pos.panelPanV, 128, math.Min(20, panelWidth*.59), 128-panelWidth, 128+panelWidth)
+-	panelB := boundedBekAxis(pos.panelTilt, pos.panelTiltV, 128, math.Min(17, panelHeight*.50), 128-panelHeight, 128+panelHeight)
++	// Swing entirely inside the 0..127 position branch, never through 128.
++	ca, cb := bekPanelPositionMax-panelWidth, bekPanelPositionMax-panelHeight
++	panelA := boundedBekAxis(pos.panelPan, pos.panelPanV, ca, math.Min(20, panelWidth*.59), ca-panelWidth, ca+panelWidth)
++	panelB := boundedBekAxis(pos.panelTilt, pos.panelTiltV, cb, math.Min(17, panelHeight*.50), cb-panelHeight, cb+panelHeight)
+ 	panelSpeed := math.Min(coarse, 20)
+ 	pos.panelPan, pos.panelPanV, pos.panelTilt, pos.panelTiltV = pos.bek.panel.move(*frame, panelA, panelB, bpm, 18, panelSpeed, math.Pi/2+float64(bank)*math.Pi, 0)
+ }
+diff -ruN '--exclude=dmx.test' '--exclude=*.bin' zip128/src/dmx-studio/performance_test.go new/src/dmx-studio/performance_test.go
+--- zip128/src/dmx-studio/performance_test.go	2026-12-18 00:00:00.000000000 +0500
++++ new/src/dmx-studio/performance_test.go	2026-12-19 00:53:17.874494100 +0500
+@@ -166,8 +166,9 @@
+ 	if frame[bekBase+11] != 200 {
+ 		t.Fatalf("manual white is %d, want config white 200", frame[bekBase+11])
+ 	}
+-	if frame[bekBase+4] != 128 || frame[bekBase+5] != 128 {
+-		t.Fatalf("manual panel axes not centered: %d %d", frame[bekBase+4], frame[bekBase+5])
++	// Owner map: A020/A021 128+ is rotation, so the canonical cap is 127.
++	if frame[bekBase+4] != bekPanelPositionMax || frame[bekBase+5] != bekPanelPositionMax {
++		t.Fatalf("manual panel axes not at position cap: %d %d", frame[bekBase+4], frame[bekBase+5])
+ 	}
+ 	// Music mode off overrides any selected style.
+ 	f.Config["musicMode"] = "off"
+@@ -178,7 +179,7 @@
+ 			t.Fatalf("mode off changed LED %d to %d", slot-3, frame[spiBase+slot])
+ 		}
+ 	}
+-	if frame[bekBase+11] != 200 || frame[bekBase+4] != 128 {
++	if frame[bekBase+11] != 200 || frame[bekBase+4] != bekPanelPositionMax {
+ 		t.Fatal("mode off changed white/panel axes")
+ 	}
+ }
+diff -ruN '--exclude=dmx.test' '--exclude=*.bin' zip128/src/dmx-studio/profiles.go new/src/dmx-studio/profiles.go
+--- zip128/src/dmx-studio/profiles.go	2026-12-18 00:00:00.000000000 +0500
++++ new/src/dmx-studio/profiles.go	2026-12-19 00:51:10.342722700 +0500
+@@ -74,6 +74,11 @@
+ 			if name == "BEKBOES DW-8BLL 18CH" && len(out[name]) == 0 {
+ 				maximum = min(maximum, 235)
+ 			}
++			// Owner-measured: local 5/6 (A020/A021 at A016) are absolute
++			// position only at 0..127; 128 and above select rotation modes.
++			if n := len(out[name]); name == panelProfile && (n == 4 || n == 5) {
++				maximum = min(maximum, bekPanelPositionMax)
++			}
+ 			out[name] = append(out[name], profileChannel{Source: source, Value: value, Max: maximum})
+ 		}
+ 	}
+diff -ruN '--exclude=dmx.test' '--exclude=*.bin' zip128/src/dmx-studio/reviewed_panel_axes_test.go new/src/dmx-studio/reviewed_panel_axes_test.go
+--- zip128/src/dmx-studio/reviewed_panel_axes_test.go	2026-12-18 00:00:00.000000000 +0500
++++ new/src/dmx-studio/reviewed_panel_axes_test.go	2026-12-19 00:52:50.177745200 +0500
+@@ -11,7 +11,7 @@
+ 	// Invented for a fake personality inside this test, NEVER a fixture map.
+ 	return []panelEvidence{
+ 		{ID: "MOCK-X", Hardware: "in-memory A", Personality: "18CH:absolute-position", Source: "fixture test", Axis: "panelPan", Min: 70, Max: 99, Park: 80, Poses: []int{91, 74}, Hold: 3.25},
+-		{ID: "MOCK-Y", Hardware: "in-memory B", Personality: "18CH:absolute-position", Source: "fixture test", Axis: "panelTilt", Min: 170, Max: 196, Park: 180, Poses: []int{191, 174}, Hold: 4.25},
++		{ID: "MOCK-Y", Hardware: "in-memory B", Personality: "18CH:absolute-position", Source: "fixture test", Axis: "panelTilt", Min: 100, Max: 126, Park: 110, Poses: []int{121, 104}, Hold: 4.25},
+ 	}
+ }
+ func mockPanelOpt(x, y string) string {
+@@ -56,7 +56,7 @@
+ 	f, _ := positionFixture(t)
+ 	f.panels = loadPanelLanes(strings.NewReader(mockPanelOpt("manual", "manual")), mockPanelEvidence())
+ 	first := append([]byte(nil), sentPositionFrame(t, f, 1)...)
+-	if first[19] != 80 || first[20] != 180 {
++	if first[19] != 80 || first[20] != 110 {
+ 		t.Fatalf("mock explicit approved start %v", first[19:21])
+ 	}
+ 	token := takePosition(t, f, headManual, 1.01)
+@@ -89,8 +89,8 @@
+ 			t.Fatalf("unexpected ramp, peer disturbance or optical byte frame %d: %v ; %v", i, out[:34], expect[:34])
+ 		}
+ 	}
+-	stale := examplePanelRequest(f, token, "panelTilt", "manual", 180, nil)
+-	stale["panelPosition"].(map[string]any)["target"] = 183
++	stale := examplePanelRequest(f, token, "panelTilt", "manual", 110, nil)
++	stale["panelPosition"].(map[string]any)["target"] = 113
+ 	if _, e := f.fixtureManualAction(stale, 9.2); e == nil {
+ 		t.Fatal("stale frame")
+ 	}
+@@ -111,7 +111,7 @@
+ 	bytes512 := bytes.Repeat([]byte{33}, 512)
+ 	s := showFrame{fresh: true, music: true}
+ 	s.cue.section = "groove"
+-	lastY := 180
++	lastY := 110
+ 	changes := 0
+ 	lastChange := 0
+ 	for tick := 0; tick < 900; tick++ {
+@@ -122,7 +122,7 @@
+ 		f.renderPanelLanes(fx, bytes512, now, &s)
+ 		y := int(bytes512[20])
+ 		if y != lastY {
+-			if !s.fresh || !s.cue.studioDownbeat || tick-lastChange < 127 || (y != 191 && y != 174) {
++			if !s.fresh || !s.cue.studioDownbeat || tick-lastChange < 127 || (y != 121 && y != 104) {
+ 				t.Fatal("spurious step", tick, y)
+ 			}
+ 			changes++
+diff -ruN '--exclude=dmx.test' '--exclude=*.bin' zip128/src/dmx-studio/spider_panel_frame_trace_test.go new/src/dmx-studio/spider_panel_frame_trace_test.go
+--- zip128/src/dmx-studio/spider_panel_frame_trace_test.go	1970-01-01 05:00:00.000000000 +0500
++++ new/src/dmx-studio/spider_panel_frame_trace_test.go	2026-12-19 00:53:38.206737500 +0500
+@@ -0,0 +1,163 @@
++package dmxstudio
++
++import (
++	"bytes"
++	"os"
++	"testing"
++	"time"
++)
++
++// One fixed rhythm through the real Render path (Studio Auto + Energetic,
++// deck 1 playing at 130 BPM, BEKBOES motionEnabled) into an in-memory sink.
++// No Start, no transport, no hardware. 60 s: groove, 6 s of lost audio, groove.
++const traceBPM, traceSeconds = 130.0, 60
++const staleFrom, staleTo = 30.0, 36.0
++
++func renderFrameTrace(t *testing.T) [][]byte {
++	t.Helper()
++	f := showFeature(t)
++	configureStudioAutoTest(t, f, map[string]any{
++		"studioAuto": true, "showStyle": "energetic", "showProgram": "music", "musicMode": "hybrid",
++		"showAccent": .8, "intensity": 255.0, "showLEDStrobe": false, "showLasers": false, "showYellowStrobe": false,
++	})
++	patch, _ := objects(f.Config["patch"])
++	patch[1]["motionEnabled"] = true
++	sink := &capturedOutput{}
++	f.Routes = []route{{output: map[string]any{"universe": 1.0, "protocol": "ftdi"}, adapter: sink}}
++	f.Running = true
++	f.audio.publish(scoreSample(.44, .30, 0), time.Now(), f.audio.generation)
++	sentPositionFrame(t, f, 0)
++	var out [][]byte
++	for i := 1; i <= traceSeconds*int(frameRate); i++ {
++		sec := float64(i) / frameRate
++		s := deviceAuditSignal(f, i, traceBPM)
++		if sec >= staleFrom && sec < staleTo {
++			s = audioSnapshot{}
++		}
++		f.audio.publish(s, time.Now(), f.audio.generation)
++		out = append(out, bytes.Clone(sentPositionFrame(t, f, sec)))
++	}
++	return out
++}
++
++func writeTrace(path string, frames [][]byte) error {
++	return os.WriteFile(path, bytes.Join(frames, nil), 0o644)
++}
++
++func readTrace(t *testing.T, path string) [][]byte {
++	raw, err := os.ReadFile(path)
++	if err != nil || len(raw)%512 != 0 {
++		t.Fatal("bad trace", path, err)
++	}
++	var out [][]byte
++	for len(raw) > 0 {
++		out, raw = append(out, raw[:512]), raw[512:]
++	}
++	return out
++}
++
++// Run in the unpatched tree with FRAME_TRACE_OUT=old.bin to capture the baseline.
++func TestRecordSpiderPanelFrameTrace(t *testing.T) {
++	path := os.Getenv("FRAME_TRACE_OUT")
++	if path == "" {
++		t.Skip("FRAME_TRACE_OUT not set")
++	}
++	if err := writeTrace(path, renderFrameTrace(t)); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func minMax(frames [][]byte, slot int) (int, int, map[int]bool) {
++	lo, hi, seen := 255, 0, map[int]bool{}
++	for _, fr := range frames {
++		v := int(fr[slot])
++		lo, hi, seen[v] = min(lo, v), max(hi, v), true
++	}
++	return lo, hi, seen
++}
++
++// Final-byte invariants of the patch. Indexes are 0-based: A001=0, A016=15.
++func TestSpiderFixedPosesAndBekPanelPositionFinalFrame(t *testing.T) {
++	frames := renderFrameTrace(t)
++	first := -1
++	lastP, lastT, lastChange := int(frames[0][0]), int(frames[0][1]), 0
++	for i, fr := range frames {
++		sec := float64(i+1) / frameRate
++		p, q := int(fr[0]), int(fr[1])
++		if p != lastP || q != lastT {
++			if sec >= staleFrom && sec < staleTo+.5 {
++				t.Fatalf("Spider moved on stale audio at %.2fs", sec)
++			}
++			if first >= 0 && float64(i-lastChange)/frameRate < spiderHoldSeconds-1e-9 {
++				t.Fatalf("Spider pose held only %.2fs at %.2fs", float64(i-lastChange)/frameRate, sec)
++			}
++			if first >= 0 && p != lastP && q != lastT {
++				t.Fatalf("both legs changed in one cue at %.2fs", sec)
++			}
++			if first < 0 {
++				first = i
++			}
++			lastP, lastT, lastChange = p, q, i
++		}
++		if first >= 0 {
++			for _, v := range []int{p, q} {
++				if v != 98 && v != 158 {
++					t.Fatalf("intermediate Spider command %d at %.2fs", v, sec)
++				}
++			}
++		}
++		for _, slot := range []int{19, 20} { // A020, A021
++			if fr[slot] > 127 {
++				t.Fatalf("A%03d=%d entered rotation branch at %.2fs", slot+1, fr[slot], sec)
++			}
++		}
++		checkStudioAutoProtected(t, fr, i)
++	}
++	if first < 0 {
++		t.Fatal("Spider never received a command")
++	}
++	for _, slot := range []int{0, 1} {
++		_, _, seen := minMax(frames[first:], slot)
++		if !seen[98] || !seen[158] {
++			t.Fatalf("A%03d did not reach both fixed poses: %v", slot+1, seen)
++		}
++	}
++	lo, hi, _ := minMax(frames, 19)
++	t.Logf("Spider poses {98,158}; A020 range %d..%d", lo, hi)
++}
++
++// Compare against the unpatched trace: FRAME_TRACE_OLD=old.bin.
++func TestSpiderPanelOldVsNewFinalFrame(t *testing.T) {
++	path := os.Getenv("FRAME_TRACE_OLD")
++	if path == "" {
++		t.Skip("FRAME_TRACE_OLD not set")
++	}
++	oldFrames, newFrames := readTrace(t, path), renderFrameTrace(t)
++	if len(oldFrames) != len(newFrames) {
++		t.Fatal("trace length differs")
++	}
++	changed := map[int]bool{0: true, 1: true, 19: true, 20: true} // A001 A002 A020 A021
++	for i := range newFrames {
++		for slot := range 512 {
++			if !changed[slot] && oldFrames[i][slot] != newFrames[i][slot] {
++				t.Fatalf("frame %d: A%03d changed %d -> %d outside the patch scope", i, slot+1, oldFrames[i][slot], newFrames[i][slot])
++			}
++		}
++	}
++	report := func(name string, frames [][]byte) {
++		for _, slot := range []int{0, 1, 15, 16, 19, 20} {
++			lo, hi, seen := minMax(frames, slot)
++			t.Logf("%s A%03d %3d..%3d distinct=%d", name, slot+1, lo, hi, len(seen))
++		}
++	}
++	report("old", oldFrames)
++	report("new", newFrames)
++	oLo, oHi, _ := minMax(oldFrames, 0)
++	nLo, nHi, _ := minMax(newFrames, 0)
++	if oHi-oLo > 16 || nHi-nLo < 50 {
++		t.Fatalf("expected narrow old (%d..%d) and wide new (%d..%d) Spider span", oLo, oHi, nLo, nHi)
++	}
++	if _, hi, _ := minMax(oldFrames, 19); hi <= 127 {
++		t.Log("note: old trace did not cross 128 on A020 in this rhythm")
++	}
++}
+diff -ruN '--exclude=dmx.test' '--exclude=*.bin' zip128/src/dmx-studio/studio_auto_test.go new/src/dmx-studio/studio_auto_test.go
+--- zip128/src/dmx-studio/studio_auto_test.go	2026-12-18 00:00:00.000000000 +0500
++++ new/src/dmx-studio/studio_auto_test.go	2026-12-19 00:52:50.187746300 +0500
+@@ -170,7 +170,7 @@
+ 		}
+ 		sample := scoreSample(.72, .58, hit)
+ 		a, b := scoreRender(old, i, sample), scoreRender(auto, i, sample)
+-		if a[0] != 38 || a[1] != 38 || a[15] != 38 || a[16] != 38 || a[19] != 128 || a[20] != 128 {
++		if a[0] != 38 || a[1] != 38 || a[15] != 38 || a[16] != 38 || a[19] != bekPanelPositionMax || a[20] != bekPanelPositionMax {
+ 			t.Fatalf("the old zero-width symptom wasn't reproduced: %v", a[:33])
+ 		}
+ 		checkStudioAutoProtected(t, b, i)
+@@ -184,7 +184,7 @@
+ 			}
+ 		}
+ 		if i == 120 {
+-			t.Logf("4 s movement A001/002/016/017/020/021: %v–%v, prior static [38 38 38 38 128 128]", mins, maxs)
++			t.Logf("4 s movement A001/002/016/017/020/021: %v–%v, prior static [38 38 38 38 127 127]", mins, maxs)
+ 			for j := 4; j < len(axes); j++ {
+ 				if maxs[j]-mins[j] < 8 {
+ 					t.Fatalf("A%03d only moved %d coarse counts in 4 seconds", axes[j]+1, maxs[j]-mins[j])
+diff -ruN '--exclude=dmx.test' '--exclude=*.bin' zip128/src/dmx-studio/studio_spider_pose.go new/src/dmx-studio/studio_spider_pose.go
+--- zip128/src/dmx-studio/studio_spider_pose.go	2026-12-18 00:00:00.000000000 +0500
++++ new/src/dmx-studio/studio_spider_pose.go	2026-12-19 00:53:17.874494100 +0500
+@@ -3,21 +3,27 @@
+ import "math"
+ 
+ const (
+-	spiderHoldSeconds = 1.8
+-	spiderCommandStep = 8 // conservative coarse command size, not a measured angle
++	// Same accepted limits as the Direct Auto Spider session
++	// (direct_head_auto.go: reach 30, directAutoHold). Not a measured speed.
++	spiderHoldSeconds = 3.0
++	spiderPoseReach   = 30
+ )
+ 
++// Two independent legs: lower byte = outward, higher byte = inward.
++// Each accepted cue moves exactly one leg end to end.
++var spiderLegPoses = [4][2]bool{{false, false}, {true, false}, {true, true}, {false, true}}
++
+ type spiderPoseState struct {
+ 	initialized       bool
+ 	lastPan, lastTilt int
+ 	hold              float64
+ 	cues              stageHeadCue
+-	walk              stageHeadWalk
++	next              int
+ }
+ 
+ // Only the verified two coarse DMX motors in the Studio Spider profile have
+-// this behavior. Every music cue picks one integer command and then leaves
+-// it unchanged; the fixture's own drive can finish moving to that command.
++// this behavior. Every music cue picks one fixed integer pose and then leaves
++// it unchanged for the hold; no intermediate command bytes are emitted.
+ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
+ 	st := &pos.spider
+ 	if !st.initialized || pos.panByte != st.lastPan || pos.tiltByte != st.lastTilt {
+@@ -35,24 +41,29 @@
+ 		return
+ 	}
+ 
+-	reach := 7
+-	if fr.cue.section == "drop" || fr.cue.section == "build" {
+-		reach = spiderCommandStep
+-	}
+-	var window stageWindow
++	var out, in [2]int
++	last := [2]int{st.lastPan, st.lastTilt}
+ 	for i, axis := range [...]struct{ center, width string }{{"pan", "width"}, {"tilt", "height"}} {
+ 		center, width := num(c[axis.center]), num(c[axis.width])
+ 		lo := max(0, int(math.Ceil((center-.85*width)/256)))
+ 		hi := min(255, int(math.Floor((center+.85*width)/256)))
+-		if hi < lo {
++		mid := min(hi, max(lo, int(math.Round(center/256))))
++		out[i], in[i] = max(lo, mid-spiderPoseReach), min(hi, mid+spiderPoseReach)
++		if in[i] <= out[i] || last[i] < lo || last[i] > hi {
++			// No usable window, or a pose left outside it: hold, never drag.
+ 			return
+ 		}
+-		window.rails[i] = manualRange{lo, hi}
+-		mid := min(hi, max(lo, int(math.Round(center/256))))
+-		window.center[i] = mid
+-		window.reach[i] = min(reach, mid-lo, hi-mid)
+ 	}
+-	p := st.walk.target(smallSpiderStage, window, stagePoint{st.lastPan, st.lastTilt}, 1-2*(bank%2), spiderCommandStep)
++	pose := spiderLegPoses[st.next]
++	st.next = (st.next + 1) % len(spiderLegPoses)
++	var p [2]int
++	for i := range p {
++		inward := pose[i] != (bank%2 != 0) // mirror neighbouring Spiders
++		p[i] = out[i]
++		if inward {
++			p[i] = in[i]
++		}
++	}
+ 	st.lastPan, st.lastTilt, st.hold = p[0], p[1], 0
+ 	pos.pan, pos.tilt = float64(st.lastPan*256), float64(st.lastTilt*256)
+ }
+diff -ruN '--exclude=dmx.test' '--exclude=*.bin' zip128/src/dmx-studio/zz_stage_motion_audit_test.go new/src/dmx-studio/zz_stage_motion_audit_test.go
+--- zip128/src/dmx-studio/zz_stage_motion_audit_test.go	2026-12-18 00:00:00.000000000 +0500
++++ new/src/dmx-studio/zz_stage_motion_audit_test.go	2026-12-19 00:52:50.187746300 +0500
+@@ -132,10 +132,9 @@
+ 		nonHead.Write(frame[17:])
+ 		copy(prev, frame)
+ 	}
+-	for _, a := range []stageAuditAxisPair{report.Spider, report.Bek} {
+-		if mode != "legacy" && a.MaxStep > 8 {
+-			t.Fatal("bound not respected")
+-		}
++	// Spider now jumps between fixed leg poses (one leg per cue, 2*reach).
++	if mode != "legacy" && (report.Bek.MaxStep > 8 || report.Spider.MaxStep > 2*spiderPoseReach) {
++		t.Fatal("bound not respected")
+ 	}
+ 	if report.Spider.HoldFrames < 54 && mode != "legacy" || report.Bek.HoldFrames < 81 && mode != "legacy" {
+ 		t.Fatal("default mechanical hold got shorter")

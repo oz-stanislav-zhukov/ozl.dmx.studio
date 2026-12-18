@@ -299,11 +299,11 @@ func (f *Feature) fetchDeckSnapshotsMode() ([]deckSnapshot, bool, error) {
 // Returns the suggested delay before the next poll.
 func (f *Feature) pollClockOnce() time.Duration {
 	f.mu.Lock()
-	follow, _ := f.Config["followDeck"].(bool)
+	follow := studioFollowDeck(f.Config)
 	now := f.now()
 	if !follow {
 		if f.clock.deck != 0 && f.pollerActive {
-			f.clock.toManual(now, f.Config["bpm"].(float64))
+			f.clock.toManual(now, studioTimingBPM(f.Config))
 			f.pollerActive = false
 		}
 	}
@@ -329,10 +329,10 @@ func (f *Feature) pollClockOnce() time.Duration {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.decks, f.decksAt, f.deckError = append([]deckSnapshot{}, decks...), time.Now(), ""
-	if follow, _ := f.Config["followDeck"].(bool); !follow || now-f.lastExternalClock < clockStale {
+	if !studioFollowDeck(f.Config) || (!studioOwnsLights(f.Config) && now-f.lastExternalClock < clockStale) {
 		return 250 * time.Millisecond
 	}
-	manual := f.Config["bpm"].(float64)
+	manual := studioTimingBPM(f.Config)
 	if picked == nil {
 		if f.pollerActive {
 			f.clock.update(now, now, manual, clockSample{deck: 0})

@@ -1,0 +1,113 @@
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { Ny27OrderCode } from './ny27OrdersApi'
+
+const ru = {
+  title: 'Заявки с сайта',
+  listLabel: 'Статус заявок',
+  queued: 'Очередь',
+  played: 'Сыграно',
+  canceled: 'Убранные',
+  absent: {
+    queued: 'Новых заявок пока нет.',
+    played: 'Сыгранных заявок пока нет.',
+    canceled: 'Из очереди пока ничего не убирали.',
+  },
+  refresh: 'Обновить',
+  connect: 'Настроить доступ',
+  backup: 'Веб-админка (запасной вход)',
+  noDesktop: 'Управление заявками доступно в настольном приложении Studio.',
+  connecting: 'Подключаемся к NY27…',
+  synced: 'Обновлено',
+  paused: 'Обновление приостановлено.',
+  stale: 'Показана последняя копия. Действия недоступны до обновления.',
+  markPlayed: 'Отметить сыгранным',
+  markShort: 'Сыграл',
+  remove: 'Убрать из очереди',
+  restore: 'Вернуть в очередь',
+  duplicate: 'Повтор',
+  duplicateHint: 'Такой трек уже есть выше в очереди.',
+  find: 'В локальный поиск',
+  added: 'Заявка от',
+  more: 'Показать ещё',
+  done: {
+    queued: 'Возвращено в очередь',
+    played: 'Отмечено как сыгранное',
+    canceled: 'Убрано из очереди',
+  },
+  errors: {
+    'not-configured': 'Сохрани ключ админки NY27 в настройках Studio.',
+    'storage-unavailable': 'Защищённое хранилище ключа недоступно.',
+    'storage-error': 'Не удалось открыть защищённое хранилище ключа.',
+    rejected: 'NY27 не принял ключ. Проверь его в настройках.',
+    'signed-out': 'Вход в NY27 не подтверждён. Обнови список или проверь ключ.',
+    'service-disabled': 'Вход по ключу на стороне NY27 пока отключён.',
+    'rate-limited': 'NY27 просит подождать. Попробуй обновить через минуту.',
+    busy: 'Предыдущее действие ещё выполняется. Обнови список чуть позже.',
+    unavailable: 'Нет связи с NY27. Проверь подключение и обнови список.',
+    'protocol-error': 'NY27 не подтвердил данные. Обнови список позже.',
+    'invalid-input': 'Не удалось отправить изменение. Обнови список.',
+    stale: 'Эту заявку уже обновили. Проверь её состояние в списке.',
+    'not-found': 'Заявка больше недоступна. Проверь обновлённый список.',
+    transition: 'У заявки уже другой статус. Проверь её состояние в списке.',
+    'unknown-outcome': 'Ответ не получен. Проверь статус заявки перед повтором.',
+  } satisfies Record<Ny27OrderCode, string>,
+}
+
+const en: typeof ru = {
+  title: 'Website requests',
+  listLabel: 'Request status',
+  queued: 'Queue',
+  played: 'Played',
+  canceled: 'Removed',
+  absent: {
+    queued: 'No new requests yet.',
+    played: 'No played requests yet.',
+    canceled: 'Nothing has been removed from the queue yet.',
+  },
+  refresh: 'Refresh',
+  connect: 'Set up access',
+  backup: 'Web admin (backup sign-in)',
+  noDesktop: 'Manage requests in the Studio desktop app.',
+  connecting: 'Connecting to NY27…',
+  synced: 'Updated',
+  paused: 'Updates paused.',
+  stale: 'Showing the last snapshot. Refresh to resume editing.',
+  markPlayed: 'Mark as played',
+  markShort: 'Played',
+  remove: 'Remove from queue',
+  restore: 'Return to queue',
+  duplicate: 'Duplicate',
+  duplicateHint: 'This track is already higher up in the queue.',
+  find: 'Send to local search',
+  added: 'Requested by',
+  more: 'Show more',
+  done: {
+    queued: 'Returned to the queue',
+    played: 'Marked as played',
+    canceled: 'Removed from the queue',
+  },
+  errors: {
+    'not-configured': 'Save the NY27 admin key in Studio settings.',
+    'storage-unavailable': 'Protected key storage is unavailable.',
+    'storage-error': 'Could not open protected key storage.',
+    rejected: 'NY27 rejected the key. Check it in settings.',
+    'signed-out': 'NY27 sign-in was not confirmed. Refresh the list or check the key.',
+    'service-disabled': 'NY27 does not currently allow key sign-in.',
+    'rate-limited': 'NY27 asked Studio to wait. Try refreshing in a minute.',
+    busy: 'An earlier action is still running. Refresh the list in a moment.',
+    unavailable: 'Could not reach NY27. Check your connection and refresh.',
+    'protocol-error': 'NY27 did not confirm the data. Refresh later.',
+    'invalid-input': 'Could not send the update. Refresh the list.',
+    stale: 'Someone already updated this request. Check its current status.',
+    'not-found': 'This request is no longer available. Check the refreshed list.',
+    transition: 'This request has a different status now. Check the list.',
+    'unknown-outcome': 'Update not confirmed. Check the request status before trying again.',
+  },
+}
+
+export function useNy27OrdersCopy() {
+  const { locale } = useI18n()
+  const language = computed(() => locale.value === 'en' ? 'en' : 'ru')
+  return { language, copy: computed(() => language.value === 'en' ? en : ru) }
+}

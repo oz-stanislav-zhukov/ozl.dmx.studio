@@ -56,12 +56,16 @@ type showFrame struct {
 	music, fresh    bool
 	cycle           float64
 	director        directorOutput
+	cue             scoreCue
+	ledPunch        studioLEDPunchCue
 }
 
 type showPos struct {
 	pan, tilt, panelPan, panelTilt                 float64
 	panV, tiltV, panelPanV, panelTiltV             float64
 	panByte, tiltByte, panelPanByte, panelTiltByte int
+	bek                                            bekCircuits
+	spider                                         spiderPoseState
 }
 
 func positiveIndex(v, n int) int { return (v%n + n) % n }
@@ -75,7 +79,11 @@ type showEngine struct {
 	pos           map[[2]int]showPos
 	director      showDirector
 	directorState directorOutput
+	scoreTrigger  string
+	score         musicalScore
+	banks         map[[2]int]int
 	cycle         float64
+	ledPunch      studioLEDPunchState
 }
 
 func newShowEngine() *showEngine {
@@ -86,6 +94,9 @@ func (e *showEngine) reset(signature string) {
 	if e.signature != signature {
 		e.signature = signature
 		e.pos = map[[2]int]showPos{}
+		e.banks = nil
+		e.ledPunch.cancel()
+		e.ledPunch.banks, e.ledPunch.cursor, e.ledPunch.pair = 0, 0, 0
 	}
 }
 
@@ -135,9 +146,10 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 	mode, _ := c["musicMode"].(string)
 	style, _ := c["showStyle"].(string)
 	if mode == "" || mode == "off" || style == "" || style == "manual" {
+		f.perf.ledPunch.cancel()
 		return nil
 	}
-	period, _ := showLimits(style)
+	period, _ := showLimits(studioMotionStyle(c, style))
 	period = math.Max(period, num(c["speed"]))
 	phrase := num(c["showPhraseBeats"])
 	if phrase < 4 || phrase > 64 {
@@ -151,7 +163,7 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 		capR:   clamp255(num(c["red"])), capG: clamp255(num(c["green"])), capB: clamp255(num(c["blue"])),
 	}
 	dt := now - f.perf.last
-	if dt < 0 || dt > 0.1 {
+	if math.IsNaN(dt) || dt < 0 || dt > 0.1 {
 		dt = 1 / frameRate
 	}
 	f.perf.last = now
@@ -174,6 +186,11 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 	}
 	f.perf.reset(patchSignature(patch))
 	f.prepareProgram(fr, c, totalBeats, now)
+	if fr.music && f.perf.banks == nil {
+		f.perf.banks = scoreBanks(patch)
+		f.perf.ledPunch.banks = studioLEDPunchBanks(patch, f.perf.banks)
+	}
+	fr.ledPunch = f.studioLEDPunchFrame(fr, c, totalBeats, now)
 	return fr
 }
 
@@ -240,7 +257,9 @@ func (f *Feature) showValues(fr *showFrame, c map[string]any, fx map[string]any,
 	}
 	key := showKey(fx)
 	seed := fixtureSeed(key)
-	_, coarse := showLimits(fr.style)
+	family, bank := scoreFamily(pyStr(fx["profile"])), f.perf.banks[key]
+	scored := fr.music && family != scoreOther
+	_, coarse := showLimits(studioMotionStyle(c, fr.style))
 	period := fr.period
 	if pyStr(fx["profile"]) == "BEKBOES DW-8BLL 18CH" {
 		if fr.music {
@@ -261,6 +280,16 @@ func (f *Feature) showValues(fr *showFrame, c map[string]any, fx map[string]any,
 		cycle = fr.cycle + float64(seed%1024)/1024
 	}
 	x, y := showShape(scene, cycle)
+	var pose scorePose
+	if scored {
+		pose = fr.scoredPose(family, bank)
+		x, y = pose.pan, pose.tilt
+		if studioOwnsLights(c) && family == scoreHead {
+			// The head's smaller elevation figure otherwise nearly flattens
+			// at fast tempos. Use more of the same rate-bounded travel.
+			y = math.Max(-1, math.Min(1, 1.45*y))
+		}
+	}
 	motion := .85
 	width, height := num(c["width"])*motion, num(c["height"])*motion
 	if fr.music {
@@ -268,7 +297,22 @@ func (f *Feature) showValues(fr *showFrame, c map[string]any, fx map[string]any,
 		if bpm <= 0 {
 			bpm = num(c["bpm"])
 		}
-		travel := coarse * 256 * (period * 60 / math.Max(30, bpm)) / (2 * math.Pi) * .8
+		travelPeriod := period
+		if scored {
+			// A hit may change the score's tempo slowly, never motor excursion.
+			if studioOwnsLights(c) {
+				// Respect the slew cap using the actual, already smoothed cycle.
+				// Using the minimum 8 beats even in steady 16+ beat passages
+				// unnecessarily squeezed a slow command into a tiny arc.
+				travelPeriod = fr.period
+			} else {
+				travelPeriod = math.Max(8, num(c["speed"]))
+			}
+			if f.clock.deck == 0 {
+				bpm = num(c["bpm"])
+			}
+		}
+		travel := coarse * 256 * (travelPeriod * 60 / math.Max(30, bpm)) / (2 * math.Pi) * .8
 		width = math.Min(width, travel)
 		height = math.Min(height, travel)
 	}
@@ -281,8 +325,22 @@ func (f *Feature) showValues(fr *showFrame, c map[string]any, fx map[string]any,
 	if !ok {
 		pos = showPos{pan: num(c["pan"]), tilt: num(c["tilt"]), panelPan: 128, panelTilt: 128, panByte: int(num(c["pan"])) / 256, tiltByte: int(num(c["tilt"])) / 256, panelPanByte: 128, panelTiltByte: 128}
 	}
-	pos.pan, pos.panV = motorStep(pos.pan, pos.panV, targetPan, coarse*256, fr.dt)
-	pos.tilt, pos.tiltV = motorStep(pos.tilt, pos.tiltV, targetTilt, coarse*256, fr.dt)
+	panMax := 65535.0
+	if family == scoreHead {
+		panMax = 235 * 256
+	}
+	headCircuit := smoothBekMusic(fr, c, fx, scored)
+	if headCircuit {
+		f.moveBekMusic(fr, c, &pos, coarse, width, height, bank)
+	} else if f.isStudioSpider(c, fx, scored) {
+		pos.bek = bekCircuits{}
+		fr.holdSpiderPose(&pos, c, bank)
+	} else {
+		pos.spider = spiderPoseState{}
+		pos.bek = bekCircuits{}
+		pos.pan, pos.panV = fr.axis(pos.pan, pos.panV, targetPan, coarse*256, math.Max(0, num(c["pan"])-width), math.Min(panMax, num(c["pan"])+width), scored)
+		pos.tilt, pos.tiltV = fr.axis(pos.tilt, pos.tiltV, targetTilt, coarse*256, math.Max(0, num(c["tilt"])-height), math.Min(65535, num(c["tilt"])+height), scored)
+	}
 	pos.panByte, pos.tiltByte = motorByte(pos.pan, pos.panByte), motorByte(pos.tilt, pos.tiltByte)
 	out["pan"] = pos.panByte
 	out["panFine"] = int(pos.pan) & 255
@@ -325,12 +383,22 @@ func (f *Feature) showValues(fr *showFrame, c map[string]any, fx map[string]any,
 	breath := 0.55 + 0.45*(0.5+0.5*math.Sin(math.Pi*2*cycle))
 	out["white"] = int(clamp255(fr.white * math.Min(1, .02+.10*breath+.18*fr.hit)))
 
-	// Light panel axes (8-bit): a gentle sway around center, scaled by energy.
+	// Light panel axes (8-bit): a gentle sway around center.
 	axis := .75 * math.Sin(math.Pi*cycle+float64(seed%8))
 	panelPan := clamp255(128 + math.Min(34, num(c["width"])/256)*axis)
 	panelTilt := clamp255(128 + math.Min(34, num(c["height"])/256)*.6*axis)
-	pos.panelPan, pos.panelPanV = motorStep(pos.panelPan, pos.panelPanV, panelPan, math.Min(coarse, 20), fr.dt)
-	pos.panelTilt, pos.panelTiltV = motorStep(pos.panelTilt, pos.panelTiltV, panelTilt, math.Min(coarse, 20), fr.dt)
+	panelWidth, panelHeight := math.Min(34, num(c["width"])/256), math.Min(34, num(c["height"])/256)
+	if scored {
+		panelPan, panelTilt = 128+pose.panelPan*panelWidth, 128+pose.panelTilt*panelHeight
+	}
+	if !headCircuit {
+		pos.panelPan, pos.panelPanV = fr.axis(pos.panelPan, pos.panelPanV, panelPan, math.Min(coarse, 20), 128-panelWidth, 128+panelWidth, scored)
+		pos.panelTilt, pos.panelTiltV = fr.axis(pos.panelTilt, pos.panelTiltV, panelTilt, math.Min(coarse, 20), 128-panelHeight, 128+panelHeight, scored)
+	}
+	if studioOwnsLights(c) && pyStr(fx["profile"]) == panelProfile {
+		// Owner map: 128+ on A020/A021 selects rotation. Auto stays in position.
+		pos.panelPan, pos.panelTilt = math.Min(bekPanelPositionMax, pos.panelPan), math.Min(bekPanelPositionMax, pos.panelTilt)
+	}
 	pos.panelPanByte, pos.panelTiltByte = motorByte(pos.panelPan*256, pos.panelPanByte), motorByte(pos.panelTilt*256, pos.panelTiltByte)
 	out["panelPan"] = pos.panelPanByte
 	out["panelTilt"] = pos.panelTiltByte
@@ -357,5 +425,9 @@ func (f *Feature) showValues(fr *showFrame, c map[string]any, fx map[string]any,
 		out["led"+strconv.Itoa(i)] = int(clamp255(level))
 	}
 	f.programAccents(fr, c, out)
+	if fr.music {
+		armed, _ := c["showLEDStrobe"].(bool)
+		fr.scoreLight(c, out, family, bank, armed && f.Running)
+	}
 	return out
 }

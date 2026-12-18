@@ -1,4 +1,5 @@
 @use 'variables' as v;
+@use 'button-feedback' as motion;
 
 // Modal stack (UIModal.vue). Depth set from a module-level stack.
 .ui-modal-layer {
@@ -12,22 +13,34 @@
 
   // The layer itself is static; only the dialog panel animates.
   &[data-state='open'] .ui-modal { animation: ui-modal-in .18s ease-out; }
-  &[data-state='closing'] .ui-modal { animation: ui-modal-out .16s ease-in forwards; }
+  &[data-state='closing'] .ui-modal { animation: ui-modal-out var(--ui-modal-close-ms, 110ms) ease-out forwards; }
 
   .ui-modal-backdrop {
     position: absolute;
     inset: 0;
     background: var(--color-overlay);
     backdrop-filter: blur(3px);
-    transition: opacity .18s ease-out;
+    pointer-events: none;
 
-    .ui-modal-layer[data-state='closing'] & { opacity: 0; }
+    .ui-modal-layer[data-state='closing'] & {
+      opacity: 0;
+      transition: opacity var(--ui-modal-close-ms, 110ms) ease-out;
+    }
+  }
+
+  [data-ui-motion='reduced'] & {
+    &[data-state='open'] .ui-modal { animation: ui-modal-fade-in .13s ease-out; }
+    &[data-state='closing'] .ui-modal, .ui-modal-backdrop { transition: none; animation: none; }
   }
 }
 
 @keyframes ui-modal-in {
   from { opacity: 0; transform: translateY(6px) scale(.98); }
   to { opacity: 1; transform: none; }
+}
+@keyframes ui-modal-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes ui-modal-out {
   from { opacity: 1; }
@@ -118,15 +131,15 @@
     padding: 0 v.$space-3;
     border: 0;
     border-radius: 5px;
-    background: transparent;
     font-size: v.$font-size-base;
     text-align: left;
     cursor: pointer;
-    transition: background v.$transition-base;
+    @include motion.surface();
 
-    &:hover { background: var(--color-button-hover-bg); transition: 0s; }
-    &:active { transform: scale(.98); transition: 0s; }
-    &--danger { color: var(--color-error-text); }
+    &--danger {
+      --button-tint: var(--color-error-text);
+      color: var(--color-error-text);
+    }
   }
 
   &__separator {

@@ -1,51 +1,77 @@
 <template>
-  <div class="inspector">
-    <div class="inspector__title">
-      <UIIcon name="lamp" :size="13" />
-      {{ t('ctx.edit') }} #{{ index + 1 }}
+  <section class="inspector studio-inspector" aria-labelledby="studio-fixture-name">
+    <header class="studio-inspector__heading">
+      <UIIcon name="lamp" :size="16" />
+      <div class="studio-inspector__name">
+        <p>{{ t('workbench.fixtureEdit') }}</p>
+        <h2 id="studio-fixture-name">{{ fixture.profile || t('workbench.item') }}</h2>
+      </div>
+      <code v-if="dmxAddress" class="studio-inspector__address">{{ dmxAddress }}</code>
+    </header>
+    <div class="studio-inspector__field">
+      <label for="studio-inspector-profile">{{ t('fixtures.profile') }}</label>
+      <UISelect id="studio-inspector-profile" v-model="fixture.profile" :options="profileOptions" @update:model-value="onProfileChange" />
     </div>
-    <div class="inspector__row">
-      <label>{{ t('fixtures.profile') }}</label>
-      <UISelect v-model="fixture.profile" :options="profileOptions" @update:model-value="onProfileChange" />
+    <details v-if="isBek" class="studio-inspector__profile-details">
+      <summary>{{ t('fixtures.bekboesProfileDetails') }}</summary>
+      <p>{{ t('fixtures.bekboesProvenance') }}</p>
+    </details>
+    <div class="studio-inspector__pair">
+      <div class="studio-inspector__field">
+        <label for="studio-inspector-universe">{{ t('fixtures.universe') }}</label>
+        <UIInputNumber id="studio-inspector-universe" v-model="fixture.universe" :min="1" :max="32768" :step="1" />
+      </div>
+      <div class="studio-inspector__field">
+        <label for="studio-inspector-address">{{ t('fixtures.address') }}</label>
+        <UIInputNumber id="studio-inspector-address" v-model="fixture.address" :min="1" :max="512" :step="1" />
+      </div>
     </div>
-    <div class="inspector__row">
-      <label>{{ t('fixtures.universe') }}</label>
-      <UIInputNumber v-model="fixture.universe" :min="1" :max="32768" :step="1" />
-    </div>
-    <div class="inspector__row">
-      <label>{{ t('fixtures.address') }}</label>
-      <UIInputNumber v-model="fixture.address" :min="1" :max="512" :step="1" />
-    </div>
-    <div class="inspector__row">
-      <label>{{ t('fixtures.position') }}</label>
-      <div style="display: flex; gap: 6px;">
-        <UIInputNumber :model-value="fixture.x ?? 0.5" @update:model-value="fixture.x=$event" :min="0" :max="1" :step="0.05" />
-        <UIInputNumber :model-value="fixture.y ?? 0.5" @update:model-value="fixture.y=$event" :min="0" :max="1" :step="0.05" />
+    <div class="studio-inspector__position" role="group" aria-labelledby="studio-inspector-position">
+      <span id="studio-inspector-position">{{ t('fixtures.position') }}</span>
+      <div class="studio-inspector__pair">
+        <div class="studio-inspector__coordinate">
+          <label for="studio-inspector-x">{{ t('fixtures.x') }}</label>
+          <UIInputNumber id="studio-inspector-x" :model-value="fixture.x ?? 0.5" @update:model-value="fixture.x = $event" :min="0" :max="1" :step="0.05" />
+        </div>
+        <div class="studio-inspector__coordinate">
+          <label for="studio-inspector-y">{{ t('fixtures.y') }}</label>
+          <UIInputNumber id="studio-inspector-y" :model-value="fixture.y ?? 0.5" @update:model-value="fixture.y = $event" :min="0" :max="1" :step="0.05" />
+        </div>
       </div>
     </div>
 
     <!-- Motor parking switch: canonical BEKBOES DW-8BLL 18CH only. -->
-    <div v-if="isBek" class="inspector__row">
-      <label>{{ t('fixtures.motorMovement') }}</label>
-      <div class="inspector__motor">
-        <UISwitch
-          :model-value="motionEnabled"
-          :disabled="!motorParkingSupported"
-          :aria-label="t('fixtures.motorMovement')"
-          @update:model-value="onMotionChange"
-        />
-        <span>{{ motionEnabled ? t('common.yes') : t('common.no') }}</span>
+    <div v-if="isBek" class="studio-inspector__safety">
+      <div class="studio-inspector__motor">
+        <label for="studio-inspector-motion">{{ t('fixtures.motorMovement') }}</label>
+        <div class="inspector__motor">
+          <UISwitch
+            id="studio-inspector-motion"
+            :model-value="motionEnabled"
+            :disabled="!motorParkingSupported"
+            aria-describedby="studio-inspector-motor-note"
+            @update:model-value="onMotionChange"
+          />
+          <span>{{ motionEnabled ? t('common.yes') : t('common.no') }}</span>
+        </div>
       </div>
+      <p id="studio-inspector-motor-note" class="inspector__hint">
+        <strong v-if="appliedMotorPolicy !== null" data-motion-policy>
+          {{ t(appliedMotorPolicy ? 'fixtures.motorPatchAllowed' : 'fixtures.motorPatchParked') }}.
+        </strong>
+        {{ motorParkingSupported ? t('fixtures.motorHint') : t('fixtures.motorUnsupported') }}
+      </p>
     </div>
-    <p v-if="isBek" class="inspector__hint">
-      {{ motorParkingSupported ? t('fixtures.motorHint') : t('fixtures.motorUnsupported') }}
-    </p>
 
-    <p class="inspector__hint">{{ t('fixtures.subtitle') }}</p>
-    <UIButton variant="danger" @click="remove">
-      <UIIcon name="trash" :size="12" />{{ t('fixtures.remove') }}
-    </UIButton>
-  </div>
+    <FixtureControlMode v-if="manualTarget" :target="manualTarget" />
+
+    <div class="studio-inspector__actions">
+      <p class="inspector__hint">{{ t('fixtures.subtitle') }}</p>
+      <UIButton variant="danger" @click="remove">
+        <UIIcon name="trash" :size="12" />{{ t('fixtures.remove') }}
+      </UIButton>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -59,12 +85,29 @@ import UIButton from '../shared/ui/UIButton.vue'
 import { useShowStore } from '../stores/show'
 import { ensureProfileDefInDraft } from '../components/fixtures/profileDraft'
 import { isCanonicalBekboes } from './bekboes'
+import FixtureControlMode from '../components/fixtures/FixtureControlMode.vue'
+import { useFixtureManualControl } from '../services/manualControl'
 
 const props = defineProps<{ index: number }>()
 const { t } = useI18n()
 const show = useShowStore()
 
 const fixture = computed(() => show.draft.patch[props.index]!)
+const manual = useFixtureManualControl()
+const manualTarget = computed(() => {
+  const selected = fixture.value
+  if (!selected) return undefined
+  return manual?.fixtures.value.find(({ target }) =>
+    target.universe === selected.universe && target.address === selected.address && target.profile === selected.profile,
+  )?.target
+})
+
+const dmxAddress = computed(() => {
+  const { universe, address } = fixture.value
+  if (!Number.isInteger(universe) || universe < 1 || universe > 32768) return ''
+  if (!Number.isInteger(address) || address < 1 || address > 512) return ''
+  return `U${universe}/A${String(address).padStart(3, '0')}`
+})
 
 const profileOptions = computed(() => show.profiles.map(p => ({ value: p.name, label: `${p.name} (${p.width} CH)` })))
 
@@ -73,6 +116,12 @@ const profileOptions = computed(() => show.profiles.map(p => ({ value: p.name, l
 const isBek = computed(() => isCanonicalBekboes(fixture.value.profile))
 const motorParkingSupported = computed(() => show.status?.capabilities?.motorParking === 1)
 const motionEnabled = computed(() => fixture.value.motionEnabled === true)
+const appliedMotorPolicy = computed(() => {
+  if (!show.connected || !motorParkingSupported.value) return null
+  const { universe, address, profile } = fixture.value
+  const applied = show.status?.config.patch?.find(f => f.universe === universe && f.address === address && f.profile === profile)
+  return applied ? applied.motionEnabled === true : null
+})
 
 function onMotionChange(value: boolean) {
   fixture.value.motionEnabled = value

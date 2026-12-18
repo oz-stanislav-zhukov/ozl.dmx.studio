@@ -94,7 +94,7 @@ func (f *Feature) syncMIDIClock(forceStop bool) {
 	defer f.midiMu.Unlock()
 
 	f.mu.Lock()
-	enabled, _ := f.Config["midiClock"].(bool)
+	enabled, _ := studioAutoValue(f.Config, "midiClock").(bool)
 	want := enabled && f.looping && !forceStop
 	if !want {
 		f.midiErr = ""
@@ -157,7 +157,7 @@ func (f *Feature) midiClockLoop(stopCh <-chan struct{}, doneCh chan<- struct{}) 
 
 		f.mu.Lock()
 		now := f.now()
-		manual := f.Config["bpm"].(float64)
+		manual := studioTimingBPM(f.Config)
 		beats := f.clock.beats(now, manual)
 		playing := f.clock.deck != 0 && f.clock.playing
 		openFn := f.openMIDISink

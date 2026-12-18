@@ -1,0 +1,90 @@
+@use '../../styles/variables' as v;
+
+.dmx-preview {
+  min-width: 0;
+  margin-top: 6px;
+  user-select: none;
+}
+
+.dmx-preview__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+  padding: 7px 0 10px;
+
+  h3 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  p {
+    margin: 4px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+}
+
+.dmx-preview__mode {
+  display: flex;
+  gap: 4px;
+
+  button {
+    font-size: 12px;
+    &[aria-pressed='true'] { background: var(--ui-control-bg); color: var(--color-link); }
+  }
+}
+
+.dmx-preview__demo {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  margin: 0 0 6px;
+}
+
+.dmx-preview__row {
+  display: grid;
+  grid-template-columns: minmax(105px, 1fr) minmax(38px, 1.15fr) 56px;
+  align-items: center;
+  min-height: 34px;
+  gap: 9px;
+  border-top: 1px solid var(--color-border-subtle);
+
+  label {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    gap: 7px;
+    font-size: 12px;
+    line-height: 1.2;
+    color: var(--color-text);
+  }
+
+  label span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  code { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--color-link); }
+  input { min-width: 0; width: 100%; }
+  .ui-input {
+    height: v.$control-height-compact;
+    padding: 0 4px 0 6px;
+    font: inherit;
+    font-size: v.$font-size-secondary;
+    font-variant-numeric: tabular-nums;
+    transition: border-color .2s ease, background-color .2s ease;
+    user-select: text;
+
+    &:focus-visible { outline-offset: 1px; }
+    &:disabled { opacity: .75; }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled, :focus) {
+        border-color: var(--ui-control-hover-border);
+        transition-duration: 0s;
+      }
+    }
+  }
+
+  .ui-slider:disabled { opacity: .75; }
+}

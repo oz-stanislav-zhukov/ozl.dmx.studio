@@ -1,25 +1,26 @@
 <template>
   <Teleport to="body">
     <div
-      v-if="open"
+      v-if="rendered"
       class="ui-modal-layer"
-      :style="{ '--ui-modal-depth': depth }"
+      :style="{ '--ui-modal-depth': depth, '--ui-modal-close-ms': `${CLOSE_MS}ms` }"
+      :data-modal-id="id"
       :data-state="closing ? 'closing' : 'open'"
+      :inert="!topmost"
       @pointerdown="startBackdrop"
       @pointerup="finishBackdrop"
       @pointercancel="cancelBackdrop"
       @click="backdrop"
-      @keydown.escape="onEscape"
-      @keydown.tab="trapFocus"
     >
       <div class="ui-modal-backdrop" aria-hidden="true" />
       <section
         ref="panel"
+        :id="panelId"
         class="ui-modal"
         :class="[`ui-modal--${size}`, { 'ui-modal--body-scroll': bodyScroll }]"
         :data-state="closing ? 'closing' : 'open'"
         role="dialog"
-        aria-modal="true"
+        :aria-modal="topmost ? true : undefined"
         :aria-labelledby="titleId"
         tabindex="-1"
       >
@@ -50,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount, useId, nextTick } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount, useId, nextTick } from 'vue'
 import UIButton from './UIButton.vue'
 import UIIcon from './UIIcon.vue'
 
@@ -58,8 +59,9 @@ export type UIModalCloseReason = 'escape' | 'backdrop' | 'close-button' | 'progr
 
 // Module-level stack shared by all modal instances (donor had a per-instance
 // array, which broke stacking depth across different modals).
-import { openStack } from './modalStack'
-let restoreFocusTarget: HTMLElement | null = null
+import { modalPanelId, openStack } from './modalStack'
+
+const CLOSE_MS = 110
 
 const props = withDefaults(defineProps<{
   id: string
@@ -69,6 +71,7 @@ const props = withDefaults(defineProps<{
   size?: 'sm' | 'md' | 'lg' | 'full'
   closeOnEscape?: boolean
   closeOnBackdrop?: boolean
+  beforeClose?: (reason: UIModalCloseReason) => boolean
   showClose?: boolean
   bodyScroll?: boolean
   closeLabel?: string
@@ -77,7 +80,7 @@ const props = withDefaults(defineProps<{
   defaultOpen: false,
   size: 'md',
   closeOnEscape: true,
-  closeOnBackdrop: false,
+  closeOnBackdrop: true,
   showClose: true,
   bodyScroll: false,
   closeLabel: 'Close',
@@ -90,113 +93,159 @@ const emit = defineEmits<{
 
 const panel = ref<HTMLElement | null>(null)
 const localOpen = ref(props.defaultOpen)
+const requestedOpen = computed(() => props.open ?? localOpen.value)
+const rendered = ref(false)
 const closing = ref(false)
-const depth = ref(0)
-const titleId = `ui-modal-title-${useId()}`
+const instance = useId()
+const depth = computed(() => Math.max(0, openStack.indexOf(instance)))
+const topmost = computed(() => openStack.at(-1) === instance)
+const titleId = `ui-modal-title-${instance}`
+const panelId = modalPanelId(instance)
+let restoreFocusTarget: HTMLElement | null = null
 let closeTimer: ReturnType<typeof setTimeout> | undefined
+let transition = 0
 
-const isOpen = () => props.open ?? localOpen.value
-
-function pushStack() {
-  if (!openStack.includes(props.id)) {
-    restoreFocusTarget = document.activeElement as HTMLElement | null
-    openStack.push(props.id)
+async function showDialog() {
+  transition++
+  clearTimeout(closeTimer)
+  closing.value = false
+  if (!openStack.includes(instance)) {
+    restoreFocusTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    openStack.push(instance)
   }
-  depth.value = Math.max(0, openStack.length - 1)
+  rendered.value = true
+  await nextTick()
+  if (requestedOpen.value && topmost.value && !panel.value?.contains(document.activeElement)) {
+    panel.value?.focus({ preventScroll: true })
+  }
 }
 
 function popStack() {
-  const index = openStack.indexOf(props.id)
-  if (index !== -1) openStack.splice(index, 1)
-  if (restoreFocusTarget?.isConnected) {
-    restoreFocusTarget.focus({ preventScroll: true })
-    restoreFocusTarget = null
-  }
-  depth.value = Math.max(0, openStack.length - 1)
+  const index = openStack.indexOf(instance)
+  if (index === -1) return
+  const wasTop = topmost.value
+  const target = restoreFocusTarget
+  restoreFocusTarget = null
+  openStack.splice(index, 1)
+  if (!wasTop) return
+
+  const next = openStack.at(-1)
+  void nextTick(() => {
+    if (openStack.at(-1) !== next) return
+    const nextPanel = next ? document.getElementById(modalPanelId(next)) : null
+    if (target?.isConnected && !target.closest('[inert]') && (!nextPanel || nextPanel.contains(target))) {
+      target.focus({ preventScroll: true })
+    }
+    if (nextPanel && !nextPanel.contains(document.activeElement)) nextPanel.focus({ preventScroll: true })
+  })
 }
 
-function changeOpen(value: boolean, reason?: UIModalCloseReason) {
-  if (props.open === undefined) localOpen.value = value
-  emit('update:open', value)
-  if (!value && reason) emit('close', { id: props.id, reason })
+function beginClose(reason: UIModalCloseReason, notify: boolean) {
+  if (!rendered.value || closing.value) return
+  const revision = ++transition
+  closing.value = true
+  cancelBackdrop()
+  const delay = document.documentElement.dataset.uiMotion === 'reduced' ? 0 : CLOSE_MS
+
+  closeTimer = setTimeout(async () => {
+    if (notify) {
+      if (props.open === undefined) localOpen.value = false
+      emit('update:open', false)
+      await nextTick()
+    }
+    if (revision !== transition) return
+    if (requestedOpen.value) {
+      closing.value = false
+      return
+    }
+    rendered.value = false
+    closing.value = false
+    popStack()
+    emit('close', { id: props.id, reason })
+  }, delay)
 }
 
 function requestClose(reason: UIModalCloseReason) {
-  if (closing.value) return
-  closing.value = true
-  closeTimer = setTimeout(() => {
-    changeOpen(false, reason)
-    closing.value = false
-    popStack()
-  }, 180)
+  if (!topmost.value || !requestedOpen.value || closing.value || props.beforeClose?.(reason) === false) return
+  beginClose(reason, true)
 }
 
-function onEscape() {
-  if (props.closeOnEscape && isOpen() && !closing.value && openStack[openStack.length-1] === props.id) requestClose('escape')
-}
-
-function onGlobalEscape(event: KeyboardEvent) {
-  if(event.key === 'Escape' && !event.defaultPrevented) onEscape()
+function onModalKey(event: KeyboardEvent) {
+  if (!topmost.value || event.defaultPrevented || event.isComposing) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    if (props.closeOnEscape && !event.repeat) requestClose('escape')
+  } else if (event.key === 'Tab') {
+    trapFocus(event)
+  }
 }
 
 // Focus trap: cycle Tab within the top-most open modal.
 function trapFocus(event: KeyboardEvent) {
-  if (!panel.value || openStack[openStack.length - 1] !== props.id) return
+  if (!panel.value) return
   const focusables = Array.from(panel.value.querySelectorAll<HTMLElement>(
-    'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-  )).filter(el => el.offsetParent !== null || el === document.activeElement)
-  if (!focusables.length) return
-  const first = focusables[0]!
-  const last = focusables[focusables.length - 1]!
-  if (event.shiftKey && document.activeElement === first) {
+    'button, [href], input, select, textarea, [contenteditable="true"], [tabindex]',
+  )).filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert]') && el.getClientRects().length > 0)
+  const active = document.activeElement
+  const first = focusables[0]
+  const last = focusables.at(-1)
+  if (!first || !last || active === panel.value || !panel.value.contains(active)
+      || (event.shiftKey ? active === first : active === last)) {
     event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault()
-    first.focus()
+    const next = (event.shiftKey ? last : first) ?? panel.value
+    next.focus({ preventScroll: true })
   }
 }
 
-let backdropPointer: number | undefined
+let backdropPointer: { id: number; x: number; y: number } | undefined
 let backdropReleased = false
+
+function backdropHit(event: MouseEvent) {
+  return event.target === event.currentTarget
+    && document.elementFromPoint(event.clientX, event.clientY) === event.currentTarget
+}
+
 function startBackdrop(event: PointerEvent) {
-  backdropPointer = event.isPrimary && event.button === 0 && event.target === event.currentTarget ? event.pointerId : undefined
+  cancelBackdrop()
+  if (topmost.value && props.closeOnBackdrop && !closing.value && event.isPrimary && event.button === 0 && backdropHit(event)) {
+    backdropPointer = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    // The scrim itself is not a focus target. Keep the editor focused if
+    // this click opens a discard confirmation instead of closing the panel.
+    event.preventDefault()
+  }
+}
+
+function finishBackdrop(event: PointerEvent) {
+  const start = backdropPointer
+  backdropReleased = !!start && start.id === event.pointerId && backdropHit(event)
+    && Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 10
+}
+
+function cancelBackdrop() {
+  backdropPointer = undefined
   backdropReleased = false
 }
-function finishBackdrop(event: PointerEvent) {
-  backdropReleased = event.pointerId === backdropPointer && event.target === event.currentTarget
-}
-function cancelBackdrop() { backdropPointer = undefined; backdropReleased = false }
+
 function backdrop(event: MouseEvent) {
-  const outsideClick = backdropReleased && event.target === event.currentTarget
+  const outsideClick = backdropReleased && event.button === 0 && backdropHit(event)
   cancelBackdrop()
   if (outsideClick && props.closeOnBackdrop) requestClose('backdrop')
 }
 
-watch(() => props.open, async (open) => {
-  if (open === undefined) return
-  if (open) {
-    clearTimeout(closeTimer)
-    closing.value = false
-    pushStack()
-    await nextTick()
-    panel.value?.focus({ preventScroll: true })
-  } else {
-    requestClose('programmatic')
-  }
+watch(requestedOpen, (open) => {
+  if (open) void showDialog()
+  else beginClose('programmatic', false)
 })
 
-onMounted(async () => {
-  document.addEventListener('keydown',onGlobalEscape)
-  if (isOpen()) {
-    pushStack()
-    await nextTick()
-    panel.value?.focus({ preventScroll: true })
-  }
+onMounted(() => {
+  document.addEventListener('keydown', onModalKey)
+  if (requestedOpen.value) void showDialog()
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown',onGlobalEscape)
+  transition++
+  document.removeEventListener('keydown', onModalKey)
   clearTimeout(closeTimer)
   popStack()
 })

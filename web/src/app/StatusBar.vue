@@ -34,7 +34,7 @@
     >
       <UIIcon name="warning" :size="11" />
     </span>
-    <span class="statusbar__item">{{ VERSION }}</span>
+    <span class="statusbar__item">{{ show.bridgeInfo?.version || VERSION }}</span>
   </footer>
 </template>
 

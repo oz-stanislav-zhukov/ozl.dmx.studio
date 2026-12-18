@@ -2,8 +2,9 @@
   <div class="show-program">
     <div class="field-row">
       <span class="field-row__label">{{ t('showProgram.program') }}</span>
-      <UISelect v-model="programModel" :options="programOptions" :disabled="!supported" :aria-label="t('showProgram.program')" />
-      <span class="field-row__value" aria-live="polite" v-tippy="{content:stageText,theme:'ozl'}">{{ stageText }}</span>
+      <UISelect v-model="programModel" :options="programOptions" :disabled="locked" :aria-label="t('showProgram.program')" />
+      <span v-if="showStage" class="field-row__value" aria-live="polite" v-tippy="{content:stageText,theme:'ozl'}">{{ stageText }}</span>
+      <span v-else class="field-row__value" />
     </div>
     <div class="field-row">
       <span class="field-row__label">{{ t('showProgram.accent') }}</span>
@@ -12,24 +13,24 @@
         :min="0"
         :max="1"
         :step="0.05"
-        :disabled="!supported || program !== 'music'"
+        :disabled="locked || program !== 'music'"
         :aria-label="t('showProgram.accent')"
       />
       <span class="field-row__value">{{ accentModel.toFixed(2) }}</span>
     </div>
     <div class="field-row">
       <span class="field-row__label">{{ t('showProgram.lasers') }}</span>
-      <UISwitch v-model="lasersModel" :disabled="!supported" :aria-label="t('showProgram.lasers')" />
+      <UISwitch v-model="lasersModel" :disabled="locked" :aria-label="t('showProgram.lasers')" />
       <span class="field-row__value" />
     </div>
     <div class="field-row">
       <span class="field-row__label">{{ t('showProgram.ledStrobe') }}</span>
-      <UISwitch v-model="ledStrobeModel" :disabled="!supported" :aria-label="t('showProgram.ledStrobe')" />
+      <UISwitch v-model="ledStrobeModel" :disabled="locked" :aria-label="t('showProgram.ledStrobe')" />
       <span class="field-row__value" />
     </div>
     <div class="field-row">
       <span class="field-row__label">{{ t('showProgram.yellowStrobe') }}</span>
-      <UISwitch v-model="yellowStrobeModel" :disabled="!supported" :aria-label="t('showProgram.yellowStrobe')" />
+      <UISwitch v-model="yellowStrobeModel" :disabled="locked" :aria-label="t('showProgram.yellowStrobe')" />
       <span class="field-row__value" />
     </div>
     <div class="field-row">
@@ -39,13 +40,29 @@
         :min="0"
         :max="255"
         :step="1"
-        :disabled="!supported || !yellowStrobeModel"
+        :disabled="locked || !yellowStrobeModel"
         :aria-label="t('showProgram.yellowSpeed', { value: yellowSpeedModel })"
       />
       <span class="field-row__value">{{ yellowSpeedModel }}</span>
     </div>
-    <p class="show-program__note">{{ supported ? t('showProgram.hint') : t('showProgram.unsupported') }}</p>
-    <p v-if="armed" class="show-program__note show-program__note--warn" role="status">{{ t('showProgram.armNote') }}</p>
+    <p class="show-program__note">{{ diagnostic.auto ? local('diagnostics.autoNote') : supported ? t('showProgram.hint') : t('showProgram.unsupported') }}</p>
+    <p v-if="armed && !diagnostic.auto" class="show-program__note show-program__note--warn" role="status">{{ t('showProgram.armNote') }}</p>
+    <section v-if="supported" class="show-program__diagnostics" :aria-label="local('diagnostics.current')">
+      <h3>{{ local('diagnostics.current') }}</h3>
+      <p v-if="diagnostic.waitingConfig" class="show-program__note show-program__note--warn" role="status">{{ local('diagnostics.pending') }}</p>
+      <dl>
+        <div v-for="effect in diagnostic.effects" :key="effect.id">
+          <dt>
+            {{ t(effectLabels[effect.id]) }}
+            <span class="show-program__applied">{{ local(effect.applied === null ? 'diagnostics.unavailable' : effect.applied ? 'diagnostics.appliedOn' : 'diagnostics.appliedOff') }}</span>
+          </dt>
+          <dd>
+            {{ local('diagnostics.' + effect.rule, { sample: effect.sample ?? 0 }) }}
+            <span v-if="effect.slots.length && effect.sample !== null" class="show-program__addresses">{{ slotText(effect.slots) }}</span>
+          </dd>
+        </div>
+      </dl>
+    </section>
   </div>
 </template>
 
@@ -57,13 +74,80 @@ import UISelect from '../../shared/ui/UISelect.vue'
 import UISlider from '../../shared/ui/UISlider.vue'
 import UISwitch from '../../shared/ui/UISwitch.vue'
 import { useShowStore } from '../../stores/show'
+import { showProgramDiagnostic } from './showProgramDiagnostic'
 
-const { t } = useI18n()
+withDefaults(defineProps<{ showStage?: boolean }>(), { showStage: true })
+const diagnosticsMessages = {
+  ru: { diagnostics: {
+    current: 'На контроллере',
+    autoNote: 'Студия ведёт свет по живому звуку. Настройки ручного режима сохранены как были.',
+    pending: 'Есть неприменённые правки. Здесь показаны настройки и кадр, подтверждённые контроллером.',
+    offline: 'Нет свежих данных контроллера',
+    unsupported: 'Мод не сообщает состояние шоу',
+    protected: 'Отключено защитой режима Студии',
+    manual: 'Автоакценты отключены в ручном режиме',
+    phrases: 'Сейчас работает программа по фразам',
+    tempo: '«По темпу» не анализирует звук',
+    stopped: 'Выход DMX остановлен',
+    routeError: 'Контроллер сообщил об ошибке выхода',
+    disabled: 'Не включено в применённых настройках',
+    zeroSpeed: 'В применённых настройках скорость = 0',
+    noMapping: 'В применённом патче нет такого канала',
+    noRoute: 'Для этого universe выхода нет',
+    paused: 'Активная дека на паузе',
+    noAudio: 'Нет свежего аудио с контроллера',
+    silent: 'Вход ниже уровня реакции',
+    readyLED: 'Готов к музыкальным LED-акцентам; это не аппаратный строб',
+    noFrame: 'Кадр DMX ещё не получен',
+    frameZero: 'В последнем расчётном кадре: 0; это не исключает короткий акцент между замерами',
+    frameNonzero: 'В последнем расчётном кадре: {sample} из 255. Срабатывание прибора не подтверждено',
+    appliedOn: 'Включено',
+    appliedOff: 'Выключено',
+    unavailable: 'Нет данных',
+  } },
+  en: { diagnostics: {
+    current: 'On the controller',
+    autoNote: 'Studio follows live audio. Your manual settings are kept as they were.',
+    pending: 'Unapplied edits. This readout uses only the settings and frame reported by the controller.',
+    offline: 'No fresh controller status',
+    unsupported: 'This helper does not report show status',
+    protected: 'Blocked by Studio Auto safeguards',
+    manual: 'No musical accents in manual mode',
+    phrases: 'The phrase program is active',
+    tempo: 'Tempo-only mode does not analyse audio',
+    stopped: 'DMX output is stopped',
+    routeError: 'The controller reported an output error',
+    disabled: 'Not enabled in the applied settings',
+    zeroSpeed: 'The applied speed is zero',
+    noMapping: 'The applied patch does not map those channels',
+    noRoute: 'No output for that universe',
+    paused: 'The active deck is paused',
+    noAudio: 'No fresh controller audio',
+    silent: 'Signal below the reaction threshold',
+    readyLED: 'Ready for musical LED accents, not a hardware strobe',
+    noFrame: 'No DMX frame reported yet',
+    frameZero: 'Last calculated frame: 0. Brief accents can occur between samples',
+    frameNonzero: 'Last calculated frame: {sample} of 255. Fixture activity is not confirmed',
+    appliedOn: 'On',
+    appliedOff: 'Off',
+    unavailable: 'Unknown',
+  } },
+}
+const { t } = useI18n({ useScope: 'global' })
+const { t: local } = useI18n({ useScope: 'local', messages: diagnosticsMessages })
 const show = useShowStore()
 
 // Every control writes the store draft only. No actions are triggered here:
 // values reach the helper through the explicit Apply button.
 const supported = computed(() => show.status?.capabilities?.showDirector === 1)
+const diagnostic = computed(() => showProgramDiagnostic(show.status, show.connected, show.audioView, show.draft))
+const locked = computed(() => !show.connected || !supported.value ||
+  (show.status?.capabilities?.studioAuto === 1 && show.status.config.studioAuto !== false))
+const effectLabels = { lasers: 'showProgram.lasers', led: 'showProgram.ledStrobe', yellow: 'showProgram.yellowStrobe' }
+function slotText(slots: { universe: number; address: number }[]) {
+  const short = slots.slice(0, 8).map(slot => 'U' + slot.universe + ' A' + String(slot.address).padStart(3, '0')).join(' · ')
+  return slots.length > 8 ? short + ' +' + (slots.length - 8) : short
+}
 const program = computed(() => (show.draft.showProgram === 'music' ? 'music' : 'phrases'))
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
@@ -73,25 +157,25 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
 }
 
 const programModel = computed<string>({
-  get: () => program.value,
-  set: (value) => { show.draft.showProgram = value === 'music' ? 'music' : 'phrases' },
+  get: () => diagnostic.value.auto ? 'music' : program.value,
+  set: (value) => { if (!locked.value) show.draft.showProgram = value === 'music' ? 'music' : 'phrases' },
 })
 const accentModel = computed<number>({
-  get: () => clampNumber(show.draft.showAccent, 0, 1, 0.6),
-  set: (value) => { show.draft.showAccent = clampNumber(value, 0, 1, 0.6) },
+  get: () => clampNumber(diagnostic.value.auto ? show.status?.config.showAccent : show.draft.showAccent, 0, 1, 0.6),
+  set: (value) => { if (!locked.value) show.draft.showAccent = clampNumber(value, 0, 1, 0.6) },
 })
 function boolModel(key: string) {
   return computed<boolean>({
-    get: () => show.draft[key] === true,
-    set: (value) => { show.draft[key] = value === true },
+    get: () => diagnostic.value.auto ? key === 'showLEDStrobe' && show.status?.config.showLEDStrobe === true : show.draft[key] === true,
+    set: (value) => { if (!locked.value) show.draft[key] = value === true },
   })
 }
 const lasersModel = boolModel('showLasers')
 const ledStrobeModel = boolModel('showLEDStrobe')
 const yellowStrobeModel = boolModel('showYellowStrobe')
 const yellowSpeedModel = computed<number>({
-  get: () => Math.round(clampNumber(show.draft.showYellowSpeed, 0, 255, 0)),
-  set: (value) => { show.draft.showYellowSpeed = Math.round(clampNumber(value, 0, 255, 0)) },
+  get: () => diagnostic.value.auto ? 0 : Math.round(clampNumber(show.draft.showYellowSpeed, 0, 255, 0)),
+  set: (value) => { if (!locked.value) show.draft.showYellowSpeed = Math.round(clampNumber(value, 0, 255, 0)) },
 })
 
 const programOptions = computed(() => [
@@ -100,8 +184,8 @@ const programOptions = computed(() => [
 ])
 
 const stageText = computed(() => {
-  const stage = show.status?.showDirector?.stage
-  if (!supported.value || program.value !== 'music' || typeof stage !== 'string' || !stage) return t('common.na')
+  const stage = diagnostic.value.stage
+  if (!supported.value || diagnostic.value.program !== 'music' || typeof stage !== 'string' || !stage) return t('common.na')
   const labels: Record<string, string> = {
     manual: t('audio.modeOff'), beat:t('audio.modeBeat'), waiting:t('status.loading'),
     idle: t('showProgram.stageIdle'),
@@ -110,7 +194,7 @@ const stageText = computed(() => {
     build: t('showProgram.stageBuild'),
     drop: t('showProgram.stageDrop'),
   }
-  return labels[stage] ?? stage
+  return labels[stage] ?? t('common.na')
 })
 
 // Concise reminder shown only while an effect opt-in is on.

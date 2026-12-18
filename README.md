@@ -12,7 +12,15 @@ A web-based lighting and show control studio for **EngineX OS** (Numark), delive
 
 ## Getting started
 
-Close any console window of a previous panel version, then run `START.cmd` or `ozl.dmx.studio.exe`. The browser opens at `http://127.0.0.1:17835`. Keep the console window open while the application runs. If the SSH connection drops, restart the application. Connection settings are stored in `connection.json` next to the executable; a backup copy is kept automatically.
+Close any console window of a previous panel version, then run `START.cmd` or `ozl.dmx.studio-v0.6.3.exe`. The browser opens at `http://127.0.0.1:17835`. Keep the console window open while the application runs. If the SSH connection drops, restart the application. Connection settings are stored in `connection.json` next to the executable; a backup copy is kept automatically.
+
+## Engine OS (v0.6.3)
+
+Open **Engine OS** in the left rail. Its original deck cards, stacked lanes, and right rail are unchanged. The button in the right rail shows or hides the bottom master mix with the helper's measured levels. The native FX strip is omitted; battery status is not exposed.
+
+The decks follow real transport, played BPM, pitch, position and beat phase over the existing SSH connection. An offline or stale deck displays no data instead of paused. On the tested Mixstream the clock feed does not supply track titles or waveforms. The lanes show a real beat grid by default. For a waveform, click the deck's title row and choose the same audio track from the PC. The file stays in the browser. It is marked **PC file · manual** and must be replaced or cleared when the track changes, as the clock does not verify its identity. The tab never controls playback, FX or DMX.
+
+QA: `node --test QA/engine-telemetry.test.mjs QA/engine-wave.test.mjs`; `go test ./cmd/... ./internal/...`. With the bridge listening and stopped DMX, `node QA/engine-ui-smoke.mjs http://127.0.0.1:17835` exercises the preserved right rail and master mix toggle, live telemetry and (if there is a play position) the browser waveform in an isolated Edge profile.
 
 ## Fixture patch
 

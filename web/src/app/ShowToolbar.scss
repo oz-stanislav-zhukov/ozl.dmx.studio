@@ -8,22 +8,16 @@
 
 .show-toolbar .bi { font-size: 14px; }
 
-/* Borderless toolbar buttons in the menu bar. */
-.show-toolbar .ui-button {
-  border-color: transparent;
-  background: transparent;
+/* Keep transport colors semantic in every theme, including Monochrome. */
+.show-toolbar .ui-button { --button-surface: transparent; }
+
+.show-toolbar .show-toolbar__play {
+  --button-tint: var(--color-action-run);
+  color: var(--color-action-run);
 }
 
-.show-toolbar .ui-button:hover:not(:disabled) {
-  background: var(--ui-button-hover-bg);
-}
-
-/* Play stays green in every theme. */
-.show-toolbar__play {
-  color: var(--color-action-run, #3fb950);
-}
-
-/* Blackout stays red in every theme, both idle and hover. */
-.show-toolbar__blackout {
+.show-toolbar .show-toolbar__blackout {
+  --button-surface: color-mix(in srgb, var(--color-error-text) 8%, transparent);
+  --button-tint: var(--color-error-text);
   color: var(--color-error-text);
 }

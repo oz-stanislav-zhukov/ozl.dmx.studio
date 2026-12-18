@@ -1,0 +1,18 @@
+{
+  "id": "deck-media",
+  "version": "0.2.2",
+  "name": "Deck Media",
+  "author": "ozLTeam",
+  "category": "interface",
+  "description": "Passive track metadata, current deck color and optional embedded MP3 artwork. No screen capture.",
+  "license": "GPL-3.0-or-later",
+  "minEngineVersion": "5.4.0",
+  "maxEngineVersion": "5.4.0",
+  "supportedBoards": [
+    "nh10"
+  ],
+  "qmlFiles": {
+    "ArtistSong.qml": "Skins/EngineOS/UI/CompositeControls/Deck/DeckItem/ArtistSong.qml"
+  },
+  "script": "start.sh"
+}

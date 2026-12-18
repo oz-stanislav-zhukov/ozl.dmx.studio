@@ -1,68 +1,91 @@
 <template>
-  <div class="eos">
+  <div class="eos" data-testid="engine-os">
     <section class="eos__decks">
-      <div v-for="deck in decks" :key="deck.deck" class="eos__deck" :class="'eos__deck--' + deck.deck">
+      <div
+        v-for="deck in decks" :key="deck.id" class="eos__deck" :class="'eos__deck--' + deck.id"
+        :data-deck="deck.id" :data-live="deck.live" :data-deck-color="media[deck.id]?.deckColor || undefined"
+        :data-deck-stale="presentation.stale.has(deck.id) || undefined"
+        :style="deckStyle(deck.id)"
+      >
         <div class="eos__deck-head">
-          <span class="eos__deck-dot" />
-          <span class="eos__deck-name">Deck {{ deck.deck }}</span>
-          <span class="eos__deck-state">{{ deck.playing ? 'Playing' : 'Paused' }}</span>
-        </div>
-        <div class="eos__deck-title">No Track Loaded</div>
-        <div class="eos__deck-meta">
-          <span class="eos__meta-time">{{ fmtTime(deck.positionMs) }}</span>
-          <span class="eos__meta-bpm">{{ fmtBpm(deck) }}</span>
-          <span class="eos__meta-key">--</span>
-          <span class="eos__meta-pitch">{{ fmtPitch(deck) }}</span>
-          <span class="eos__meta-beat" :title="t('engine.beat')">
-            <span v-for="n in 4" :key="n" class="eos__beat-tick" :class="{ 'eos__beat-tick--on': beatTick(deck) === n }" />
+          <span class="eos__deck-dot" :title="presentation.stale.has(deck.id) ? t('engine.lastSnapshot') : undefined"
+            :role="presentation.stale.has(deck.id) ? 'img' : undefined"
+            :aria-label="presentation.stale.has(deck.id) ? t('engine.lastSnapshot') : undefined">
+            <UIIcon v-if="presentation.stale.has(deck.id)" name="clock-history" :size="8" />
           </span>
-          <span class="eos__meta-slip">SLIP</span>
+          <span class="eos__deck-name">Deck {{ deck.id }}</span>
+          <span v-if="presentation.stale.has(deck.id)" class="eos__deck-role eos__deck-role--stale">{{ t('engine.staleBadge') }}</span>
+          <span v-else-if="deck.master || deck.lead" class="eos__deck-role">{{ t(deck.master ? 'overview.master' : 'overview.lead') }}</span>
+          <span class="eos__deck-tail">
+            <EngineMixerTrack
+              variant="channel" :label="t('engine.channelFaderPosition', { channel: deck.id })"
+              :position="deck.id === 1 ? mixer.ch1 : mixer.ch2" :stale="presentation.mixerStale"
+            />
+            <span class="eos__deck-state" :title="presentation.stale.has(deck.id) ? t('engine.lastSnapshot') : deck.sourceId || show.connectionError">{{ t(!deck.live || deck.playing === null ? 'overview.unknown' : deck.cue ? 'overview.cue' : deck.playing ? 'overview.playing' : 'overview.paused') }}</span>
+          </span>
         </div>
+        <EngineCover
+          :artwork="assetOf(media[deck.id])?.artwork" :loaded="!!media[deck.id]"
+          :loading="initialLoading || loadingArtwork(deck.id)" :musical-key="media[deck.id]?.key" :title="media[deck.id]?.title"
+        />
+        <div class="eos__deck-title" :aria-busy="initialLoading">
+          <span v-if="initialLoading" class="eos__track-text eos__title-skeletons" :aria-label="t('status.loading')" role="status">
+            <span class="eos__track-name" aria-hidden="true"><span class="eos__title-skeleton eos__skeleton" /></span>
+            <span class="eos__deck-artist" aria-hidden="true"><span class="eos__artist-skeleton eos__skeleton" /></span>
+          </span>
+          <span v-else class="eos__track-text">
+            <EngineTrackLine :id="'eos-track-' + deck.id" :key="deckTitle(deck.id)" class="eos__track-name" :text="deckTitle(deck.id)" />
+            <EngineTrackLine
+              v-if="media[deck.id]?.artist" :id="'eos-artist-' + deck.id" :key="media[deck.id]?.artist ?? undefined"
+              class="eos__deck-artist" :text="media[deck.id]?.artist ?? ''"
+            />
+            <span v-else class="eos__deck-artist" aria-hidden="true" />
+          </span>
+        </div>
+        <div class="eos__deck-meta">
+          <div class="eos__deck-values">
+            <span class="eos__meta-tempo">
+              <span class="eos__meta-bpm">{{ fmtBpm(deck) }}</span>
+              <small>BPM</small>
+            </span>
+            <span
+              class="eos__meta-key" :style="keyBadgeStyle(media[deck.id]?.key)"
+              :title="media[deck.id]?.key ? t('engine.trackKey') : t('engine.keyUnavailable')"
+            >{{ media[deck.id]?.key || '--' }}</span>
+            <span class="eos__meta-time">{{ positionText(deck.positionMs).split('.')[0] }}</span>
+            <span class="eos__meta-pitch">{{ fmtPitch(deck) }}</span>
+          </div>
+          <div class="eos__deck-rhythm">
+            <span class="eos__meta-beat" role="img" :aria-label="beatLabel(deck)" :title="t('engine.beat')">
+              <span v-for="n in 4" :key="n" class="eos__beat-tick" :class="{ 'eos__beat-tick--on': beatTick(deck) === n }" />
+            </span>
+            <span class="eos__meta-slip eos__not-reported" :title="t('engine.slipUnavailable')">SLIP</span>
+          </div>
+        </div>
+      </div>
+      <div class="eos__xfader">
+        <span class="eos__xfader-label" aria-hidden="true">{{ t('engine.crossfader') }}</span>
+        <div class="eos__xfader-axis">
+          <span aria-hidden="true">L</span>
+          <EngineMixerTrack
+            variant="crossfader"
+            :label="t('engine.crossfaderPosition')"
+            :position="mixer.crossfader"
+            :enabled="mixer.crossfaderEnabled" :stale="presentation.mixerStale"
+          />
+          <span aria-hidden="true">R</span>
+        </div>
+        <span v-if="mixer.crossfaderEnabled === false" class="eos__xfader-off" aria-hidden="true">
+          {{ t('engine.crossfaderOff') }}
+        </span>
       </div>
     </section>
 
     <section class="eos__waves">
-      <div v-for="deck in decks" :key="deck.deck" class="eos__lane" :class="'eos__lane--' + deck.deck">
-        <svg class="eos__wave" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-          <g class="eos__grid">
-            <line v-for="x in gridX" :key="'g' + x" :x1="x" :x2="x" y1="0" y2="100" />
-          </g>
-          <g class="eos__bars">
-            <text v-for="b in barLabels" :key="'b' + b.x" :x="b.x" y="14">{{ b.label }}</text>
-          </g>
-          <path class="eos__wave-shape" :d="wavePath(deck.deck)" />
-          <line class="eos__playhead" :x1="playheadX" :x2="playheadX" y1="0" y2="100" />
-          <line class="eos__cue" :x1="cueX" :x2="cueX" y1="0" y2="100" />
-        </svg>
-      </div>
+      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="assetOf(media[deck.id])?.wave" />
     </section>
 
-    <section v-if="bottomPanel === 'fx'" class="eos__fx">
-      <div class="eos__fx-group">
-        <span class="eos__fx-label">EFFECT</span>
-        <span class="eos__fx-value">FLEX GATE</span>
-        <span class="eos__fx-btn">-</span>
-        <span class="eos__fx-btn">+</span>
-      </div>
-      <div class="eos__fx-group">
-        <span class="eos__fx-label">BEATS</span>
-        <span class="eos__fx-value">1/2</span>
-        <span class="eos__fx-btn">-</span>
-        <span class="eos__fx-btn">+</span>
-      </div>
-      <div class="eos__fx-group">
-        <span class="eos__fx-label">PATTERN</span>
-        <span class="eos__fx-value">Straight</span>
-        <span class="eos__fx-btn">-</span>
-        <span class="eos__fx-btn">+</span>
-      </div>
-      <div class="eos__fx-group eos__fx-group--amount">
-        <span class="eos__fx-label">AMOUNT</span>
-        <span class="eos__fx-slider"><span class="eos__fx-knob" style="left: 62%" /></span>
-      </div>
-    </section>
-
-    <section v-if="bottomPanel === 'mix'" class="eos__mix">
+    <section v-if="mixVisible" id="eos-mix" class="eos__mix" :aria-label="t('engine.masterMix')">
       <div class="eos__mix-head">
         <span class="eos__mix-title">{{ t('engine.masterMix') }}</span>
       </div>
@@ -71,17 +94,20 @@
           <span class="eos__mix-label">{{ t(row.label) }}</span>
           <span
             class="eos__mix-track"
+            :class="{ 'eos__mix-track--hit': row.hit }"
             role="meter"
             :aria-label="t(row.label)"
             :aria-valuemin="0"
             :aria-valuemax="100"
             :aria-valuenow="Math.round(pct(row) * 100)"
+            :aria-valuetext="val(row)"
           >
-            <span
-              class="eos__mix-fill"
-              :class="{ 'eos__mix-fill--hit': row.hit }"
-              :style="{ width: (pct(row) * 100).toFixed(1) + '%' }"
-            />
+            <span class="eos__mix-segments" aria-hidden="true">
+              <span
+                class="eos__mix-fill"
+                :style="{ '--eos-mix-level': pct(row) * 100 + '%' }"
+              />
+            </span>
           </span>
           <span class="eos__mix-value">{{ val(row) }}</span>
         </div>
@@ -93,30 +119,26 @@
       <button
         type="button"
         class="eos__status-btn"
-        :class="{ 'eos__status-btn--on': bottomPanel === 'fx' }"
-        :aria-label="t('engine.effects')"
-        :aria-pressed="bottomPanel === 'fx'"
-        v-tippy="{ content: t('engine.effects'), theme: 'ozl', placement: 'left' }"
-        v-ui-interaction
-        @click="bottomPanel = bottomPanel === 'fx' ? 'none' : 'fx'"
-      >
-        <UIIcon name="sliders" :size="14" />
-      </button>
-      <button
-        type="button"
-        class="eos__status-btn"
-        :class="{ 'eos__status-btn--on': bottomPanel === 'mix' }"
+        :class="{ 'eos__status-btn--on': mixVisible }"
         :aria-label="t('engine.masterMix')"
-        :aria-pressed="bottomPanel === 'mix'"
+        aria-controls="eos-mix"
+        :aria-pressed="mixVisible"
         v-tippy="{ content: t('engine.masterMix'), theme: 'ozl', placement: 'left' }"
         v-ui-interaction
-        @click="bottomPanel = bottomPanel === 'mix' ? 'none' : 'mix'"
+        @click="mixVisible = !mixVisible"
       >
         <UIIcon name="activity" :size="14" />
       </button>
       <div class="eos__status-spacer" />
-      <div class="eos__status-item"><UIIcon name="battery-full" :size="14" /><span>100%</span></div>
-      <div class="eos__status-item eos__status-clock">{{ clock }}</div>
+      <div class="eos__status-readings" role="list">
+        <div v-for="reading in readings" :key="reading.id" class="eos__status-item eos__status-reading" :data-stat="reading.id"
+          role="listitem" :title="reading.description" :aria-label="reading.description"
+          v-tippy="{ content: reading.description, theme: 'ozl', placement: 'left' }">
+          <UIIcon :name="reading.icon" :size="14" />
+          <span>{{ statusPercent(reading.value) }}</span>
+        </div>
+      </div>
+      <div class="eos__status-item eos__status-clock" :title="t('engine.pcTime')">{{ clock }}</div>
     </aside>
   </div>
 </template>
@@ -125,17 +147,35 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useShowStore } from '../../stores/show'
-import type { DeckStatus } from '../../services/types'
+import { positionText, type EngineDeck } from '../../services/engineTelemetry'
+import { EnginePresentationCache } from '../../services/enginePresentation'
+import { engineKeyInk } from '../../services/engineKeyInk'
+import { useEngineAssets } from '../../services/engineAssets'
+import { batteryIcon, engineSystem, statusPercent } from '../../services/engineSystem'
+import EngineMixerTrack from './EngineMixerTrack.vue'
+import EngineLane from './EngineLane.vue'
+import EngineCover from './EngineCover.vue'
+import EngineTrackLine from './EngineTrackLine.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 
 const show = useShowStore()
 const { t } = useI18n()
-const audio = computed(() => show.audioView)
+const audio = computed(() => show.connected && show.audioView?.available && show.audioView.state !== 'stale' ? show.audioView : null)
 
-// Bottom panel toggle: effects rack, master mix, or nothing.
-const bottomPanel = ref<'none' | 'fx' | 'mix'>('mix')
+const system = computed(() => engineSystem(show.status?.system, show.connected, show.statusElapsedMs))
+function reading(id: string, icon: string, value: number | null, label: string) {
+  return { id, icon, value, description: t(label) + ': ' + (value === null ? t('engine.statUnavailable') : statusPercent(value)) }
+}
+const readings = computed(() => [
+  reading('battery', batteryIcon(system.value), system.value.battery, system.value.charging ? 'engine.charging' : 'engine.battery'),
+  reading('cpu', 'cpu', system.value.cpu, 'overview.cpu'),
+  reading('ram', 'memory', system.value.ram, 'engine.ram'),
+])
 
-// Engine OS style master mix: continuous progress bars, real helper values.
+// The right rail toggles the existing master mix.
+const mixVisible = ref(true)
+
+// Engine OS master mix: use only the existing helper readings.
 type MixRow = { key: 'level' | 'bass' | 'mid' | 'high' | 'hit'; label: string; hit?: boolean }
 const mixRows: MixRow[] = [
   { key: 'level', label: 'audio.level' },
@@ -167,85 +207,48 @@ function val(row: MixRow): string {
   return `${Math.round(clamp01(audio.value[row.key]) * 100)}%`
 }
 
-// Replica of the Engine DJ performance screen. Telemetry (BPM, position,
-// pitch, playing state) is real from the helper; the waveform shape is a
-// decorative rendering, not audio data.
-const decks = computed<DeckStatus[]>(() => {
-  const live = show.status?.decks ?? []
-  const base: DeckStatus[] = [
-    { deck: 1, source: 'local', sourceId: '', master: false, lead: false, playing: false, cue: false, bpm: 0, currentBpm: 0, pitch: 0, beat: 0, positionMs: 0, stale: true, at: 0 },
-    { deck: 2, source: 'local', sourceId: '', master: false, lead: false, playing: false, cue: false, bpm: 0, currentBpm: 0, pitch: 0, beat: 0, positionMs: 0, stale: true, at: 0 },
-  ]
-  for (const d of live) {
-    const i = base.findIndex(b => b.deck === d.deck)
-    if (i >= 0) base[i] = d
-  }
-  return base
-})
+const presentationCache = new EnginePresentationCache()
+const presentation = computed(() => presentationCache.read(show.status, show.connected, show.statusElapsedMs, show.rtt, performance.now()))
+const decks = computed(() => presentation.value.decks)
+const media = computed(() => presentation.value.media)
+const mixer = computed(() => presentation.value.mixer)
+const initialLoading = computed(() => show.loading && show.status === null)
+const assetOf = useEngineAssets(media)
 
-const gridX = Array.from({ length: 21 }, (_, i) => i * 50)
-
-// Playhead and cue sit at the centre of the lane; bar numbers count the
-// current bar and the three that follow.
-const playheadX = 500
-const cueX = 480
-
-const barLabels = computed(() => {
-  const beat = decks.value[0].beat || 0
-  const start = Math.max(1, Math.floor(beat / 4) + 1)
-  return Array.from({ length: 4 }, (_, i) => ({ x: 100 + i * 250, label: String(start + i) }))
-})
-
-function beatTick(deck: DeckStatus): number {
-  if (deck.stale || !deck.beat) return 0
-  return (Math.floor(deck.beat) % 4) + 1
+function keyBadgeStyle(key: string | null | undefined) {
+  const ink = engineKeyInk(key)
+  return ink ? { '--eos-key-ink': ink } : undefined
 }
 
-function mulberry32(seed: number) {
-  let a = seed >>> 0
-  return () => {
-    a |= 0; a = (a + 0x6D2B79F5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
+function deckStyle(id: number) {
+  const color = media.value[id]?.deckColor
+  return color ? { '--eos-observed-deck-color': color } : undefined
 }
 
-const waveCache = new Map<number, string>()
-function wavePath(deck: number): string {
-  const cached = waveCache.get(deck)
-  if (cached) return cached
-  const rnd = mulberry32(deck * 7919 + 13)
-  const n = 200
-  const top: string[] = []
-  const bottom: string[] = []
-  for (let i = 0; i <= n; i++) {
-    const x = (i / n) * 1000
-    const pulse = 0.35 + 0.65 * Math.abs(Math.sin((i / n) * Math.PI * 16))
-    const amp = (6 + rnd() * 34) * pulse
-    top.push(`${x.toFixed(1)},${(50 - amp).toFixed(1)}`)
-    bottom.push(`${x.toFixed(1)},${(50 + amp * (0.6 + rnd() * 0.4)).toFixed(1)}`)
-  }
-  const d = `M${top.join(' L')} L${bottom.reverse().join(' L')} Z`
-  waveCache.set(deck, d)
-  return d
+function loadingArtwork(id: number): boolean {
+  const track = media.value[id]
+  return !!track?.artwork && (assetOf(track)?.artworkPending ?? true)
 }
 
-function fmtTime(ms: number): string {
-  if (!ms || ms < 0) return '0:00'
-  const total = Math.floor(ms / 1000)
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  return `${m}:${String(s).padStart(2, '0')}`
+function deckTitle(id: number): string {
+  return media.value[id]?.title ?? t('engine.noTitle')
 }
 
-function fmtBpm(deck: DeckStatus): string {
-  const bpm = deck.currentBpm || deck.bpm
-  return deck.stale || !bpm ? '--.--' : bpm.toFixed(2)
+function beatTick(deck: EngineDeck): number {
+  return deck.phase === null ? 0 : Math.floor(deck.phase) + 1
 }
 
-function fmtPitch(deck: DeckStatus): string {
-  return deck.stale ? '0.00%' : `${deck.pitch >= 0 ? '+' : ''}${deck.pitch.toFixed(2)}%`
+function beatLabel(deck: EngineDeck): string {
+  const n = beatTick(deck)
+  return t('engine.beat') + ': ' + (n ? n + '/4' : t('common.na'))
+}
+
+function fmtBpm(deck: EngineDeck): string {
+  return deck.bpm === null ? '--.--' : deck.bpm.toFixed(2)
+}
+
+function fmtPitch(deck: EngineDeck): string {
+  return deck.pitch === null ? '—' : `${deck.pitch >= 0 ? '+' : ''}${deck.pitch.toFixed(2)}%`
 }
 
 const clock = ref('')

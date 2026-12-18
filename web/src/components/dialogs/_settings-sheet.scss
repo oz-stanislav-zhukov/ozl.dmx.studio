@@ -1,0 +1,129 @@
+@use '../../styles/button-feedback' as motion;
+
+// One settings sheet: separators distinguish rows; boxes are reserved for inputs.
+.settings.settings-workbench {
+  .settings-workbench__heading {
+    padding-bottom: 13px;
+    margin-bottom: 11px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .settings-workbench__subheading {
+    margin: 15px 0 5px;
+    color: var(--color-text-strong);
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+
+  .settings-group {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .settings-group__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    min-height: 43px;
+    padding: 7px 0;
+
+    &.settings-workbench__theme-row {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+      padding: 0 0 10px;
+      gap: 7px;
+
+      .settings-workbench__subheading { margin: 0; }
+    }
+
+    .ui-select-field, .settings-group__stat { justify-self: end; min-width: 0; }
+    .ui-switch { justify-self: end; }
+  }
+
+  .settings-group__text { max-width: 55ch; }
+  .settings-group__stat {
+    color: var(--color-text-strong);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .settings-workbench__about {
+    max-width: 60ch;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border-subtle);
+    color: var(--color-text-secondary);
+  }
+
+  .show-program {
+    padding: 0;
+
+    .field-row {
+      grid-template-columns: minmax(110px, 1.35fr) minmax(72px, 2fr) minmax(48px, auto);
+      min-height: 37px;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .field-row__value { color: var(--color-text); }
+    .show-program__note { margin: 8px 0 0; max-width: 68ch; }
+    .show-program__note--warn { color: var(--ui-toast-warn); }
+  }
+
+  .conn {
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .conn-grid {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+
+    &__row {
+      grid-template-columns: minmax(128px, 1fr) minmax(0, 1.25fr);
+      padding: 7px 0;
+      min-height: 39px;
+
+      .ui-input-field--help { flex-wrap: wrap; }
+      .ui-input-field__error { position: static; padding-top: 2px; }
+      .ui-input-field--help .ui-input { padding-inline-end: 24px; }
+      .ui-input-field__help { top: 7px; }
+    }
+
+    &__advanced {
+      width: auto;
+      min-height: 29px;
+      border: 0;
+      border-radius: 6px;
+      padding: 5px 8px;
+      @include motion.surface();
+      &:focus-visible { outline-offset: -1px; }
+    }
+  }
+
+  .conn__notice {
+    border: 0;
+    border-inline-start: 2px solid var(--color-focus);
+    background: color-mix(in srgb, var(--color-accent) 7%, var(--color-dialog-bg));
+  }
+
+  .conn__actions {
+    border-top: 1px solid var(--color-border-subtle);
+    padding-top: 9px;
+  }
+
+  .conn__copy { border: 0; @include motion.surface(); }
+}
+
+@media (max-width: 620px) {
+  .settings.settings-workbench {
+    .show-program .field-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      .field-row__label { grid-column: 1 / -1; }
+    }
+
+    .conn-grid__row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .conn-grid__field-error { grid-column: 1; }
+  }
+}

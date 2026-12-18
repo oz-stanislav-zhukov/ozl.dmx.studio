@@ -1,0 +1,120 @@
+@use 'sass:color';
+
+// Opt-in palettes for the workspace and their exact Settings previews.
+// Only presentation tokens change; playback/waveform data and DMX semantics do not.
+@mixin palette(
+  $editor, $chrome, $dialog, $wave, $strong, $text, $secondary, $muted,
+  $line, $accent, $selected, $accent-ink, $scheme: dark
+) {
+  $hover: color.mix($text, $dialog, $weight: 9%);
+  $selection-line: color.mix($text, $line, $weight: 14%);
+
+  color-scheme: $scheme;
+  --color-background: #{$editor};
+  --color-editor-bg: #{$editor};
+  --color-chrome-bg: #{$chrome};
+  --color-secondary-bg: #{$chrome};
+  --color-wave-bg: #{$wave};
+  --color-dialog-bg: #{$dialog};
+  --color-dialog-border: #{$line};
+  --color-text-strong: #{$strong};
+  --color-text: #{$text};
+  --color-text-secondary: #{$secondary};
+  --color-text-muted: #{$muted};
+  --color-text-subtle: #{$muted};
+  --color-border: #{$line};
+  --color-border-subtle: #{color.mix($line, $editor, $weight: 66%)};
+  --color-border-strong: #{$selection-line};
+  --color-separator: #{$line};
+  --color-accent: #{$accent};
+  --color-focus: #{$accent};
+  --color-link: #{$accent};
+  --color-link-hover: #{color.mix($strong, $accent, $weight: 18%)};
+  --color-scrollbar: #{$muted};
+  --color-tooltip-bg: #{$dialog};
+  --color-tooltip-text: #{$text};
+  --color-tooltip-border: #{$selection-line};
+  --color-input-bg: #{$editor};
+  --color-input-text: #{$text};
+  --color-input-placeholder: #{$muted};
+  --color-input-border: #{$line};
+  --color-input-hover-border: #{$selection-line};
+  --ui-control-selected-bg: #{$selected};
+  --ui-control-selected-text: #{$strong};
+  --ui-control-option-hover: #{$hover};
+  --ui-control-popup-bg: #{$dialog};
+  --ui-switch-track: #{$selection-line};
+  --ui-switch-thumb: #{$strong};
+  --ui-switch-thumb-on: #{$accent-ink};
+  --color-button-bg: #{$dialog};
+  --color-button-hover-bg: #{$hover};
+  --color-button-hover-border: #{$selection-line};
+  --color-button-primary-bg: #{$accent};
+  --color-button-primary-text: #{$accent-ink};
+  --color-button-primary-hover-bg: #{color.mix($strong, $accent, $weight: 12%)};
+
+  @if $scheme == light {
+    --color-overlay: #27180e45;
+    --color-shadow: #27180e1f;
+    --color-dialog-shadow: #27180e40;
+    --color-error-bg: #f9e2dd;
+    --color-error-border: #ba6659;
+    --color-error-text: #832a32;
+    --color-error-icon: #9b323a;
+    --color-action-run: #28613e;
+    --ui-toast-warn: #71450e;
+  }
+}
+
+// Graphite and emerald accents sampled from the supplied Engine DJ screenshot.
+// Blue is used for the selected row, not as a generic link or play color.
+:root[data-theme='engine-dj'],
+.studio-themes__sample[data-theme='engine-dj'] {
+  @include palette(
+    $editor: #141414, $chrome: #191919, $dialog: #292929, $wave: #0a0a0a,
+    $strong: #f5f5f5, $text: #e7e7e7, $secondary: #b7b7b7, $muted: #a4a4a4,
+    $line: #424242, $accent: #00e871, $selected: #282f47, $accent-ink: #07160d
+  );
+  --color-action-run: #00e871;
+}
+
+// Neutral lighting console, with color retained only for semantic signals/content.
+:root[data-theme='mono'],
+.studio-themes__sample[data-theme='mono'] {
+  @include palette(
+    $editor: #101010, $chrome: #1b1b1b, $dialog: #252525, $wave: #090909,
+    $strong: #fbfbfb, $text: #e5e5e5, $secondary: #c6c6c6, $muted: #aeaeae,
+    $line: #464646, $accent: #ededed, $selected: #3b3b3b, $accent-ink: #101010
+  );
+}
+
+// Warm brown surfaces and a copper-orange accent.
+:root[data-theme='copper'],
+.studio-themes__sample[data-theme='copper'] {
+  @include palette(
+    $editor: #1d140f, $chrome: #2b1e16, $dialog: #36261d, $wave: #150d09,
+    $strong: #fff3e6, $text: #f7e5d4, $secondary: #dec2ab, $muted: #c8aa90,
+    $line: #634738, $accent: #ffad72, $selected: #58402e, $accent-ink: #25150b
+  );
+}
+
+// Olive-black and electric chartreuse, distinct from the teal Emerald palette.
+:root[data-theme='phosphor'],
+.studio-themes__sample[data-theme='phosphor'] {
+  @include palette(
+    $editor: #15190c, $chrome: #202814, $dialog: #29331a, $wave: #0c1306,
+    $strong: #f4fadf, $text: #e9f1d0, $secondary: #d0deb2, $muted: #b6c49a,
+    $line: #4d5b36, $accent: #d2f46c, $selected: #3e4d25, $accent-ink: #171f07
+  );
+}
+
+// Ivory and brick-red, a warmer light alternative to the neutral Light theme.
+:root[data-theme='paper'],
+.studio-themes__sample[data-theme='paper'] {
+  @include palette(
+    $editor: #f7efe1, $chrome: #f2e5d0, $dialog: #fff9ed, $wave: #eadac5,
+    $strong: #2a1d15, $text: #36281f, $secondary: #584435, $muted: #6b5340,
+    $line: #c6b29a, $accent: #8e3a29, $selected: #eddbc1, $accent-ink: #fff9ed,
+    $scheme: light
+  );
+}

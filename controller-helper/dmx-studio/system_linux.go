@@ -72,6 +72,7 @@ func readSystem(start time.Time) map[string]any {
 	if model := strings.Trim(textFile("/proc/device-tree/model"), "\x00"); model != "" {
 		out["model"] = model
 	}
+	addBatteryStatus(out, "/sys/class/power_supply")
 	return out
 }
 

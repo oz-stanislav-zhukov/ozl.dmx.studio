@@ -1,0 +1,55 @@
+.monitor-stage {
+  &__pin.studio-monitor__button[data-layout-editable='true'] {
+    cursor: grab;
+    touch-action: none;
+
+    &:active { cursor: grabbing; transform: translate(-50%, -50%); }
+    &:focus-visible { outline-offset: 2px; }
+  }
+
+  &__pin[data-layout-origin='true'] { opacity: .42; }
+
+  &__preview.monitor-stage__pin.studio-monitor__button {
+    z-index: 5;
+    pointer-events: none;
+    background: var(--ui-control-selected-bg);
+    border-color: var(--color-focus);
+    transition: none;
+  }
+
+  &__layout-hint { display: inline-flex; gap: 5px; align-items: center; }
+  &__layout-hint--error { color: var(--color-error-text); }
+
+  &__view-details {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 8px;
+
+    > p { flex: 1; min-width: min(160px, 100%); }
+  }
+
+  &__reset.studio-monitor__button {
+    min-height: 28px;
+    padding: 0 7px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    white-space: nowrap;
+
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    &__pin.studio-monitor__button[data-layout-editable='true'] {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}

@@ -1,0 +1,207 @@
+// Copied into the unmodified EngineX r4 pkg/mods package in a scratch tree.
+// This uses its real parser, install/upgrade/uninstall code with temporary
+// paths only. It never enables a Mod, invokes a lifecycle or starts output.
+package mods
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestOzlDmxNH10Archive(t *testing.T) {
+	base, candidate := os.Getenv("DMX_QA_UPSTREAM"), os.Getenv("DMX_QA_CANDIDATE")
+	if base == "" || candidate == "" {
+		t.Fatal("pass both immutable test archives")
+	}
+	root := t.TempDir()
+	host := func(board string) *Manager {
+		b := filepath.Join(root, board)
+		m := NewManager(filepath.Join(b, "media"), filepath.Join(b, "ui"))
+		m.host = func() modHost { return modHost{version: "5.4.0", board: board} }
+		return m
+	}
+	t.Setenv("ENGINEX_MOD_STATE", filepath.Join(root, "mods-state"))
+	m := host("nh10")
+	install := func(manager *Manager, archive string) (*Mod, error) {
+		t.Helper()
+		f, err := os.Open(archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		return manager.InstallArchive(f)
+	}
+	const helper = "bin/enginex-mod-helper-armv7"
+	const wantSHA = "abd4a1828666ae6122412fd2a71917301f41ae00a2ef7efb372120bc8f6be183"
+	old, err := install(m, base)
+	if err != nil || old == nil || old.ID != "dmx-studio" || !old.Valid || old.Enabled || old.Version != "1.2.0" {
+		t.Fatalf("old official 1.2.0 fixture must be installed but disabled: %v / %+v", err, old)
+	}
+	if err := m.QuarantineAll(); err != nil {
+		t.Fatal(err)
+	}
+	oldPanel, err := os.ReadFile(filepath.Join(old.Dir, "Panel.qml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldStart, err := os.ReadFile(filepath.Join(old.Dir, "start.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(root, "mods-state", "dmx-studio", "show.json")
+	if err := os.MkdirAll(filepath.Dir(state), 0755); err != nil {
+		t.Fatal(err)
+	}
+	wantState := []byte("{\"fixture\": \"outside-the-package\", \"intensity\": 37}\n")
+	if err := os.WriteFile(state, wantState, 0600); err != nil {
+		t.Fatal(err)
+	}
+	fixed, err := install(m, candidate)
+	if err != nil || fixed == nil || !fixed.Valid || fixed.Enabled || fixed.Version != "1.2.1" ||
+		fixed.Dir != old.Dir || m.IsModEnabled("dmx-studio") || !m.IsSafeModeQuarantined() {
+		t.Fatalf("disabled 1.2.0→1.2.1 upgrade did not keep internal path/disabled/quarantine: %v / %+v", err, fixed)
+	}
+	newBinary, err := os.ReadFile(filepath.Join(fixed.Dir, helper))
+	if err != nil || fmt.Sprintf("%x", sha256.Sum256(newBinary)) != wantSHA {
+		t.Fatalf("not the exact vetted ARMv7 helper: %v", err)
+	}
+	for name, wanted := range map[string][]byte{"Panel.qml": oldPanel, "start.sh": oldStart, state: wantState} {
+		path := name
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(fixed.Dir, name)
+		}
+		got, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, wanted) {
+			t.Fatalf("unexpected change in %s: %v", name, err)
+		}
+	}
+	for _, file := range []string{"start.sh", helper} {
+		mode, err := os.Stat(filepath.Join(fixed.Dir, file))
+		if err != nil || mode.Mode().Perm() != 0755 {
+			t.Fatalf("execute permissions not preserved for %s: %v", file, err)
+		}
+	}
+	for _, forbidden := range []string{
+		filepath.Join(filepath.Dir(state), "helper.pid"),
+		filepath.Join(fixed.Dir, "bin", "enginex-mod-helper-arm64"),
+		filepath.Join(root, "nh10", "ui", "mods-overlay", "EngineXMods", "dmx-studio", "Panel.qml"),
+	} {
+		if _, err := os.Stat(forbidden); !os.IsNotExist(err) {
+			t.Fatalf("unexpected active/unsupported payload %q: %v", forbidden, err)
+		}
+	}
+	t.Log("pinned r4 upgrades 1.2.0 to 1.2.1, disabled/quarantined, keeps state, stock Panel/lifecycle, verified ARMv7 bytes and permissions")
+
+	if _, err := install(host("nh08s"), candidate); err == nil || !strings.Contains(strings.ToLower(err.Error()), "board") {
+		t.Fatalf("other board was not rejected: %v", err)
+	}
+	if _, err := install(m, base); err == nil || err.Error() != "mod ID already installed" {
+		t.Fatalf("direct downgrade should be rejected: %v", err)
+	}
+	if err := m.UninstallMod("dmx-studio"); err != nil {
+		t.Fatalf("remove the disabled local fixture only: %v", err)
+	}
+	restored, err := install(m, base)
+	if err != nil || restored == nil || !restored.Valid || restored.Enabled || restored.Version != "1.2.0" ||
+		!m.IsSafeModeQuarantined() {
+		t.Fatalf("disabled old archive reinstall after removal failed: %v / %+v", err, restored)
+	}
+	if b, err := os.ReadFile(state); err != nil || !bytes.Equal(b, wantState) {
+		t.Fatalf("state changed during offline rollback fixture: %v", err)
+	}
+	t.Log("wrong board and direct downgrade refused; removing disabled candidate permits backup reinstall, unchanged external state")
+}
+
+func TestOzlDmxScopedRollback(t *testing.T) {
+	candidate, oldHelper := os.Getenv("DMX_QA_CANDIDATE"), os.Getenv("DMX_QA_ROLLBACK_HELPER")
+	if candidate == "" || oldHelper == "" {
+		t.Skip("pass the candidate and the previous exact helper to exercise scoped rollback")
+	}
+	previous, err := os.ReadFile(oldHelper)
+	if err != nil || fmt.Sprintf("%x", sha256.Sum256(previous)) != "c8dea462003daffc9789513c019b47b793d6f26d4a905c34a775591bf1d63552" {
+		t.Fatalf("wrong previous helper: %v", err)
+	}
+
+	base := t.TempDir()
+	m := NewManager(filepath.Join(base, "media"), filepath.Join(base, "ui"))
+	m.host = func() modHost { return modHost{version: "5.4.0", board: "nh10"} }
+	var lifecycle []string
+	// No actual lifecycle script can execute. Only the other fixture is enabled.
+	m.runScript = func(mod Mod, action string) error {
+		lifecycle = append(lifecycle, mod.ID+":"+action)
+		return nil
+	}
+	const otherID = "test-must-remain-enabled"
+	unrelated := testArchive(t, map[string]string{
+		"mod.json": `{"id":"test-must-remain-enabled","version":"1.0.0","script":"start.sh"}`,
+		"start.sh": "#!/bin/sh\nexit 0\n",
+	}, "")
+	if _, err := m.InstallArchive(bytes.NewReader(unrelated)); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetModEnabled(otherID, true); err != nil {
+		t.Fatal(err)
+	}
+
+	const customPanel = "import QtQuick 2.0\nItem { objectName: \"UserPanelMustSurvive\" }\n"
+	const customStart = "#!/bin/sh\n# custom operator fixture\nexit 0\n"
+	const helperName = "bin/enginex-mod-helper-armv7"
+	localBackup := testArchive(t, map[string]string{
+		"mod.json": `{"id":"dmx-studio","version":"1.2.0","script":"start.sh","qmlFiles":{"Panel.qml":"EngineXMods/dmx-studio/Panel.qml"}}`,
+		"start.sh": customStart,
+		"Panel.qml": customPanel,
+		helperName: string(previous),
+	}, "")
+	old, err := m.InstallArchive(bytes.NewReader(localBackup))
+	if err != nil || old == nil || old.Enabled || !old.Valid {
+		t.Fatalf("install back-up fixture disabled: %v / %+v", err, old)
+	}
+	externalState := filepath.Join(base, "mods-state", "dmx-studio", "show.json")
+	t.Setenv("ENGINEX_MOD_STATE", filepath.Join(base, "mods-state"))
+	wantShow := []byte("{\"midiClock\":false,\"intensity\":37}\n")
+	if err := os.MkdirAll(filepath.Dir(externalState), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(externalState, wantShow, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	next, err := os.Open(candidate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixed, err := m.InstallArchive(next)
+	next.Close()
+	if err != nil || fixed == nil || fixed.Enabled || !fixed.Valid || fixed.Version != "1.2.1" {
+		t.Fatalf("replace only disabled dmx-studio: %v / %+v", err, fixed)
+	}
+	if err := m.UninstallMod("dmx-studio"); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := m.InstallArchive(bytes.NewReader(localBackup))
+	if err != nil || restored == nil || restored.Enabled || !restored.Valid || restored.Version != old.Version {
+		t.Fatalf("restore local back-up disabled: %v / %+v", err, restored)
+	}
+	for path, want := range map[string][]byte{
+		externalState: wantShow,
+		filepath.Join(restored.Dir, "Panel.qml"): []byte(customPanel),
+		filepath.Join(restored.Dir, "start.sh"): []byte(customStart),
+		filepath.Join(restored.Dir, filepath.FromSlash(helperName)): previous,
+	} {
+		got, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("after rollback %q not restored byte-for-byte: %v", path, err)
+		}
+	}
+	if !m.IsModEnabled(otherID) || m.IsModEnabled("dmx-studio") || m.IsSafeModeQuarantined() ||
+		strings.Join(lifecycle, ",") != otherID+":start" {
+		t.Fatalf("global/other mod state changed, or dmx lifecycle executed: %v", lifecycle)
+	}
+	t.Log("scoped rollback preserved other enabled mod and its lifecycle, external show.json, synthetic customized QML/launcher and exact prior ARMv7 helper; no global flag changed")
+}
+

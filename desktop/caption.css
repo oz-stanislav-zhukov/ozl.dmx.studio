@@ -1,0 +1,36 @@
+/* Injected only in the Windows desktop window. Vue owns the actual menu row. */
+.menubar {
+  app-region: drag;
+  -webkit-app-region: drag;
+  padding-right: max(138px, calc(100% - env(titlebar-area-width, calc(100% - 138px))));
+  box-sizing: border-box;
+}
+.menubar__brand { flex-shrink: 0; user-select: none; }
+.menubar :is(button, a, input, select, textarea, [role="button"], [contenteditable="true"]),
+.menubar__menus, .menu__panel, .show-toolbar {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+.menubar .show-toolbar { margin-left: auto; }
+.menubar__menus { margin-right: 30px; }
+/* Even when the user hides the menu, keep hit targets and drag space off the deck. */
+#app:not(:has(.menubar)) {
+  box-sizing: border-box;
+  padding-top: 34px;
+}
+#app:not(:has(.menubar))::before {
+  content: 'Engine Studio';
+  position: absolute;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 12px 1px;
+  display: flex;
+  align-items: center;
+  color: var(--color-text-strong, #e4e9ef);
+  background: var(--color-chrome-bg, #161b20);
+  font: 600 12px system-ui, sans-serif;
+  user-select: none;
+  app-region: drag;
+  -webkit-app-region: drag;
+}

@@ -1,5 +1,7 @@
 import type {ShowConfig,HelperStatus,Profile,Fixture} from './types'
 import {defaultConfig} from './defaults'
+import {latestLayoutPatch,layoutSupported} from './fixtureLayoutMerge'
+import {studioAutoConfigure} from './studioAuto'
 export function plain<T>(value:T):T{return JSON.parse(JSON.stringify(value)) as T}
 const sources=new Set(['pan','panFine','tilt','tiltFine','intensity','red','green','blue','zero','white','panelPan','panelTilt','led1','led2','led3','led4','led5','led6','led7','led8','laserRed1','laserRed2','laserGreen1','laserGreen2','yellowStrobe','constant'])
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
@@ -22,6 +24,7 @@ export function validateConfig(config:ShowConfig,status:HelperStatus|null){
  const ranges={...bounds};if(status?.capabilities?.audioReactive===1)Object.assign(ranges,{audioGain:[.01,8],audioGateDB:[-80,-20],audioSensitivity:[.5,3]})
  for(const [key,[min,max]]of Object.entries(ranges)){const n=config[key];if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw new Error(key+': enter a number within '+min+'..'+max)}
  if(!['Circle','8-Figure','Pan-Tilt Sweep','Static'].includes(config.effect))throw new Error('Unknown movement effect')
+ if(Object.hasOwn(config,'studioAuto')&&typeof config.studioAuto!=='boolean')throw new Error('studioAuto must be boolean')
  if(status?.capabilities?.audioReactive===1&&!['off','beat','audio','hybrid'].includes(config.musicMode))throw new Error('Unknown music response mode')
  if(status?.capabilities?.lightingShow===1){
   if(!['manual','balanced','energetic','ambient'].includes(config.showStyle))throw new Error('Unknown show style')
@@ -44,11 +47,15 @@ export function validateConfig(config:ShowConfig,status:HelperStatus|null){
 export function buildConfig(status:HelperStatus,draft:ShowConfig,baseline:ShowConfig):ShowConfig{
  const config=plain(status.config);const known=new Set([...Object.keys(defaultConfig()),'customProfiles'])
  for(const key of Object.keys(draft)){if(known.has(key)||JSON.stringify(draft[key])!==JSON.stringify(baseline[key]))config[key]=plain(draft[key])}
+ if(layoutSupported(status))config.patch=plain(latestLayoutPatch(status,draft,baseline))
  if(config.customProfiles)config.customProfiles={...status.config.customProfiles,...config.customProfiles}
  if(status.capabilities?.audioReactive!==1)for(const key of ['musicMode','audioGain','audioGateDB','audioSensitivity']){if(Object.hasOwn(status.config,key))config[key]=status.config[key];else delete config[key]}
  // Older helpers without the lightingShow capability never see the new fields.
  if(status.capabilities?.showDirector!==1)for(const key of ['showProgram','showLasers','showLEDStrobe','showYellowStrobe','showYellowSpeed','showAccent']){if(Object.hasOwn(status.config,key))config[key]=status.config[key];else delete config[key]}
  if(status.capabilities?.lightingShow!==1)for(const key of ['showStyle','showPhraseBeats','white']){if(Object.hasOwn(status.config,key))config[key]=status.config[key];else delete config[key]}
+ const studioAuto=studioAutoConfigure(status,draft,baseline)
+ delete config.studioAuto
+ if(studioAuto!==undefined)config.studioAuto=studioAuto
  validateConfig(config,status);return config
 }
 export function importedShow(raw:unknown):ShowConfig{if(!record(raw))throw new Error('Show configuration must be an object');const input=record(raw.config)?raw.config:raw;if(!Array.isArray(input.patch)||!Array.isArray(input.outputs))throw new Error('Show file requires outputs and patch arrays');return {...defaultConfig(),...plain(input)} as ShowConfig}

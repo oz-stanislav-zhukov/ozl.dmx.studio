@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"ozl.dmx.studio/internal/bridge"
 	"ozl.dmx.studio/internal/connection"
+	"ozl.dmx.studio/internal/ny27nowplaying"
 	"ozl.dmx.studio/internal/webassets"
 	"path/filepath"
 	"runtime"
@@ -20,7 +21,7 @@ import (
 	"time"
 )
 
-const version = "0.6.0"
+const version = "0.6.26"
 
 func main() {
 	if err := run(); err != nil {
@@ -53,12 +54,15 @@ func run() error {
 	remote := flag.Int("remote-port", c.RemotePort, "remote DMX helper port")
 	sshPort := flag.Int("ssh-port", c.SSHPort, "remote SSH port")
 	consolePort := flag.Int("console-port", c.LocalConsolePort, "local EngineX Console tunnel port")
+	mediaPort := flag.Int("media-port", connection.DefaultMediaPort, "local optional read-only EngineX display tunnel (0 disables)")
 	remoteConsole := flag.Int("remote-console-port", c.RemoteConsolePort, "remote EngineX Console port")
 	console := flag.Bool("console", c.ConsoleEnabled, "enable console tunnel")
 	web := flag.String("web", c.WebAddress, "loopback web address")
 	catalog := flag.String("profiles", filepath.Join(filepath.Dir(exe), "profiles"), "fixture JSON directory")
 	noBrowser := flag.Bool("no-browser", false, "do not open browser")
+	desktopLifetime := flag.Bool("desktop-lifetime", false, "close this bridge and its tunnels when the desktop parent closes stdin")
 	flag.Parse()
+	publisher := takeNY27NowPlaying()
 	c.LocalPort, c.RemotePort, c.SSHPort, c.LocalConsolePort, c.RemoteConsolePort, c.ConsoleEnabled, c.WebAddress = *port, *remote, *sshPort, *consolePort, *remoteConsole, *console, *web
 	if parts := strings.Split(*host, "@"); len(parts) == 2 {
 		c.User, c.Host = parts[0], parts[1]
@@ -77,6 +81,9 @@ func run() error {
 	defer listener.Close()
 	manager := connection.New(c, configPath, *ssh, c.WebAddress)
 	defer manager.Close()
+	if err = manager.ConfigureMedia(*mediaPort); err != nil {
+		return err
+	}
 	if loadErr != nil {
 		manager.SetError(fmt.Errorf("connection file invalid: %w; save corrected settings", loadErr))
 	} else {
@@ -88,11 +95,22 @@ func run() error {
 	}
 	client := &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{Proxy: nil}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	defer client.CloseIdleConnections()
-	handler := bridge.New(bridge.Config{Client: client, Authority: c.WebAddress, ProfilesDirectory: *catalog, Version: version, Assets: webassets.Handler(), Connection: manager})
+	handler := bridge.New(bridge.Config{Client: client, Authority: c.WebAddress, ProfilesDirectory: *catalog, Version: version, Assets: webassets.Handler(), Connection: manager, MediaEndpoint: manager.MediaEndpoint})
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second}
 	defer server.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *desktopLifetime {
+		read := bridge.NewNowPlayingSource(client, manager.Endpoint, manager.MediaEndpoint)
+		controller := ny27nowplaying.NewController(filepath.Dir(configPath), publisher, read)
+		history := ny27nowplaying.NewHistoryController(filepath.Dir(configPath), publisher, bridge.NewPlaybackHistorySource(client, manager.Endpoint, manager.MediaEndpoint))
+		go controller.Run(ctx)
+		go history.Run(ctx)
+		go func() {
+			serveNY27DesktopPipe(os.Stdin, os.Stdout, controller, history)
+			stop()
+		}()
+	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
 	url := "http://" + c.WebAddress

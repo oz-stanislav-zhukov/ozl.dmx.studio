@@ -1,0 +1,49 @@
+@use '../../styles/button-feedback' as motion;
+
+.panel.studio-ny27 {
+  max-width: 1060px;
+
+  .section__body {
+    gap: 10px;
+  }
+
+  p {
+    margin: 0;
+    max-width: 72ch;
+    line-height: 1.45;
+  }
+
+  .studio-ny27__action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .studio-ny27__link {
+    @include motion.surface($rest: color-mix(in srgb, var(--color-chrome-bg), var(--color-accent) 14%));
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    color: var(--color-text-strong);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+
+  small {
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+  }
+}

@@ -1,0 +1,17 @@
+@use '../styles/button-feedback' as motion;
+
+.tippy-box[data-theme~='ozl'][data-theme~='ozl-rail'] { border: 0; }
+
+.rail > .rail__btn {
+  border: 0;
+  border-radius: 9px;
+  color: var(--color-text-muted);
+  @include motion.surface();
+
+  &[aria-current='page'] {
+    --button-surface: color-mix(in srgb, var(--ui-control-selected-bg) 92%, var(--color-accent));
+    color: var(--color-link);
+  }
+
+  &:focus-visible { outline-offset: 1px; }
+}

@@ -1,4 +1,6 @@
 import type {HelperStatus,Profile,BridgeInfo} from './types'
+import type {FixtureManualWireCommand} from './fixtureManualWire'
+import type {FixturePositionCommand} from './fixturePositionWire'
 
 async function request<T>(path:string,data?:unknown,signal?:AbortSignal,keepalive=false):Promise<T>{
  const body=data===undefined?undefined:JSON.stringify(data)
@@ -13,5 +15,10 @@ async function request<T>(path:string,data?:unknown,signal?:AbortSignal,keepaliv
 }
 export async function getStatus(signal?:AbortSignal){const s=await request<HelperStatus>('/api/status',undefined,signal);if(!s.config||typeof s.running!=='boolean')throw new Error('Incomplete helper status');return s}
 export function action(data:Record<string,unknown>,keepalive=false){return request<HelperStatus>('/api/action',data,undefined,keepalive)}
+export function fixtureManualAction(data:FixtureManualWireCommand,signal?:AbortSignal){return request<unknown>('/api/action',data,signal)}
+export function fixtureSourceAction(data:import('./scopedManualSource').SourceRequest,signal:AbortSignal){
+ return request<unknown>('/api/action',data,signal)
+}
+export function fixturePositionAction(data:FixturePositionCommand){return request<unknown>('/api/action',data)}
 export function getCatalog(){return request<Profile[]>('/api/profiles')}
 export function getBridgeInfo(){return request<BridgeInfo>('/api/info')}

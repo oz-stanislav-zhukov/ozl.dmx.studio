@@ -24,12 +24,21 @@
         <OutputsPanel v-else-if="activePanel === 'outputs'" @edit-json="openJson('outputs')" />
         <AudioPanel v-else-if="activePanel === 'audio'" />
         <MonitorPanel v-else-if="activePanel === 'monitor'" :selected="selectedFixture" @select="selectedFixture = $event" />
+        <ManualFixturesPanel
+          v-else-if="activePanel === 'manualfixtures'" :status="show.status" :connected="show.connected"
+          :draft="show.draft" :busy="show.busy" @source="setManualAudioSource"
+        />
+        <Ny27Panel
+          v-else-if="activePanel === 'ny27'" :settings-open="settingsOpen"
+          @access-settings="openSettings('ny27')"
+        />
       </div>
     </main>
     <StatusBar v-if="appearance.statusbar" />
 
     <SettingsModal v-model:open="settingsOpen" :initial-section="settingsSection" />
     <JsonModal v-model:open="jsonOpen" :kind="jsonKind" />
+    <GuideModal v-model:open="guideOpen" />
     <UIToastHost ref="toastHost" />
 
     <input
@@ -52,7 +61,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MenuBar from './app/MenuBar.vue'
 import ActivityRail from './app/ActivityRail.vue'
@@ -62,23 +71,46 @@ import OverviewPanel from './components/overview/OverviewPanel.vue'
 import EngineOsPanel from './components/engine/EngineOsPanel.vue'
 import ConsolePanel from './components/console/ConsolePanel.vue'
 import FixturesPanel from './components/fixtures/FixturesPanel.vue'
+import ManualFixturesPanel from './components/fixtures/ManualFixturesPanel.vue'
 import OutputsPanel from './components/outputs/OutputsPanel.vue'
 import AudioPanel from './components/audio/AudioPanel.vue'
 import MonitorPanel from './components/monitor/MonitorPanel.vue'
+import Ny27Panel from './components/ny27/Ny27Panel.vue'
+import { subscribeNy27TrackPrefill } from './components/ny27requests/ny27RequestsDraft'
+import { openStack } from './shared/ui/modalStack'
 import SettingsModal from './components/dialogs/SettingsModal.vue'
 import JsonModal from './components/dialogs/JsonModal.vue'
+import GuideModal from './components/dialogs/GuideModal.vue'
 import UIToastHost, { type ToastItem } from './shared/ui/UIToastHost.vue'
 import { useShowStore } from './stores/show'
+import { fixtureManualKey, type ManualTarget } from './services/manualControl'
+import { canConfigureManualAudio, editManualAudioBinding, type ManualAudioField, type ManualSourceChoice } from './services/manualChannelAudio'
+import { useManualStrings } from './i18n/manualFixtures'
+import { useStudioFixtureManual } from './services/studioFixtureManual'
+import { scopedManualSourceKey } from './services/scopedManualSource'
 import { useAppearanceStore, type LangId } from './stores/appearance'
 
-type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'outputs' | 'audio' | 'monitor'
-type SettingsSection = 'appearance' | 'effects' | 'shortcuts' | 'connection' | 'about'
+type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'outputs' | 'audio' | 'monitor' | 'manualfixtures' | 'ny27'
+type SettingsSection = 'appearance' | 'effects' | 'shortcuts' | 'connection' | 'ny27' | 'about'
 
 const { t } = useI18n()
 const show = useShowStore()
 const appearance = useAppearanceStore()
+const manual = useStudioFixtureManual(show)
+const manualCopy = useManualStrings()
+provide(fixtureManualKey, manual)
+provide(scopedManualSourceKey, manual.sources)
 
-const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'outputs', 'audio', 'monitor']
+function setManualAudioSource(target: ManualTarget, field: ManualAudioField, source: ManualSourceChoice) {
+  if (!show.connected || show.busy || !canConfigureManualAudio(show.status) || show.status?.patchRevision !== target.patchRevision) return
+  const row = manual.fixtures.value.find(item => item.target.universe === target.universe &&
+    item.target.address === target.address && item.target.profile === target.profile)
+  if (row?.fields[field] && !editManualAudioBinding(show.draft, target, field, source)) {
+    show.actionError = manualCopy.value.audioSaveError
+  }
+}
+
+const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'outputs', 'audio', 'monitor', 'manualfixtures', 'ny27']
 
 // The activity rail is the single section selector; Overview is the default.
 const activePanel = ref<PanelId>('overview')
@@ -87,7 +119,17 @@ const selectedFixture = ref<number | null>(null)
 const settingsOpen = ref(false)
 const settingsSection = ref<SettingsSection>('appearance')
 const jsonOpen = ref(false)
+const guideOpen = ref(false)
 const jsonKind = ref<'outputs' | 'patch'>('outputs')
+let releaseNy27Prefill: (() => void) | undefined
+let awaitingNy27Panel = false
+
+function revealNy27Prefill() {
+  if (!awaitingNy27Panel || openStack.length || settingsOpen.value || jsonOpen.value || guideOpen.value) return
+  awaitingNy27Panel = false
+  selectPanel('ny27')
+}
+watch([() => openStack.length, settingsOpen, jsonOpen, guideOpen], revealNy27Prefill)
 
 const toastHost = ref<InstanceType<typeof UIToastHost> | null>(null)
 const showFileInput = ref<HTMLInputElement | null>(null)
@@ -191,6 +233,10 @@ function onMenuAction(action: string) {
     case 'rail': appearance.rail = !appearance.rail; break
     case 'statusbar': appearance.statusbar = !appearance.statusbar; break
     case 'menubar': appearance.menubar = !appearance.menubar; break
+    case 'guide':
+      document.querySelector<HTMLElement>('[data-menu="help"]')?.focus({ preventScroll: true })
+      guideOpen.value = true
+      break
     case 'shortcuts': openSettings('shortcuts'); break
     case 'about': openSettings('about'); break
     default:
@@ -200,6 +246,7 @@ function onMenuAction(action: string) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (guideOpen.value) return
   const target = event.target as HTMLElement | null
   const mod = event.ctrlKey || event.metaKey
   if (mod && (event.shiftKey || event.altKey) && event.key.toLowerCase() === 'b') {
@@ -235,10 +282,15 @@ function syncLanguage() {
 onMounted(() => {
   show.start()
   syncLanguage()
+  releaseNy27Prefill = subscribeNy27TrackPrefill(() => {
+    awaitingNy27Panel = true
+    revealNy27Prefill()
+  })
   window.addEventListener('keydown', onKeydown)
 })
 
 onBeforeUnmount(() => {
+  releaseNy27Prefill?.()
   show.dispose()
   window.removeEventListener('keydown', onKeydown)
 })

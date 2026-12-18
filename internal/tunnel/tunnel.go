@@ -53,6 +53,7 @@ func StartWithConsole(binary, host, port, consolePort string) (*Session, error) 
 }
 
 type Options struct {
+	Quiet                                                                      bool
 	Port, ConsolePort                                                          string
 	RemotePort, RemoteConsolePort, SSHPort, Timeout, KeepAlive, KeepAliveCount int
 }
@@ -95,7 +96,9 @@ func StartConfigured(binary, host string, o Options) (*Session, error) {
 	}
 	args = append(args, host)
 	cmd := exec.Command(binary, args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if !o.Quiet {
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	}
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("cannot start SSH (%s): %w", binary, err)
 	}

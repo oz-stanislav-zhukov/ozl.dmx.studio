@@ -85,6 +85,7 @@ function place() {
     top: `${top}px`,
     maxHeight: `${maxHeight}px`,
     overflowY: 'auto',
+    overscrollBehaviorY: 'contain',
     margin: '0',
   }
 }
@@ -124,19 +125,27 @@ function onEscape(event: KeyboardEvent) {
   if (open.value && event.key === 'Escape') { event.stopPropagation(); open.value = false }
 }
 
-// Close on scroll/resize: a teleported fixed popup would detach from its trigger.
+// Outside scrolling or a resize can detach the fixed popup from its trigger.
 function close() { open.value = false }
+
+function onDocumentScroll(event: Event) {
+  if (!open.value) return
+  const target = event.target
+  // Capture also sees the teleported list's own scrolling.
+  if (target instanceof Node && menuEl.value?.contains(target)) return
+  close()
+}
 
 onMounted(() => {
   document.addEventListener('pointerdown', onDocPointerDown)
   window.addEventListener('keydown', onEscape, true)
   window.addEventListener('resize', close)
-  document.addEventListener('scroll', close, true)
+  document.addEventListener('scroll', onDocumentScroll, true)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocPointerDown)
   window.removeEventListener('keydown', onEscape, true)
   window.removeEventListener('resize', close)
-  document.removeEventListener('scroll', close, true)
+  document.removeEventListener('scroll', onDocumentScroll, true)
 })
 </script>
