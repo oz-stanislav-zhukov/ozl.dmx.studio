@@ -15,6 +15,7 @@ type directorOutput struct {
 type showDirector struct {
 	initialized, quietSeen, previousHit                                                   bool
 	lastSec, lastBeat, fast, slow, riseSince, quietSince, stageBeat, dropUntil, coolUntil float64
+	dipSince                                                                              float64
 	lastLaser, lastFlash, laserUntil, flashUntil                                          float64
 	period, color, accent                                                                 float64
 	stage                                                                                 string
@@ -55,6 +56,14 @@ func (d *showDirector) update(in directorInput) directorOutput {
 	d.fast = approach(d.fast, level, dt, .35)
 	d.slow = approach(d.slow, level, dt, 8)
 	rise := d.fast - d.slow
+	// A DJ breakdown is rarely silence: the mix just gets ~40% quieter than
+	// its recent average. Four beats of that counts like a quiet moment, so
+	// the energy return after it can be a drop.
+	if !audible || d.fast >= .6*d.slow {
+		d.dipSince = in.Beats
+	} else if in.Beats-d.dipSince >= 4 {
+		d.quietSeen = true
+	}
 	if rise < .04 || dt == 0 || d.fast-previousFast < .008*dt {
 		d.riseSince = in.Beats
 	}

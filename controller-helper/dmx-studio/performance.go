@@ -58,6 +58,8 @@ type showFrame struct {
 	director        directorOutput
 	cue             scoreCue
 	ledPunch        studioLEDPunchCue
+	spiderDrive     spiderDriveCue
+	bpm             float64 // deck tempo, else configured; for beat-length holds
 }
 
 type showPos struct {
@@ -84,6 +86,7 @@ type showEngine struct {
 	banks         map[[2]int]int
 	cycle         float64
 	ledPunch      studioLEDPunchState
+	spiderDrive   spiderDriveState
 }
 
 func newShowEngine() *showEngine {
@@ -97,6 +100,7 @@ func (e *showEngine) reset(signature string) {
 		e.banks = nil
 		e.ledPunch.cancel()
 		e.ledPunch.banks, e.ledPunch.cursor, e.ledPunch.pair = 0, 0, 0
+		e.spiderDrive.cancel()
 	}
 }
 
@@ -168,6 +172,11 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 	}
 	f.perf.last = now
 	fr.dt = dt
+	fr.bpm = num(c["bpm"])
+	if f.clock.deck != 0 && f.clock.bpm > 0 {
+		fr.bpm = f.clock.bpm
+	}
+	fr.bpm = math.Max(30, math.Min(300, fr.bpm))
 	switch mode {
 	case "beat":
 		if f.clock.deck == 0 || f.clock.playing {

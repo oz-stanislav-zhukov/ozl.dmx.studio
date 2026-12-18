@@ -143,17 +143,28 @@ func TestStudioLEDPunchRenderKeepsExactProtectedBytes(t *testing.T) {
 			maxLift := [2]int{}
 			starts, litFrames := 0, 0
 			var isolatedPairs uint8
+			drove := 0
 			for i := 0; i < 60*int(frameRate); i++ {
 				a := ledPunchTraceFrame(off, i, bpm)
 				b := ledPunchTraceFrame(on, i, bpm)
 				if len(a) != 512 || len(b) != 512 {
 					t.Fatalf("wrong frame width: %d %d", len(a), len(b))
 				}
+				// The Spider beat strobe owns A005..A012 while it runs; this
+				// test checks the separate punch voice everywhere else.
+				driving := on.perf.spiderDrive.section != ""
+				if driving {
+					drove++
+				}
 				for j := range a {
 					if !ledPunchTraceOrdinary(j+1) && a[j] != b[j] {
 						t.Fatalf("t=%d: non-ordinary A%03d changed %d → %d", i, j+1, a[j], b[j])
 					}
-					if ledPunchTraceOrdinary(j+1) && b[j] < a[j] {
+					// Spider LEDs A005..A012 may dip below base: in build/drop the
+					// owner-requested beat strobe (studio_spider_drive.go) is made
+					// of those ordinary dimmers. Everything else only lifts.
+					spiderLED := driving && j+1 >= 5 && j+1 <= 12
+					if ledPunchTraceOrdinary(j+1) && !spiderLED && b[j] < a[j] {
 						t.Fatalf("t=%d: accent cut base A%03d %d → %d", i, j+1, a[j], b[j])
 					}
 				}
@@ -164,7 +175,7 @@ func TestStudioLEDPunchRenderKeepsExactProtectedBytes(t *testing.T) {
 				}
 				maxLift[0], maxLift[1] = max(maxLift[0], spiderLift), max(maxLift[1], bekLift)
 				n := 0
-				for j := 4; j <= 11; j++ {
+				for j := 4; j <= 11 && !driving; j++ {
 					if b[j] != a[j] {
 						n++
 						isolatedPairs |= 1 << ((j - 4) % 4)
@@ -183,10 +194,10 @@ func TestStudioLEDPunchRenderKeepsExactProtectedBytes(t *testing.T) {
 					}
 				}
 			}
-			if maxLift[0] < 25 || maxLift[1] < 25 || starts < 8 || litFrames > starts*4 || isolatedPairs != 0b1111 {
+			if maxLift[0] < 25 || maxLift[1] < 25 || starts < 8 || litFrames > starts*4 || drove == 0 && isolatedPairs != 0b1111 {
 				t.Fatalf("not enough useful spaced variation: peak=%v, hits=%d, bright=%d, pairs=%04b", maxLift, starts, litFrames, isolatedPairs)
 			}
-			t.Logf("Spider/BEK peak gain=%v DMX counts, %d accents in 60s, %d highlighted frames, all four optional Spider pairs", maxLift, starts, litFrames)
+			t.Logf("Spider/BEK peak gain=%v DMX counts, %d accents in 60s, %d highlighted frames, %d frames under the Spider beat drive", maxLift, starts, litFrames, drove)
 		})
 	}
 }

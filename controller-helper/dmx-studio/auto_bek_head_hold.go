@@ -3,9 +3,10 @@ package dmxstudio
 import "math"
 
 const (
-	// Same accepted hold/reach as the Spider poses (Direct Auto values),
-	// not a measured BEKBOES travel time.
+	// Floor of the hold. The musical hold is also never shorter than 8 beats
+	// (owner limit for enabled BEKBOES music motion; gear chatter reported).
 	bekHeadHoldSeconds = 3.0
+	bekHeadHoldBeats   = 8.0
 	bekPoseReach       = 30
 )
 
@@ -59,7 +60,7 @@ func (st *bekHeadCommand) holdTarget(fr *showFrame, pos *showPos, rails [4]manua
 		return
 	}
 	st.hold += math.Max(0, math.Min(1/frameRate, fr.dt))
-	if !st.cues.accepts(fr, st.hold >= bekHeadHoldSeconds, bank%2 == 0) {
+	if !st.cues.accepts(fr, st.hold >= math.Max(bekHeadHoldSeconds, bekHeadHoldBeats*60/math.Max(30, fr.bpm)), bank%2 == 0) {
 		return
 	}
 	ch := bekPoseOrder[st.next]

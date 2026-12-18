@@ -138,6 +138,7 @@ func (f *Feature) studioLEDPunchFrame(fr *showFrame, c map[string]any, totalBeat
 		f.lastOutputSignature == f.perf.signature
 	on := f.Running && confirmedOutput && realDeck && fr.music && fr.fresh && fr.energy >= .16 &&
 		studioOwnsLights(c) && fr.style == "energetic" && c["showLEDStrobe"] == true && num(c["showAccent"]) > 0
+	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, totalBeats, on, fr.cue.studioOnset, fr.cue.studioDownbeat, fr.cue.section)
 	return f.perf.ledPunch.tick(now, totalBeats, clock, on, fr.cue.studioOnset, fr.cue.studioDownbeat, fr.cue.section)
 }
 

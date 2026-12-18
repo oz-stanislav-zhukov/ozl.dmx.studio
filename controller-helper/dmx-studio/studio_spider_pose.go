@@ -3,11 +3,25 @@ package dmxstudio
 import "math"
 
 const (
-	// Same accepted limits as the Direct Auto Spider session
-	// (direct_head_auto.go: reach 30, directAutoHold). Not a measured speed.
-	spiderHoldSeconds = 3.0
-	spiderPoseReach   = 30
+	// Reach as in the Direct Auto Spider session (direct_head_auto.go).
+	// Hold is a musical length (see spiderHold) with this floor; travel time
+	// of the real motors has not been measured.
+	spiderHoldFloor = 1.5
+	spiderPoseReach = 30
 )
+
+// Pose cadence by section: groove one leg every 2 bars, build one leg every
+// bar, drop both legs crosswise every bar (a rolling "wave").
+func spiderHold(section string, bpm float64) (seconds float64, both bool) {
+	beats := 8.0
+	switch section {
+	case "build":
+		beats = 4
+	case "drop":
+		beats, both = 4, true
+	}
+	return math.Max(spiderHoldFloor, beats*60/math.Max(30, bpm)), both
+}
 
 // Two independent legs: lower byte = outward, higher byte = inward.
 // Each accepted cue moves exactly one leg end to end.
@@ -19,6 +33,7 @@ type spiderPoseState struct {
 	hold              float64
 	cues              stageHeadCue
 	next              int
+	cross             bool
 }
 
 // Only the verified two coarse DMX motors in the Studio Spider profile have
@@ -37,7 +52,8 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 	}
 
 	st.hold += math.Max(0, math.Min(fr.dt, 1/frameRate))
-	if !st.cues.accepts(fr, st.hold >= spiderHoldSeconds, bank%2 != 0) {
+	holdFor, both := spiderHold(fr.cue.section, fr.bpm)
+	if !st.cues.accepts(fr, st.hold >= holdFor, bank%2 != 0) {
 		return
 	}
 
@@ -55,7 +71,13 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 		}
 	}
 	pose := spiderLegPoses[st.next]
-	st.next = (st.next + 1) % len(spiderLegPoses)
+	if both {
+		// Both legs swap to opposite ends at once: a crosswise roll.
+		st.cross = !st.cross
+		pose = [2]bool{st.cross, !st.cross}
+	} else {
+		st.next = (st.next + 1) % len(spiderLegPoses)
+	}
 	var p [2]int
 	for i := range p {
 		inward := pose[i] != (bank%2 != 0) // mirror neighbouring Spiders

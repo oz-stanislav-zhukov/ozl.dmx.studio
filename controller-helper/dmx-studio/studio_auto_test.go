@@ -159,7 +159,9 @@ func checkStudioAutoFromPriorPose(t *testing.T, centered bool) {
 	axes := []int{0, 1, 15, 16, 19, 20}
 	mins, maxs := [6]int{255, 255, 255, 255, 255, 255}, [6]int{}
 	var previous map[[2]int]showPos
-	for i := 0; i <= 360; i++ {
+	// 20 s: BEKBOES moves one channel per cue and holds >= 8 beats, so its
+	// third channel (A017) needs more than the former 12 s window.
+	for i := 0; i <= 600; i++ {
 		tm := float64(i) / frameRate
 		if i%12 == 0 {
 			auto.clock.update(tm, tm, 120, clockSample{deck: 1, sourceOrigin: "local", sourceID: "offline-a", playing: true, bpm: 128.001, beat: math.Mod(tm*128.001/60, 4), position: math.NaN()})
@@ -210,9 +212,9 @@ func checkStudioAutoFromPriorPose(t *testing.T, centered bool) {
 		}
 		previous = nowPositions
 	}
-	t.Logf("12 s coarse window: %v–%v", mins, maxs)
+	t.Logf("20 s coarse window: %v–%v", mins, maxs)
 	if maxs[4]-mins[4] < 8 {
-		t.Fatalf("A020 only moved %d coarse counts in 12 seconds", maxs[4]-mins[4])
+		t.Fatalf("A020 only moved %d coarse counts in 20 seconds", maxs[4]-mins[4])
 	}
 	if centered {
 		for j, axis := range axes[:4] {

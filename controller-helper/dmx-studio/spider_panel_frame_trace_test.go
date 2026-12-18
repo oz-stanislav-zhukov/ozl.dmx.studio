@@ -2,6 +2,7 @@ package dmxstudio
 
 import (
 	"bytes"
+	"math"
 	"os"
 	"testing"
 	"time"
@@ -13,12 +14,14 @@ import (
 const traceBPM, traceSeconds = 130.0, 60
 const staleFrom, staleTo = 30.0, 36.0
 
-func renderFrameTrace(t *testing.T) [][]byte {
+func renderFrameTrace(t *testing.T) [][]byte { return renderFrameTraceLED(t, false) }
+
+func renderFrameTraceLED(t *testing.T, ledStrobe bool) [][]byte {
 	t.Helper()
 	f := showFeature(t)
 	configureStudioAutoTest(t, f, map[string]any{
 		"studioAuto": true, "showStyle": "energetic", "showProgram": "music", "musicMode": "hybrid",
-		"showAccent": .8, "intensity": 255.0, "showLEDStrobe": false, "showLasers": false, "showYellowStrobe": false,
+		"showAccent": .8, "intensity": 255.0, "showLEDStrobe": ledStrobe, "showLasers": false, "showYellowStrobe": false,
 	})
 	patch, _ := objects(f.Config["patch"])
 	patch[1]["motionEnabled"] = true
@@ -88,11 +91,12 @@ func TestSpiderFixedPosesAndBekPanelPositionFinalFrame(t *testing.T) {
 			if sec >= staleFrom && sec < staleTo+.5 {
 				t.Fatalf("Spider moved on stale audio at %.2fs", sec)
 			}
-			if first >= 0 && float64(i-lastChange)/frameRate < spiderHoldSeconds-1e-9 {
+			// Shortest musical hold: one bar (drop/build), floor 1.5 s.
+			if first >= 0 && float64(i-lastChange)/frameRate < math.Max(spiderHoldFloor, 4*60/traceBPM)-1e-9 {
 				t.Fatalf("Spider pose held only %.2fs at %.2fs", float64(i-lastChange)/frameRate, sec)
 			}
-			if first >= 0 && p != lastP && q != lastT {
-				t.Fatalf("both legs changed in one cue at %.2fs", sec)
+			if first >= 0 && p != lastP && q != lastT && p == q {
+				t.Fatalf("both legs moved the same way in one cue at %.2fs", sec)
 			}
 			if first < 0 {
 				first = i
@@ -158,7 +162,7 @@ func checkBekFixedPoses(t *testing.T, frames [][]byte) {
 			if sec >= staleFrom && sec < staleTo+.5 {
 				t.Fatalf("BEKBOES moved on stale audio at %.2fs", sec)
 			}
-			if lastChange >= 0 && float64(i-lastChange)/frameRate < bekHeadHoldSeconds-1e-9 {
+			if lastChange >= 0 && float64(i-lastChange)/frameRate < math.Max(bekHeadHoldSeconds, bekHeadHoldBeats*60/traceBPM)-1e-9 {
 				t.Fatalf("BEKBOES command held only %.2fs", float64(i-lastChange)/frameRate)
 			}
 			lastChange = i
