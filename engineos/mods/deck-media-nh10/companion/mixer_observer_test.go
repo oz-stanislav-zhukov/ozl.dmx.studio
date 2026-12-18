@@ -1,0 +1,91 @@
+package main
+
+import (
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestMixerPositionsOnlyLocalAndFresh(t *testing.T) {
+	s := newStore(nil)
+	now := time.Now().Truncate(time.Millisecond)
+	req := func(address, method, path, body, origin string) *httptest.ResponseRecorder {
+		r := localRequest(method, address, path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		w := httptest.NewRecorder()
+		h := s.publisher(address)
+		if address == readAddress {
+			h = s.reader(address)
+		}
+		h.ServeHTTP(w, r)
+		return w
+	}
+	route := "/snapshot-mixer"
+	in := `{"version":1,"observedAt":` + strconv.FormatInt(now.UnixMilli(), 10) + `,"ch1":0,"ch2":0.7,"crossfader":1,"crossfaderEnabled":false}`
+	if req(publishAddress, "POST", route, in, "https://elsewhere.test").Code != 403 ||
+		req(readAddress, "POST", route, in, "").Code != 405 || req(publishAddress, "GET", route, "", "").Code != 405 {
+		t.Fatal("unexpected cross-origin or route access")
+	}
+	if req(publishAddress, "POST", route, in, "").Code != 200 {
+		t.Fatal("local read-only observer rejected")
+	}
+	body := req(readAddress, "GET", "/status", "", "").Body.String()
+	for _, w := range []string{`"deckMixerV1"`, `"source":"nh10-planck"`, `"ch1":0`, `"ch2":0.7`, `"crossfader":1`, `"crossfaderEnabled":false`} {
+		if !strings.Contains(body, w) {
+			t.Fatalf("lost real zero/false or position %s: %s", w, body)
+		}
+	}
+	if strings.Contains(body, "observedAt") || strings.Contains(body, "/Engine/") {
+		t.Fatal("leaked private URL/timestamp")
+	}
+	if s.mixerRead(now.Add(mixerFresh)) != nil {
+		t.Fatal("stale physical position")
+	}
+	for _, data := range []string{
+		strings.Replace(in, `"ch2":0.7`, `"ch2":1.01`, 1),
+		strings.Replace(in, `"ch2":0.7`, `"ch2":"0.7"`, 1),
+		strings.Replace(in, `"crossfaderEnabled":false`, `"crossfaderEnabled":0`, 1),
+		strings.Replace(in, `"crossfaderEnabled":false`, `"postCrossfadeLevel":0.4`, 1),
+		in + strings.Repeat(" ", 515),
+	} {
+		if w := req(publishAddress, "POST", route, data, ""); w.Code != 400 {
+			t.Fatalf("invalid frame accepted: %d", w.Code)
+		}
+	}
+}
+
+func TestMixerReadDoesNotRequireLoadedTrackOrReuseUnobservedFaders(t *testing.T) {
+	s := newStore(nil)
+	now := time.UnixMilli(1720000000000)
+	x := .25
+	first := mixerSample{mixerValues: mixerValues{Cross: &x}, Version: 1, ObservedAt: now.UnixMilli()}
+	if !s.mixerWrite(first, now) {
+		t.Fatal("valid observation rejected")
+	}
+	if got := s.mixerRead(now); got == nil || got.CH1 != nil || got.CH2 != nil || *got.Cross != x {
+		t.Fatal("unavailable value was invented")
+	}
+	if len(s.status(now)) != 0 {
+		t.Fatal("mixer requires no track")
+	}
+	zero := 0.
+	if !s.mixerWrite(mixerSample{mixerValues: mixerValues{CH1: &zero}, Version: 1, ObservedAt: now.Add(10 * time.Millisecond).UnixMilli()}, now.Add(10*time.Millisecond)) {
+		t.Fatal("missing channels are allowed")
+	}
+	if got := s.mixerRead(now.Add(10 * time.Millisecond)); got == nil || got.CH1 == nil || *got.CH1 != 0 || got.Cross != nil {
+		t.Fatal("stale field was retained")
+	}
+	_ = s.mixerWrite(first, now.Add(20*time.Millisecond))
+	if got := s.mixerRead(now.Add(20 * time.Millisecond)); got == nil || got.Cross != nil {
+		t.Fatal("late replay replaced current frame")
+	}
+	_ = s.mixerWrite(mixerSample{Version: 1, ObservedAt: now.Add(30 * time.Millisecond).UnixMilli()}, now.Add(30*time.Millisecond))
+	if got := s.mixerRead(now.Add(30 * time.Millisecond)); got != nil {
+		t.Fatal("all-null source must clear")
+	}
+}

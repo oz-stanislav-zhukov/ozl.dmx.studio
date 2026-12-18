@@ -1,0 +1,398 @@
+--- a/observer/LegacyStatusBar.qml
++++ b/observer/LegacyStatusBar.qml
+@@ -36,6 +36,21 @@
+             triggeredOnStart: false
+             running: ozlDeckMedia.ready
+             onTriggered: ozlDeckMedia.tick()
++        }
++
++        property var mixerRequest: null
++        property bool mixerReported: false
++        readonly property Timer mixerPulse: Timer {
++            interval: 350
++            repeat: true
++            triggeredOnStart: false
++            running: ozlDeckMedia.ready
++            onTriggered: ozlDeckMedia.publishPhysicalMixer()
++        }
++        readonly property Timer mixerTimeout: Timer {
++            interval: 650
++            repeat: false
++            onTriggered: ozlDeckMedia.cancelMixerRequest()
+         }
+ 
+         readonly property Timer requestLimit1: Timer {
+@@ -67,6 +82,61 @@
+             publish(2, requestLimit2, hide)
+         }
+ 
++        function mixerPosition(path) {
++            try {
++                const v = lookup(path).value
++                return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1 ? v : null
++            } catch (e) { return null }
++        }
++
++        function physicalMixerFrame() {
++            const values = {version: 1, observedAt: Date.now(), ch1: null, ch2: null,
++                crossfader: null, crossfaderEnabled: null}
++            // The official NH10 StageLinQ UpFader QML reads this exact pair of
++            // native properties, not meters or the resulting post-fader gain.
++            const audio = Config.audio
++            if (audio && typeof audio.hasInternalMixerMode === "boolean") {
++                const internal = audio.hasInternalMixerMode
++                values.ch1 = mixerPosition(internal ? "/Engine/Mixer/Channel1/Volume/Level" : "/Engine/Deck1/DeckFaderVolume")
++                values.ch2 = mixerPosition(internal ? "/Engine/Mixer/Channel2/Volume/Level" : "/Engine/Deck2/DeckFaderVolume")
++            }
++            values.crossfader = mixerPosition("/Engine/Mixer/CrossfaderPosition")
++            try {
++                const mode = lookup("/Engine/Mixer/EnableXfader").state
++                if (typeof mode === "boolean") values.crossfaderEnabled = mode
++            } catch (e) {} // Position is not conditional on the optional mode field.
++            return values
++        }
++
++        function cancelMixerRequest() {
++            if (mixerTimeout) mixerTimeout.stop()
++            const pending = mixerRequest
++            mixerRequest = null
++            if (pending) pending.abort()
++        }
++
++        function publishPhysicalMixer() {
++            if (!ready || Math.ozlDeckMediaR4Resident !== ownerToken || mixerRequest) return
++            try {
++                const sample = physicalMixerFrame()
++                const any = sample.ch1 !== null || sample.ch2 !== null || sample.crossfader !== null ||
++                    sample.crossfaderEnabled !== null
++                if (!any && !mixerReported) return
++                const xhr = new XMLHttpRequest()
++                mixerRequest = xhr
++                xhr.open("POST", "http://127.0.0.1:17847/snapshot-mixer", true)
++                xhr.setRequestHeader("Content-Type", "application/json")
++                xhr.onreadystatechange = function() {
++                    if (xhr.readyState !== XMLHttpRequest.DONE || mixerRequest !== xhr) return
++                    mixerRequest = null
++                    mixerTimeout.stop()
++                    if (xhr.status === 200) mixerReported = any
++                }
++                mixerTimeout.restart()
++                xhr.send(JSON.stringify(sample))
++            } catch (e) { cancelMixerRequest() }
++        }
++
+         function cancelRequest(deck) {
+             const lane = lanes[deck]
+             const pending = lane.request
+@@ -76,6 +146,8 @@
+         }
+ 
+         function deactivate() {
++            cancelMixerRequest()
++            mixerReported = false
+             if (requestLimit1) requestLimit1.stop()
+             if (requestLimit2) requestLimit2.stop()
+             cancelRequest(1)
+--- a/mod.json
++++ b/mod.json
+@@ -1,10 +1,10 @@
+ {
+   "id": "deck-media",
+-  "version": "0.2.9",
++  "version": "0.2.10",
+   "name": "Deck Media",
+   "author": "ozLTeam",
+   "category": "interface",
+-  "description": "Offline NH10 candidate: resident per-deck metadata and saved native overview using a verified Engine library identity.",
++  "description": "NH10: read-only channel and crossfader positions alongside existing Deck Media metadata and saved native overview.",
+   "license": "GPL-3.0-or-later",
+   "minEngineVersion": "5.4.0",
+   "maxEngineVersion": "5.4.0",
+--- a/companion/http.go
++++ b/companion/http.go
+@@ -57,6 +57,10 @@
+ 			jsonReply(w, map[string]any{"decks": s.diagnostics(time.Now())})
+ 			return
+ 		}
++		if r.URL.Path == "/snapshot-mixer" {
++			s.publishMixer(w, r)
++			return
++		}
+ 		if r.URL.Path != "/snapshot" {
+ 			http.NotFound(w, r)
+ 			return
+@@ -88,7 +92,12 @@
+ 			return
+ 		}
+ 		if r.URL.Path == "/status" {
+-			jsonReply(w, map[string]any{"deckMediaV1": map[string]any{"decks": s.status(time.Now())}})
++			now := time.Now()
++			out := map[string]any{"deckMediaV1": map[string]any{"decks": s.status(now)}}
++			if mix := s.mixerRead(now); mix != nil {
++				out["deckMixerV1"] = mix
++			}
++			jsonReply(w, out)
+ 			return
+ 		}
+ 		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")
+--- /dev/null
++++ b/companion/mixer_observer.go
+@@ -0,0 +1,92 @@
++package main
++
++import (
++	"encoding/json"
++	"io"
++	"math"
++	"net/http"
++	"strings"
++	"time"
++)
++
++const mixerFresh = 1500 * time.Millisecond
++
++type mixerValues struct {
++	CH1     *float64 `json:"ch1"`
++	CH2     *float64 `json:"ch2"`
++	Cross   *float64 `json:"crossfader"`
++	Enabled *bool    `json:"crossfaderEnabled"`
++}
++
++type mixerSample struct {
++	mixerValues
++	Version    int   `json:"version"`
++	ObservedAt int64 `json:"observedAt"`
++}
++
++type mixerState struct {
++	mixerSample
++	received time.Time
++}
++
++type mixerStatus struct {
++	mixerValues
++	Source string `json:"source"`
++	AgeMS  int64  `json:"ageMs"`
++}
++
++func mixerPosition(v *float64) bool {
++	return v == nil || !math.IsNaN(*v) && !math.IsInf(*v, 0) && *v >= 0 && *v <= 1
++}
++
++func (m mixerValues) any() bool {
++	return m.CH1 != nil || m.CH2 != nil || m.Cross != nil || m.Enabled != nil
++}
++
++func (s *store) mixerWrite(in mixerSample, now time.Time) bool {
++	at := time.UnixMilli(in.ObservedAt)
++	if in.Version != 1 || now.Sub(at) < 0 || now.Sub(at) >= mixerFresh ||
++		!mixerPosition(in.CH1) || !mixerPosition(in.CH2) || !mixerPosition(in.Cross) {
++		return false
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	if !s.mixer.received.IsZero() && now.Sub(s.mixer.received) >= 0 && now.Sub(s.mixer.received) < mixerFresh &&
++		in.ObservedAt <= s.mixer.ObservedAt {
++		// Duplicate/out-of-order observations cannot renew the age.
++		return true
++	}
++	s.mixer = mixerState{mixerSample: in, received: now}
++	return true
++}
++
++func (s *store) mixerRead(now time.Time) *mixerStatus {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	if s.mixer.received.IsZero() || !s.mixer.mixerValues.any() {
++		return nil
++	}
++	age := now.Sub(time.UnixMilli(s.mixer.ObservedAt))
++	receiptAge := now.Sub(s.mixer.received)
++	if age < 0 || age >= mixerFresh || receiptAge < 0 || receiptAge >= mixerFresh {
++		return nil
++	}
++	return &mixerStatus{mixerValues: s.mixer.mixerValues, Source: "nh10-planck", AgeMS: age.Milliseconds()}
++}
++
++// Called only from the same loopback/Host/Origin-guarded private publisher as
++// the passive QML metadata observer. This sets no Engine property.
++func (s *store) publishMixer(w http.ResponseWriter, r *http.Request) {
++	if r.Method != http.MethodPost || strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]) != "application/json" {
++		http.Error(w, "local QML JSON POST required", http.StatusMethodNotAllowed)
++		return
++	}
++	var in mixerSample
++	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512))
++	d.DisallowUnknownFields()
++	if d.Decode(&in) != nil || d.Decode(new(any)) != io.EOF || !s.mixerWrite(in, time.Now()) {
++		http.Error(w, "invalid mixer snapshot", http.StatusBadRequest)
++		return
++	}
++	jsonReply(w, map[string]any{"version": 1})
++}
+--- /dev/null
++++ b/companion/mixer_observer_test.go
+@@ -0,0 +1,91 @@
++package main
++
++import (
++	"net/http/httptest"
++	"strconv"
++	"strings"
++	"testing"
++	"time"
++)
++
++func TestMixerPositionsOnlyLocalAndFresh(t *testing.T) {
++	s := newStore(nil)
++	now := time.Now().Truncate(time.Millisecond)
++	req := func(address, method, path, body, origin string) *httptest.ResponseRecorder {
++		r := localRequest(method, address, path, strings.NewReader(body))
++		r.Header.Set("Content-Type", "application/json")
++		if origin != "" {
++			r.Header.Set("Origin", origin)
++		}
++		w := httptest.NewRecorder()
++		h := s.publisher(address)
++		if address == readAddress {
++			h = s.reader(address)
++		}
++		h.ServeHTTP(w, r)
++		return w
++	}
++	route := "/snapshot-mixer"
++	in := `{"version":1,"observedAt":` + strconv.FormatInt(now.UnixMilli(), 10) + `,"ch1":0,"ch2":0.7,"crossfader":1,"crossfaderEnabled":false}`
++	if req(publishAddress, "POST", route, in, "https://elsewhere.test").Code != 403 ||
++		req(readAddress, "POST", route, in, "").Code != 405 || req(publishAddress, "GET", route, "", "").Code != 405 {
++		t.Fatal("unexpected cross-origin or route access")
++	}
++	if req(publishAddress, "POST", route, in, "").Code != 200 {
++		t.Fatal("local read-only observer rejected")
++	}
++	body := req(readAddress, "GET", "/status", "", "").Body.String()
++	for _, w := range []string{`"deckMixerV1"`, `"source":"nh10-planck"`, `"ch1":0`, `"ch2":0.7`, `"crossfader":1`, `"crossfaderEnabled":false`} {
++		if !strings.Contains(body, w) {
++			t.Fatalf("lost real zero/false or position %s: %s", w, body)
++		}
++	}
++	if strings.Contains(body, "observedAt") || strings.Contains(body, "/Engine/") {
++		t.Fatal("leaked private URL/timestamp")
++	}
++	if s.mixerRead(now.Add(mixerFresh)) != nil {
++		t.Fatal("stale physical position")
++	}
++	for _, data := range []string{
++		strings.Replace(in, `"ch2":0.7`, `"ch2":1.01`, 1),
++		strings.Replace(in, `"ch2":0.7`, `"ch2":"0.7"`, 1),
++		strings.Replace(in, `"crossfaderEnabled":false`, `"crossfaderEnabled":0`, 1),
++		strings.Replace(in, `"crossfaderEnabled":false`, `"postCrossfadeLevel":0.4`, 1),
++		in + strings.Repeat(" ", 515),
++	} {
++		if w := req(publishAddress, "POST", route, data, ""); w.Code != 400 {
++			t.Fatalf("invalid frame accepted: %d", w.Code)
++		}
++	}
++}
++
++func TestMixerReadDoesNotRequireLoadedTrackOrReuseUnobservedFaders(t *testing.T) {
++	s := newStore(nil)
++	now := time.UnixMilli(1720000000000)
++	x := .25
++	first := mixerSample{mixerValues: mixerValues{Cross: &x}, Version: 1, ObservedAt: now.UnixMilli()}
++	if !s.mixerWrite(first, now) {
++		t.Fatal("valid observation rejected")
++	}
++	if got := s.mixerRead(now); got == nil || got.CH1 != nil || got.CH2 != nil || *got.Cross != x {
++		t.Fatal("unavailable value was invented")
++	}
++	if len(s.status(now)) != 0 {
++		t.Fatal("mixer requires no track")
++	}
++	zero := 0.
++	if !s.mixerWrite(mixerSample{mixerValues: mixerValues{CH1: &zero}, Version: 1, ObservedAt: now.Add(10 * time.Millisecond).UnixMilli()}, now.Add(10*time.Millisecond)) {
++		t.Fatal("missing channels are allowed")
++	}
++	if got := s.mixerRead(now.Add(10 * time.Millisecond)); got == nil || got.CH1 == nil || *got.CH1 != 0 || got.Cross != nil {
++		t.Fatal("stale field was retained")
++	}
++	_ = s.mixerWrite(first, now.Add(20*time.Millisecond))
++	if got := s.mixerRead(now.Add(20 * time.Millisecond)); got == nil || got.Cross != nil {
++		t.Fatal("late replay replaced current frame")
++	}
++	_ = s.mixerWrite(mixerSample{Version: 1, ObservedAt: now.Add(30 * time.Millisecond).UnixMilli()}, now.Add(30*time.Millisecond))
++	if got := s.mixerRead(now.Add(30 * time.Millisecond)); got != nil {
++		t.Fatal("all-null source must clear")
++	}
++}
+--- /dev/null
++++ b/companion/mixer_release_fixture_test.go
+@@ -0,0 +1,59 @@
++package main
++
++import (
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"testing"
++	"time"
++)
++
++func TestMixerReleaseStatusStartsEmptyAndExpires(t *testing.T) {
++	s := newStore(nil)
++	h := s.reader(readAddress)
++	status := func() map[string]json.RawMessage {
++		t.Helper()
++		w := httptest.NewRecorder()
++		h.ServeHTTP(w, localRequest(http.MethodGet, readAddress, "/status", nil))
++		var body map[string]json.RawMessage
++		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &body) != nil ||
++			len(body["deckMediaV1"]) == 0 || strings.Contains(w.Body.String(), "/Engine/") {
++			t.Fatal("base companion status not available")
++		}
++		return body
++	}
++	if _, exists := status()["deckMixerV1"]; exists {
++		t.Fatal("fresh helper must not invent a default fader state")
++	}
++	zero, one, mid, enabled := 0.0, 1.0, .5, true
++	now := time.Now().Truncate(time.Millisecond)
++	sample := mixerSample{
++		mixerValues: mixerValues{CH1: &zero, CH2: &one, Cross: &mid, Enabled: &enabled},
++		Version:     1, ObservedAt: now.UnixMilli(),
++	}
++	future := sample
++	future.ObservedAt++
++	if s.mixerWrite(future, now) || !s.mixerWrite(sample, now) {
++		t.Fatal("future rejected, actual frame accepted")
++	}
++	if s.mixerRead(now.Add(-time.Millisecond)) != nil || s.mixerRead(now.Add(mixerFresh)) != nil {
++		t.Fatal("clock moved or missed samples must expire")
++	}
++	b := status()["deckMixerV1"]
++	var got mixerStatus
++	if json.Unmarshal(b, &got) != nil || got.Source != "nh10-planck" || got.AgeMS < 0 ||
++		got.CH1 == nil || *got.CH1 != 0 || got.CH2 == nil || *got.CH2 != 1 ||
++		got.Cross == nil || *got.Cross != .5 || got.Enabled == nil || !*got.Enabled {
++		t.Fatal("a true position or mode was lost")
++	}
++	// No sleeps or hardware: set the synthetic receipt and sample safely beyond
++	// freshness, then exercise the existing local read-only GET handler again.
++	s.mu.Lock()
++	s.mixer.received = now.Add(-2 * mixerFresh)
++	s.mixer.ObservedAt = s.mixer.received.UnixMilli()
++	s.mu.Unlock()
++	if _, exists := status()["deckMixerV1"]; exists {
++		t.Fatal("expired values must not stay in /status")
++	}
++}
+--- a/companion/store.go
++++ b/companion/store.go
+@@ -73,6 +73,7 @@
+ 	samples   [2]int64
+ 	jobs      chan coverJob
+ 	readCover func(string) []byte
++	mixer     mixerState
+ 	waveJobs  chan waveJob
+ 	readWave  nativeOverviewLoader
+ }

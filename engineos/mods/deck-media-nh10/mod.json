@@ -1,0 +1,18 @@
+{
+  "id": "deck-media",
+  "version": "0.2.11",
+  "name": "Deck Media",
+  "author": "ozLTeam",
+  "category": "interface",
+  "description": "NH10: read-only channel and crossfader positions alongside existing Deck Media metadata and saved native overview.",
+  "license": "GPL-3.0-or-later",
+  "minEngineVersion": "5.4.0",
+  "maxEngineVersion": "5.4.0",
+  "supportedBoards": [
+    "nh10"
+  ],
+  "qmlFiles": {
+    "LegacyStatusBar.qml": "Skins/Embedded/Views/StatusBar/LegacyStatusBar.qml"
+  },
+  "script": "start.sh"
+}

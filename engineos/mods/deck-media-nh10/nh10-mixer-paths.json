@@ -1,0 +1,26 @@
+{
+  "manufacturer_asset": "https://public.inmusiccdn.com/Engine/5.4.0/RELEASE/dfc200413d8b1d63/MIXSTREAMPROGO-5.4.0-Update.img",
+  "image_header_rootfs_record": "2bb0506688f575e35029f7a41e41c82694e6409a0c164b9a1699dab48f525229",
+  "board": "NH10",
+  "fields": {
+    "upfader-branch": [
+      [
+        "/Engine/Mixer/Channel%1/Volume/Level",
+        "/Engine/Deck%1/DeckFaderVolume"
+      ]
+    ],
+    "published-upfaders": [
+      []
+    ],
+    "normalized": [
+      []
+    ],
+    "crossfader": [
+      [
+        "/Engine/Mixer/CrossfaderPosition"
+      ]
+    ]
+  },
+  "full_rootfs_hash_verified": false,
+  "bytes_requested": 167772416
+}
