@@ -18,8 +18,8 @@
   line-height: 1.4;
 }
 
-.show-program__diagnostics h3 {
-  margin: 0;
+.show-program__diagnostics summary {
+  cursor: pointer;
   font-size: 12px;
   font-weight: 650;
 }

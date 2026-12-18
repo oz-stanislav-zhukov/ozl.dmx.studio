@@ -111,6 +111,10 @@ test('confirmed Studio keeps actual audio and a named tempo reference independen
   assert.equal(flow.clock.kind, 'reference')
   assert.equal(flow.clock.follows, true)
   assert.deepEqual([flow.show.program, flow.show.style, flow.show.phraseBeats], ['music', 'balanced', 16])
+  // Studio Auto honors a stored visual style (helper studioAutoValue).
+  status.config.showStyle = 'energetic'
+  assert.equal(audioFlow(status, audio, true, false).show.style, 'energetic')
+  status.config.showStyle = 'manual'
   flow = audioFlow(status, { ...audio, available: false, state: 'stale' }, true, false)
   assert.equal(flow.input.hasSamples, false)
   assert.equal(flow.input.state, 'stale')

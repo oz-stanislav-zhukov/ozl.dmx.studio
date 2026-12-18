@@ -8,7 +8,7 @@
     />
     <nav class="studio-audio__jump" :aria-label="t('workbench.sections')">
       <a href="#audio-input" @click.prevent="jumpTo('audio-input')"><UIIcon name="mic" :size="12" />{{ t('workbench.input') }}</a>
-      <a href="#audio-design" @click.prevent="jumpTo('audio-design')"><UIIcon name="lightbulb" :size="12" />{{ t('workbench.processing') }}</a>
+      <a href="#audio-design" @click.prevent="jumpTo('audio-design')"><UIIcon name="lightbulb" :size="12" />{{ t('audio.show') }}</a>
       <a href="#audio-levels" @click.prevent="jumpTo('audio-levels')"><UIIcon name="soundwave" :size="12" />{{ t('workbench.levels') }}</a>
     </nav>
 
@@ -19,9 +19,9 @@
         <h2><UIIcon name="mic" :size="15" />{{ t('workbench.input') }}</h2>
       </div>
       <div class="section__body">
-        <div class="field-row">
+        <div v-if="!autoLocked" class="field-row">
           <span class="field-row__label">{{ t('audio.mode') }}</span>
-          <UISelect v-model="modeModel" :aria-label="t('audio.mode')" :options="modeOptions" :disabled="autoLocked" />
+          <UISelect v-model="modeModel" :aria-label="t('audio.mode')" :options="modeOptions" />
           <span class="field-row__value" />
         </div>
         <InputSensitivity
@@ -50,24 +50,16 @@
       <div class="section__body">
         <div class="field-row">
           <span class="field-row__label">{{ t('audio.showStyle') }}</span>
-          <UISelect v-model="styleModel" :aria-label="t('audio.showStyle')" :options="styleOptions" :disabled="!showSupported || autoLocked" />
+          <UISelect v-model="styleModel" :aria-label="t('audio.showStyle')" :options="styleOptions" :disabled="!showSupported" />
           <span class="field-row__value" />
         </div>
-        <div class="field-row">
+        <div v-if="!autoLocked" class="field-row">
           <span class="field-row__label">{{ t('audio.showPhrase') }}</span>
-          <UIInputNumber v-model="phraseModel" :aria-label="t('audio.showPhrase')" :min="4" :max="64" :step="1" :disabled="!showSupported || autoLocked" />
+          <UIInputNumber v-model="phraseModel" :aria-label="t('audio.showPhrase')" :min="4" :max="64" :step="1" :disabled="!showSupported" />
           <span class="field-row__value" />
         </div>
-        <p class="section-note">{{ flow.studioAuto ? flowText('studioOwnsMode') : showSupported ? t('audio.showHint') : t('audio.showUnsupported') }}</p>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="section__header">
-        <h2><UIIcon name="sliders2" :size="15" />{{ t('showProgram.title') }}</h2>
-      </div>
-      <div class="section__body">
         <ShowProgram :show-stage="false" />
+        <p class="section-note">{{ autoLocked ? flowText('studioOwnsMode') : showSupported ? t('audio.showHint') : t('audio.showUnsupported') }}</p>
       </div>
     </section>
 
@@ -111,7 +103,7 @@ import UIInputNumber from '../../shared/ui/UIInputNumber.vue'
 import UISlider from '../../shared/ui/UISlider.vue'
 import AudioMeters from './AudioMeters.vue'
 import AudioSignalFlow from './AudioSignalFlow.vue'
-import { audioFlow } from './audioFlow'
+import { audioFlow, autoStyle } from './audioFlow'
 import { useAudioFlowI18n } from './audioFlowStrings'
 import AudioSpectrum from './AudioSpectrum.vue'
 import InputSensitivity from './InputSensitivity.vue'
@@ -135,10 +127,12 @@ const modeModel = computed<string>({
     }
   },
 })
+// Studio Auto honors the stored style except 'manual' (helper studioAutoValue),
+// so the style stays editable there; the change goes out with Apply.
 const styleModel = computed<string>({
-  get: () => flow.value.studioAuto ? 'balanced' : draft.value.showStyle,
+  get: () => autoLocked.value ? autoStyle(draft.value.showStyle) : draft.value.showStyle,
   set: value => {
-    if (!autoLocked.value && (value === 'manual' || value === 'balanced' || value === 'energetic' || value === 'ambient')) {
+    if (value === 'balanced' || value === 'energetic' || value === 'ambient' || value === 'manual' && !autoLocked.value) {
       draft.value.showStyle = value
     }
   },
@@ -200,7 +194,7 @@ const modeOptions = computed(() => [
 ])
 
 const styleOptions = computed(() => [
-  { value: 'manual', label: t('audio.styleManual') },
+  ...(autoLocked.value ? [] : [{ value: 'manual', label: t('audio.styleManual') }]),
   { value: 'balanced', label: t('audio.styleBalanced') },
   { value: 'energetic', label: t('audio.styleEnergetic') },
   { value: 'ambient', label: t('audio.styleAmbient') },

@@ -1,4 +1,5 @@
 import type { AudioStatus, HelperStatus, ShowConfig } from '../../services/types'
+import { autoStyle } from './audioFlow.ts'
 
 const effectKeys = [
   ['lasers', 'showLasers'],
@@ -53,7 +54,7 @@ export function showProgramDiagnostic(
     config?.studioAuto === true && matched.studioAutoV1?.enabled === true
   const program = auto ? 'music' : config?.showProgram
   const mode = auto ? 'hybrid' : config?.musicMode
-  const style = auto ? 'balanced' : config?.showStyle
+  const style = auto ? autoStyle(config?.showStyle) : config?.showStyle
   const waitingConfig = !!config && !auto && fields.some(key => draft[key] !== config[key])
   const stage = matched?.showDirector?.stage
   const effects: Effect[] = effectKeys.map(([id, key]) => {

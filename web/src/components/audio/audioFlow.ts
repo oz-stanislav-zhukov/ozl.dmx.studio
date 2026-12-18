@@ -46,6 +46,10 @@ type LinkState = 'loading' | 'offline' | 'live'
 type InputState = LinkState | 'off' | 'beatOnly' | 'starting' | 'busy' | 'stale' | 'unavailable' | 'silent' | 'signal' | 'samples'
 type ClockKind = 'deck' | 'manual' | 'fallback' | 'reference' | 'unknown'
 
+export function autoStyle(value: unknown): 'ambient' | 'balanced' | 'energetic' {
+  return value === 'ambient' || value === 'energetic' ? value : 'balanced'
+}
+
 export function audioFlow(status: HelperStatus | null, audio: AudioStatus | null, connected: boolean, loading: boolean) {
   const link: LinkState = connected && !!status ? 'live' : loading && !status ? 'loading' : 'offline'
   // Everything here describes the most recent applied helper state, never the draft.
@@ -54,7 +58,9 @@ export function audioFlow(status: HelperStatus | null, audio: AudioStatus | null
   const studioAuto = current?.capabilities?.studioAuto === 1 && config?.studioAuto === true &&
     current.studioAutoV1?.enabled === true
   const mode = studioAuto ? 'hybrid' : member(modes, config?.musicMode)
-  const style = studioAuto ? 'balanced' : member(styles, config?.showStyle)
+  // Studio Auto keeps the stored visual style (helper studioAutoValue); only
+  // 'manual' has no meaning there and falls back to balanced.
+  const style = studioAuto ? autoStyle(config?.showStyle) : member(styles, config?.showStyle)
   const program = studioAuto ? 'music'
     : config?.showProgram === 'music' || config?.showProgram === 'phrases' ? config.showProgram : null
   const tap = current ? audio : null

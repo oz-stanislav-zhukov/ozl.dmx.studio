@@ -1,6 +1,6 @@
 <template>
   <div class="show-program">
-    <div class="field-row">
+    <div v-if="!auto" class="field-row">
       <span class="field-row__label">{{ t('showProgram.program') }}</span>
       <UISelect v-model="programModel" :options="programOptions" :disabled="locked" :aria-label="t('showProgram.program')" />
       <span v-if="showStage" class="field-row__value" aria-live="polite" v-tippy="{content:stageText,theme:'ozl'}">{{ stageText }}</span>
@@ -13,12 +13,12 @@
         :min="0"
         :max="1"
         :step="0.05"
-        :disabled="locked || program !== 'music'"
+        :disabled="locked || !auto && program !== 'music'"
         :aria-label="t('showProgram.accent')"
       />
       <span class="field-row__value">{{ accentModel.toFixed(2) }}</span>
     </div>
-    <div class="field-row">
+    <div v-if="!auto" class="field-row">
       <span class="field-row__label">{{ t('showProgram.lasers') }}</span>
       <UISwitch v-model="lasersModel" :disabled="locked" :aria-label="t('showProgram.lasers')" />
       <span class="field-row__value" />
@@ -28,6 +28,7 @@
       <UISwitch v-model="ledStrobeModel" :disabled="locked" :aria-label="t('showProgram.ledStrobe')" />
       <span class="field-row__value" />
     </div>
+    <template v-if="!auto">
     <div class="field-row">
       <span class="field-row__label">{{ t('showProgram.yellowStrobe') }}</span>
       <UISwitch v-model="yellowStrobeModel" :disabled="locked" :aria-label="t('showProgram.yellowStrobe')" />
@@ -45,13 +46,14 @@
       />
       <span class="field-row__value">{{ yellowSpeedModel }}</span>
     </div>
-    <p class="show-program__note">{{ diagnostic.auto ? local('diagnostics.autoNote') : supported ? t('showProgram.hint') : t('showProgram.unsupported') }}</p>
+    </template>
+    <p v-if="!auto" class="show-program__note">{{ supported ? t('showProgram.hint') : t('showProgram.unsupported') }}</p>
     <p v-if="armed && !diagnostic.auto" class="show-program__note show-program__note--warn" role="status">{{ t('showProgram.armNote') }}</p>
-    <section v-if="supported" class="show-program__diagnostics" :aria-label="local('diagnostics.current')">
-      <h3>{{ local('diagnostics.current') }}</h3>
+    <details v-if="supported" class="show-program__diagnostics" :aria-label="local('diagnostics.current')">
+      <summary>{{ local('diagnostics.current') }}</summary>
       <p v-if="diagnostic.waitingConfig" class="show-program__note show-program__note--warn" role="status">{{ local('diagnostics.pending') }}</p>
       <dl>
-        <div v-for="effect in diagnostic.effects" :key="effect.id">
+        <div v-for="effect in shownEffects" :key="effect.id">
           <dt>
             {{ t(effectLabels[effect.id]) }}
             <span class="show-program__applied">{{ local(effect.applied === null ? 'diagnostics.unavailable' : effect.applied ? 'diagnostics.appliedOn' : 'diagnostics.appliedOff') }}</span>
@@ -62,7 +64,7 @@
           </dd>
         </div>
       </dl>
-    </section>
+    </details>
   </div>
 </template>
 
@@ -80,7 +82,6 @@ withDefaults(defineProps<{ showStage?: boolean }>(), { showStage: true })
 const diagnosticsMessages = {
   ru: { diagnostics: {
     current: 'На контроллере',
-    autoNote: 'Студия ведёт свет по живому звуку. Настройки ручного режима сохранены как были.',
     pending: 'Есть неприменённые правки. Здесь показаны настройки и кадр, подтверждённые контроллером.',
     offline: 'Нет свежих данных контроллера',
     unsupported: 'Мод не сообщает состояние шоу',
@@ -107,7 +108,6 @@ const diagnosticsMessages = {
   } },
   en: { diagnostics: {
     current: 'On the controller',
-    autoNote: 'Studio follows live audio. Your manual settings are kept as they were.',
     pending: 'Unapplied edits. This readout uses only the settings and frame reported by the controller.',
     offline: 'No fresh controller status',
     unsupported: 'This helper does not report show status',
@@ -141,8 +141,13 @@ const show = useShowStore()
 // values reach the helper through the explicit Apply button.
 const supported = computed(() => show.status?.capabilities?.showDirector === 1)
 const diagnostic = computed(() => showProgramDiagnostic(show.status, show.connected, show.audioView, show.draft))
-const locked = computed(() => !show.connected || !supported.value ||
-  (show.status?.capabilities?.studioAuto === 1 && show.status.config.studioAuto !== false))
+const locked = computed(() => !show.connected || !supported.value)
+// Under Studio Auto the helper fixes program/lasers/yellow strobe; only the
+// accent strength and the LED flash opt-in still act, so only those show.
+const auto = computed(() => diagnostic.value.auto)
+const shownEffects = computed(() => auto.value
+  ? diagnostic.value.effects.filter(effect => effect.id === 'led')
+  : diagnostic.value.effects)
 const effectLabels = { lasers: 'showProgram.lasers', led: 'showProgram.ledStrobe', yellow: 'showProgram.yellowStrobe' }
 function slotText(slots: { universe: number; address: number }[]) {
   const short = slots.slice(0, 8).map(slot => 'U' + slot.universe + ' A' + String(slot.address).padStart(3, '0')).join(' · ')
@@ -158,16 +163,16 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
 
 const programModel = computed<string>({
   get: () => diagnostic.value.auto ? 'music' : program.value,
-  set: (value) => { if (!locked.value) show.draft.showProgram = value === 'music' ? 'music' : 'phrases' },
+  set: (value) => { if (!locked.value && !auto.value) show.draft.showProgram = value === 'music' ? 'music' : 'phrases' },
 })
 const accentModel = computed<number>({
-  get: () => clampNumber(diagnostic.value.auto ? show.status?.config.showAccent : show.draft.showAccent, 0, 1, 0.6),
+  get: () => clampNumber(show.draft.showAccent, 0, 1, 0.6),
   set: (value) => { if (!locked.value) show.draft.showAccent = clampNumber(value, 0, 1, 0.6) },
 })
 function boolModel(key: string) {
   return computed<boolean>({
-    get: () => diagnostic.value.auto ? key === 'showLEDStrobe' && show.status?.config.showLEDStrobe === true : show.draft[key] === true,
-    set: (value) => { if (!locked.value) show.draft[key] = value === true },
+    get: () => diagnostic.value.auto && key !== 'showLEDStrobe' ? false : show.draft[key] === true,
+    set: (value) => { if (!locked.value && (!auto.value || key === 'showLEDStrobe')) show.draft[key] = value === true },
   })
 }
 const lasersModel = boolModel('showLasers')
@@ -175,7 +180,7 @@ const ledStrobeModel = boolModel('showLEDStrobe')
 const yellowStrobeModel = boolModel('showYellowStrobe')
 const yellowSpeedModel = computed<number>({
   get: () => diagnostic.value.auto ? 0 : Math.round(clampNumber(show.draft.showYellowSpeed, 0, 255, 0)),
-  set: (value) => { if (!locked.value) show.draft.showYellowSpeed = Math.round(clampNumber(value, 0, 255, 0)) },
+  set: (value) => { if (!locked.value && !auto.value) show.draft.showYellowSpeed = Math.round(clampNumber(value, 0, 255, 0)) },
 })
 
 const programOptions = computed(() => [
