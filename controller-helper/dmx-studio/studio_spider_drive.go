@@ -6,15 +6,15 @@ import "math"
 // ordinary LED dimmers (A005..A012). It never writes the shutter/strobe
 // channel, lasers or macros. It runs only under the same gate as the LED
 // punch (live output, real playing deck, fresh audio, Energetic style and
-// the explicit showLEDStrobe opt-in) and only in groove/build/drop.
+// the explicit showLEDStrobe opt-in) and only in build/drop (driveSection:
+// live audio director corrected by Engine's saved track overview). Soft
+// parts keep the smooth score.
 //
-//	groove: a softer hit of all eight LEDs on each bar's downbeat attack.
-//	drop:  every corroborated attack flashes. Downbeats light all eight
-//	       LEDs, other attacks alternate odd/even halves.
+//	drop:  every real kick flashes; downbeat kicks light all eight LEDs,
+//	       others alternate odd/even halves; the beat grid only fills in
+//	       after 1.5 beats without a kick.
 //	build: the deck's beat grid drives an accelerating roll:
 //	       quarter notes, then eighths after 8 beats, sixteenths after 12.
-//
-// level = 255 * pattern * (floor + (1-floor) * exp(-age/tau))
 const (
 	// Owner 2026-12-19 ("техно", "как у эпилептика"): hard on/off, no fade.
 	// A hit holds the LEDs at full for spiderDriveOn, then they are dark.
@@ -41,27 +41,26 @@ type spiderDriveState struct {
 	mask                uint8
 	flip                bool
 	peak                float64
+	lastFire            float64 // beat of the last flash
 }
 
 func (s *spiderDriveState) cancel() { *s = spiderDriveState{age: math.Inf(1)} }
 
-// Grid: groove every beat, drop every eighth, build quarter -> eighth after
-// 8 beats -> sixteenth after 12. Real attacks fire too. Downbeats light all
-// eight LEDs (in a drop, every beat does), other flashes swap odd/even halves.
 func (s *spiderDriveState) tick(dt, beats float64, on, onset, downbeat bool, section string) spiderDriveCue {
-	if !on || section != "groove" && section != "build" && section != "drop" || math.IsNaN(beats) || math.IsInf(beats, 0) {
+	if !on || section != "build" && section != "drop" || math.IsNaN(beats) || math.IsInf(beats, 0) {
 		s.cancel()
 		return spiderDriveCue{}
 	}
 	if s.section != section {
 		s.section, s.sectionBeat, s.lastTick = section, beats, math.MinInt
+		s.lastFire = beats
 	}
 	s.age += math.Max(0, math.Min(dt, 1/frameRate))
+	// Drop: real kicks fire; the beat grid only fills in when no attack has
+	// fired for 1.5 beats. Build: the deck grid roll (quarters -> sixteenths).
+	fire, full := onset, onset && downbeat
 	sub := 1.0
-	switch section {
-	case "drop":
-		sub = 2
-	case "build":
+	if section == "build" {
 		into := beats - s.sectionBeat
 		if into >= 12 {
 			sub = 4
@@ -69,32 +68,33 @@ func (s *spiderDriveState) tick(dt, beats float64, on, onset, downbeat bool, sec
 			sub = 2
 		}
 	}
-	fire := onset
 	n := int(math.Floor(beats * sub))
 	if s.lastTick == math.MinInt {
 		s.lastTick = n // start on the next grid line, not mid-beat
 	}
-	full := onset && downbeat
 	if n != s.lastTick {
-		s.lastTick, fire = n, true
-		// Drop: every beat hits with all the light, eighths in between swap.
-		full = full || section == "drop" && n%2 == 0
+		s.lastTick = n
+		if section == "build" || beats-s.lastFire >= 1.5 {
+			fire = true
+		}
 	}
 	if fire && s.age >= spiderDriveGap {
 		mask, peak := uint8(0xFF), 1.0
 		if !full {
-			peak = spiderDrivePeakWeak
 			s.flip = !s.flip
 			mask = 0x55
 			if s.flip {
 				mask = 0xAA
+			}
+			if !onset {
+				peak = spiderDrivePeakWeak // grid fill-in, no real kick
 			}
 		}
 		if section == "build" {
 			// The roll grows brighter toward the drop over 16 beats.
 			peak = spiderDrivePeakBuild + (1-spiderDrivePeakBuild)*math.Min(1, (beats-s.sectionBeat)/16)
 		}
-		s.age, s.mask, s.peak = 0, mask, peak
+		s.age, s.mask, s.peak, s.lastFire = 0, mask, peak, beats
 	}
 	level := 0.0
 	if s.age < spiderDriveOn {

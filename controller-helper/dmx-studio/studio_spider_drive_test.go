@@ -64,18 +64,25 @@ func TestSpiderDriveDropAndGrooveAndGate(t *testing.T) {
 	if b.led(0) == b.led(1) {
 		t.Fatal("half mask not applied per LED")
 	}
-	// Drop beat grid line: all eight LEDs.
+	// Drop: no kick for 1.5 beats -> the grid fills in at a lower peak.
 	for i := 0; i < 4; i++ {
 		s.tick(dt, .7, true, false, false, "drop")
 	}
-	if c := s.tick(dt, 1.01, true, false, false, "drop"); c.mask != 0xFF || c.level != 1 {
-		t.Fatalf("drop beat did not hit with all LEDs: %+v", c)
+	if c := s.tick(dt, 2.01, true, false, false, "drop"); c.level != spiderDrivePeakWeak {
+		t.Fatalf("grid fill-in missing: %+v", c)
 	}
-	// Groove: every attack flashes, halves swap off the downbeat.
-	s.cancel()
-	g := s.tick(dt, 0, true, true, false, "groove")
-	if g.level != spiderDrivePeakWeak || g.mask == 0xFF {
-		t.Fatalf("groove attack: %+v", g)
+	// A beat without a kick right after a flash does not fire.
+	for i := 0; i < 4; i++ {
+		s.tick(dt, 2.1, true, false, false, "drop")
+	}
+	if c := s.tick(dt, 3.01, true, false, false, "drop"); c.level > .2 {
+		t.Fatalf("grid fired over the kicks: %+v", c)
+	}
+	// Soft parts and plain groove: no strobe, the smooth score stays.
+	for _, sec := range []string{"soft", "groove"} {
+		if g := s.tick(dt, 4, true, true, true, sec); g.active {
+			t.Fatalf("strobe ran in %s", sec)
+		}
 	}
 	// Gate off or break: nothing, and the state is cleared.
 	if c := s.tick(dt, 2, false, true, true, "drop"); c.active {
@@ -145,7 +152,7 @@ func TestSpiderDriveFinalFrames(t *testing.T) {
 		}
 	}
 	t.Logf("A005 beat hits in 60 s: %d", hits)
-	if hits < 12 {
+	if hits < 4 { // drive runs only in build/drop now
 		t.Fatalf("Spider LED drive too weak: %d hits", hits)
 	}
 }

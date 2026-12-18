@@ -126,6 +126,24 @@ func (p *studioLEDPunchState) tick(now, beats float64, clock studioLEDPunchClock
 	return studioLEDPunchCue{bank: p.bank, pair: p.pulsePair, amount: amount}
 }
 
+// driveSection: where the hard Spider strobe and wide moves belong. The
+// owner wants them in drops and builds only; soft parts keep the smooth
+// score. Engine's saved overview of the track (deck_overview_hint.go)
+// corrects the live audio director: a loud part of this track counts as a
+// drop, a soft part never strobes.
+func (fr *showFrame) driveSection() string {
+	section := fr.cue.section
+	switch {
+	case fr.trackRank >= 0 && fr.trackRank < overviewSoft:
+		return "soft"
+	case section == "groove" && fr.trackRank >= overviewLoud:
+		return "drop"
+	case section == "build" || section == "drop":
+		return section
+	}
+	return "soft"
+}
+
 func (f *Feature) studioLEDPunchFrame(fr *showFrame, c map[string]any, totalBeats, now float64) studioLEDPunchCue {
 	k := f.clock
 	clock := studioLEDPunchClock{k.deck, k.sourceOrigin, k.sourceID}
@@ -140,7 +158,7 @@ func (f *Feature) studioLEDPunchFrame(fr *showFrame, c map[string]any, totalBeat
 		fr.style == "energetic" && c["showLEDStrobe"] == true && num(c["showAccent"]) > 0
 	on := drive && studioOwnsLights(c)
 	// The Spider drive runs in the manual music program too (same opt-in).
-	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, totalBeats, drive, fr.cue.onset, fr.cue.downbeat, fr.cue.section)
+	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, totalBeats, drive, fr.cue.onset, fr.cue.downbeat, fr.driveSection())
 	return f.perf.ledPunch.tick(now, totalBeats, clock, on, fr.cue.studioOnset, fr.cue.studioDownbeat, fr.cue.section)
 }
 

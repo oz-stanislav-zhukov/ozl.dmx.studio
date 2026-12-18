@@ -133,13 +133,14 @@ func compareStageOutput(t *testing.T, bpm int, mode string) stageAuditReport {
 		copy(prev, frame)
 	}
 	// Spider and BEKBOES body jump between fixed poses (one axis per cue, 2*reach).
-	if mode != "legacy" && (report.Bek.MaxStep > 2*bekPoseReach || report.Spider.MaxStep > 2*spiderPoseReach) {
+	if mode != "legacy" && (report.Bek.MaxStep > 2*bekPoseReach || report.Spider.MaxStep > 2*spiderDropReach) {
 		t.Fatal("bound not respected")
 	}
-	if report.Spider.HoldFrames < 13 && mode != "legacy" || report.Bek.HoldFrames < 81 && mode != "legacy" {
+	// Spider sways smoothly in soft parts (2026-12-19): only BEK keeps a hold.
+	if report.Bek.HoldFrames < 81 && mode != "legacy" {
 		t.Fatal("default mechanical hold got shorter")
 	}
-	if mode == "selected" && (report.Spider.HoldFrames < 13 || report.Bek.HoldFrames < 90) {
+	if mode == "selected" && report.Bek.HoldFrames < 90 {
 		t.Fatal("explicit mechanical hold got shorter")
 	}
 	before := bytes.Clone(f.lastOutputFrames[1])

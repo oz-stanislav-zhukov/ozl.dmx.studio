@@ -53,6 +53,7 @@ type Feature struct {
 	system              map[string]any
 	systemAt            time.Time
 	perf                *showEngine
+	overview            overviewHints // Engine track overview, read from Deck Media
 	FlashUntil          float64
 	Running             bool
 	Error               string
@@ -99,6 +100,7 @@ func New(env modkit.Env) (modkit.Feature, error) {
 	go f.clockLoop()
 	go f.audioLoop()
 	go f.systemLoop()
+	go f.overviewLoop()
 	f.syncMIDIClock(false)
 	return f, nil
 }

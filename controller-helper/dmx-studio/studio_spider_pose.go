@@ -8,6 +8,13 @@ const (
 	// of the real motors has not been measured.
 	spiderHoldFloor = .45
 	spiderPoseReach = 30
+	// Owner 2026-12-19: in drops the legs throw across the whole range in
+	// time ("туда-сюда"), in soft parts they turn smoothly.
+	spiderDropReach = 100 // bytes from center: 28 / 228 at center 128
+	spiderSoftReach = 30
+	spiderSoftBeats = 16.0 // one smooth sway per 16 beats
+	spiderSoftSlew  = 40.0 // bytes per second
+	spiderDropFloor = .3   // s, never re-target faster than this
 )
 
 // Pose cadence by section: groove one leg every 2 bars, build one leg every
@@ -34,6 +41,10 @@ type spiderPoseState struct {
 	cues              stageHeadCue
 	next              int
 	cross             bool
+	sway              float64    // soft-part phase, cycles
+	softPos           [2]float64 // soft-part position, bytes
+	softInit          bool
+	seeded            bool // pose came from the previous output, not a cue
 }
 
 // Only the verified two coarse DMX motors in the Studio Spider profile have
@@ -42,7 +53,7 @@ type spiderPoseState struct {
 func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 	st := &pos.spider
 	if !st.initialized || pos.panByte != st.lastPan || pos.tiltByte != st.lastTilt {
-		*st = spiderPoseState{initialized: true, lastPan: pos.panByte, lastTilt: pos.tiltByte}
+		*st = spiderPoseState{initialized: true, lastPan: pos.panByte, lastTilt: pos.tiltByte, seeded: true}
 	}
 	pos.panV, pos.tiltV = 0, 0
 	pos.pan, pos.tilt = float64(st.lastPan*256), float64(st.lastTilt*256)
@@ -51,8 +62,20 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 		return
 	}
 
-	st.hold += math.Max(0, math.Min(fr.dt, 1/frameRate))
+	dt := math.Max(0, math.Min(fr.dt, 1/frameRate))
+	st.hold += dt
+	mode := fr.driveSection()
+	if mode == "soft" {
+		fr.swaySpider(st, pos, c, bank, dt)
+		return
+	}
+	reach := spiderPoseReach
 	holdFor, both := spiderHold(fr.cue.section, fr.bpm)
+	if mode == "drop" {
+		// Both legs to opposite far ends every beat, kicks keep it on time.
+		reach, both = spiderDropReach, true
+		holdFor = math.Max(spiderDropFloor, 60/math.Max(30, fr.bpm)*.9)
+	}
 	if !st.cues.accepts(fr, st.hold >= holdFor, bank%2 != 0) {
 		return
 	}
@@ -61,14 +84,18 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 	last := [2]int{st.lastPan, st.lastTilt}
 	for i, axis := range [...]struct{ center, width string }{{"pan", "width"}, {"tilt", "height"}} {
 		center, width := num(c[axis.center]), num(c[axis.width])
-		lo := max(0, int(math.Ceil((center-.85*width)/256)))
-		hi := min(255, int(math.Floor((center+.85*width)/256)))
-		mid := min(hi, max(lo, int(math.Round(center/256))))
-		out[i], in[i] = max(lo, mid-spiderPoseReach), min(hi, mid+spiderPoseReach)
-		if in[i] <= out[i] || last[i] < lo || last[i] > hi {
-			// No usable window, or a pose left outside it: hold, never drag.
-			return
+		half := .85 * width
+		if mode == "drop" {
+			half = math.Max(half, spiderDropReach*256)
 		}
+		lo := max(0, int(math.Ceil((center-half)/256)))
+		hi := min(255, int(math.Floor((center+half)/256)))
+		mid := min(hi, max(lo, int(math.Round(center/256))))
+		out[i], in[i] = max(lo, mid-reach), min(hi, mid+reach)
+		if in[i] <= out[i] {
+			return // no usable window: hold
+		}
+		_ = last
 	}
 	pose := spiderLegPoses[st.next]
 	if both {
@@ -86,7 +113,7 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 			p[i] = in[i]
 		}
 	}
-	st.lastPan, st.lastTilt, st.hold = p[0], p[1], 0
+	st.lastPan, st.lastTilt, st.hold, st.softInit, st.seeded = p[0], p[1], 0, false, false
 	pos.pan, pos.tilt = float64(st.lastPan*256), float64(st.lastTilt*256)
 }
 
@@ -105,4 +132,41 @@ func (f *Feature) isStudioSpider(c, fx map[string]any, scored bool) bool {
 		}
 	}
 	return true
+}
+
+// swaySpider: soft parts turn both legs smoothly and continuously (mirrored),
+// slew-limited, instead of jumping between poses.
+func (fr *showFrame) swaySpider(st *spiderPoseState, pos *showPos, c map[string]any, bank int, dt float64) {
+	st.cues = stageHeadCue{}
+	st.sway += dt * fr.bpm / 60 / spiderSoftBeats
+	st.sway -= math.Floor(st.sway)
+	s := math.Sin(2 * math.Pi * st.sway)
+	if bank%2 != 0 {
+		s = -s // mirror neighbouring Spiders
+	}
+	cur := [2]*int{&st.lastPan, &st.lastTilt}
+	for i, axis := range [...]struct{ center, width string }{{"pan", "width"}, {"tilt", "height"}} {
+		center, width := num(c[axis.center]), num(c[axis.width])
+		reach := math.Min(spiderSoftReach, .85*width/256)
+		dir := 1.0
+		if i == 1 {
+			dir = -1 // legs turn against each other
+		}
+		if lo, hi := (center-.85*width)/256, (center+.85*width)/256; float64(*cur[i]) < lo-1 || float64(*cur[i]) > hi+1 {
+			if st.seeded {
+				return // seeded pose outside the working window: hold, never drag
+			}
+		}
+		target := math.Max(0, math.Min(255, center/256+dir*reach*s))
+		v := &st.softPos[i]
+		if !st.softInit {
+			v0 := float64(*cur[i])
+			*v = v0
+		}
+		step := spiderSoftSlew * dt
+		*v += math.Max(-step, math.Min(step, target-*v))
+		*cur[i] = int(math.Round(*v))
+	}
+	st.softInit = true
+	pos.pan, pos.tilt = float64(st.lastPan*256), float64(st.lastTilt*256)
 }

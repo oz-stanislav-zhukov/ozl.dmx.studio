@@ -10,6 +10,7 @@ package dmxstudio
 import (
 	"math"
 	"strconv"
+	"time"
 )
 
 // showLimits returns the minimum cycle period in beats and the movement slew
@@ -60,6 +61,7 @@ type showFrame struct {
 	ledPunch        studioLEDPunchCue
 	spiderDrive     spiderDriveCue
 	bpm             float64 // deck tempo, else configured; for beat-length holds
+	trackRank       float64 // loudness rank of the playhead in its track (Engine overview), -1 unknown
 }
 
 type showPos struct {
@@ -177,6 +179,7 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 		fr.bpm = f.clock.bpm
 	}
 	fr.bpm = math.Max(30, math.Min(300, fr.bpm))
+	fr.trackRank = f.overviewRank(time.Now())
 	switch mode {
 	case "beat":
 		if f.clock.deck == 0 || f.clock.playing {
