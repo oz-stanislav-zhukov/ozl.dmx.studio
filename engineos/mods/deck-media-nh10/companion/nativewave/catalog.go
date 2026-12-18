@@ -36,6 +36,15 @@ type LocalTrack struct {
 type MatchedOverview struct {
 	TrackID int64 `json:"-"`
 	Overview
+	// 0.2.12: the exact audio file proven above (same inode, size and mtime
+	// as the catalog row), so the PC can draw the detailed wave from it.
+	Audio AudioFile `json:"-"`
+}
+
+type AudioFile struct {
+	Path    string
+	Size    int64
+	ModTime time.Time
 }
 
 func mountedTrackParts(track LocalTrack) ([]string, bool) {
@@ -351,5 +360,6 @@ func readLocal(ctx context.Context, mediaRoot string, track LocalTrack, verifyVo
 	if ctx.Err() != nil {
 		return MatchedOverview{}, fail(OutcomeDeadline)
 	}
+	result.Audio = AudioFile{Path: filepath.Join(base, filepath.Join(parts...)), Size: newAudio.Size(), ModTime: newAudio.ModTime()}
 	return result, nil
 }

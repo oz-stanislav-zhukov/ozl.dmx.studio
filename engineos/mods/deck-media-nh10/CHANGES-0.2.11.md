@@ -30,3 +30,14 @@ report `nativeOverviewOutcome: ready` and Studio draws the overview.
 
 Rollback: `start.sh stop`, copy the backup binary back over
 `bin/deck-media-armv7`, `start.sh start`.
+
+# Deck Media 0.2.12 (NH10)
+
+New read-only asset `GET /engine-media/{deck}/{generation}/audio`: streams the
+exact track file that the saved-overview proof matched (same path, size and
+mtime; .mp3 / .wav only, at most 256 MB), only while that deck generation is
+fresh and its overview is ready. Studio 0.6.30 decodes it on the PC for the
+detailed scrolling wave; the console only reads the file (it is already busy
+running Engine: load ~8 on 4 cores). Installed 2026-12-19 by binary swap,
+SHA-256 bdcfffbee6f3e7d5d5e17501d4d28124eb2233f6596f09cc89839e6251c6480c;
+backup of 0.2.11 in `/data/enginex/deck-media-backup-20261219-0211/`.

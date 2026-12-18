@@ -14,6 +14,7 @@ type nativeOverviewLoader func(context.Context, nativewave.LocalTrack) (nativewa
 type waveState struct {
 	track       *nativewave.LocalTrack
 	body        []byte
+	audio       nativewave.AudioFile
 	pending     bool
 	attempts    int
 	nextTry     time.Time
@@ -111,7 +112,7 @@ func (s *store) loadNativeOverview(ctx context.Context, job waveJob, clock func(
 	case len(body) == 0:
 		r.wave.outcome = nativewave.OutcomeAssetShape
 	default:
-		r.wave.body, r.Waveform = body, true
+		r.wave.body, r.wave.audio, r.Waveform = body, asset.Audio, true
 		r.wave.outcome = nativewave.OutcomeReady
 	}
 	if !r.Waveform {

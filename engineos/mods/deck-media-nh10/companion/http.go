@@ -102,11 +102,15 @@ func (s *store) reader(address string) http.Handler {
 		}
 		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")
 		if len(parts) != 4 || parts[0] != "engine-media" || (parts[1] != "1" && parts[1] != "2") ||
-			!generationRE.MatchString(parts[2]) || (parts[3] != "artwork" && parts[3] != "waveform") {
+			!generationRE.MatchString(parts[2]) || (parts[3] != "artwork" && parts[3] != "waveform" && parts[3] != "audio") {
 			http.NotFound(w, r)
 			return
 		}
 		no, _ := strconv.Atoi(parts[1])
+		if parts[3] == "audio" {
+			s.serveAudio(w, r, no, parts[1], parts[2])
+			return
+		}
 		var data []byte
 		typ := "image/png"
 		if parts[3] == "waveform" {
