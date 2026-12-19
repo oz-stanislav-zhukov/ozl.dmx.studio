@@ -74,6 +74,8 @@ export default {
     ram: 'Занято ОЗУ',
     statUnavailable: 'нет свежих данных',
     keyUnavailable: 'Тональность трека не передаётся.',
+    keyboard: 'MIDI-клавиатура',
+    noMidi: 'Нет MIDI-входа',
     slipUnavailable: 'Состояние Slip не передаётся.',
     pcTime: 'Местное время на ПК',
   },

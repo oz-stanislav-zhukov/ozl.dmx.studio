@@ -45,3 +45,26 @@ export function engineMixer(status: unknown, connected: boolean, elapsedMs: numb
     crossfaderEnabled: typeof sample.crossfaderEnabled === 'boolean' ? sample.crossfaderEnabled : null,
   }
 }
+
+// Read the current report directly. Never retain Slip across a lost link.
+export function deckLights(status: unknown, connected: boolean, elapsed: number) {
+  const mix = record(record(record(status)?.engine)?.deckMixer)
+  const lights = record(mix?.lights)
+  if (!connected || !age(elapsed) || mix?.source !== 'nh10-planck' || !age(mix.ageMs)
+    || mix.ageMs + elapsed >= maxAgeMs || !lights) return null
+  const period = lights.periodMs
+  const phase = lights.phaseMs
+  const warning = lights.warningSeconds
+  return {
+    slip: [null, lights.slip1, lights.slip2].map(v => typeof v === 'boolean' ? v : null),
+    seconds: age(warning) && warning <= 90 ? warning : null,
+    flash: age(period) && period >= 400 && period <= 3000 && age(phase) && phase < period
+      ? { period, phase: (phase + mix.ageMs + elapsed) % period } : null,
+  }
+}
+
+export function nearTrackEnd(positionMs: number | null, seconds: number | undefined, warning: number) {
+  if (positionMs === null || positionMs < 0 || !seconds || !Number.isFinite(seconds)) return false
+  const remaining = seconds * 1000 - positionMs
+  return remaining > 0 && remaining <= warning * 1000
+}

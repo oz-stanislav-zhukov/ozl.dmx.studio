@@ -1,6 +1,6 @@
 .fader {
   --tone: var(--color-accent);
-  --travel: 188px;
+  --travel: clamp(130px, calc((100vh - 545px) / 2), 188px); // two fixtures and the binds fit one screen
   --cap: 26px;
   display: grid;
   grid-template-rows: 24px var(--travel) 16px 14px 26px;

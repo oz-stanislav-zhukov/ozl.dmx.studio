@@ -96,7 +96,8 @@ export function useRawFaders(control: FixtureManualControl, access: Access) {
     disposed = true
     for (const key of [...queues.keys()]) drop(key)
   })
-  return { set }
+  // The fixture goes back to the show: nothing queued may take it over again.
+  return { set, clear: (target: ManualTarget) => drop(manualTargetKey(target)) }
 }
 
 export type RawFaders = ReturnType<typeof useRawFaders>

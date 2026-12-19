@@ -19,7 +19,9 @@
       @common="looksFixture = null"
     />
     <main class="main">
-      <div class="main__body" :class="{ 'main__body--flush': activePanel === 'engineos' }">
+      <div ref="mainBody" class="main__body" :class="{ 'main__body--flush': activePanel === 'engineos' }">
+        <!-- These two keep what was open and selected; others own timers or sockets and start anew. -->
+        <KeepAlive :include="['ManualFixturesPanel', 'LightLooksPanel']">
         <EngineOsPanel v-if="activePanel === 'engineos'" />
         <OverviewPanel v-else-if="activePanel === 'overview'" />
         <ConsolePanel v-else-if="activePanel === 'console'" />
@@ -33,6 +35,7 @@
           v-else-if="activePanel === 'ny27'" :settings-open="settingsOpen"
           @access-settings="openSettings('ny27')"
         />
+        </KeepAlive>
       </div>
     </main>
     <StatusBar v-if="appearance.statusbar" />
@@ -62,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MenuBar from './app/MenuBar.vue'
 import ActivityRail from './app/ActivityRail.vue'
@@ -87,6 +90,7 @@ import { fixtureManualKey } from './services/manualControl'
 import { lightLooksCopy } from './i18n/lightLooks'
 import { useStudioFixtureManual } from './services/studioFixtureManual'
 import { midiKeysKey, useMidiKeys } from './services/midiKeys'
+import { bindsKey, useBinds } from './services/binds/useBinds'
 import { rawFadersKey } from './services/rawFaders'
 import { scopedManualSourceKey } from './services/scopedManualSource'
 import { useAppearanceStore, type LangId } from './stores/appearance'
@@ -101,12 +105,21 @@ const manual = useStudioFixtureManual(show)
 provide(fixtureManualKey, manual)
 provide(scopedManualSourceKey, manual.sources)
 provide(rawFadersKey, manual.raw)
-provide(midiKeysKey, useMidiKeys(show, manual, manual.raw, manual.mix))
+const midi = useMidiKeys(show, manual, manual.raw, manual.mix)
+provide(midiKeysKey, midi)
+provide(bindsKey, useBinds({ show, control: manual, raw: manual.raw, mix: manual.mix, sources: manual.sources, midi }))
 
 const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'looks', 'monitor', 'manualfixtures', 'ny27']
 
 // The activity rail is the single section selector; Overview is the default.
 const activePanel = ref<PanelId>('overview')
+// Every section comes back scrolled to where it was left.
+const mainBody = ref<HTMLElement | null>(null)
+const scrolled = new Map<PanelId, number>()
+watch(activePanel, (next, previous) => {
+  scrolled.set(previous, mainBody.value?.scrollTop ?? 0)
+  void nextTick(() => { if (mainBody.value) mainBody.value.scrollTop = scrolled.get(next) ?? 0 })
+})
 const selectedFixture = ref<number | null>(null)
 // Light looks keep their own choice; null is what all fixtures share.
 const looksFixture = ref<number | null>(null)

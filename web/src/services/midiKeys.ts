@@ -11,6 +11,7 @@ import type { RawFaders, RawValue } from './rawFaders'
 // never switches the mode.
 const STORE = 'ozldmx.midiKeys'
 const REST_MS = 2000
+type Listener = { capture: (note: number) => boolean; press: (note: number, velocity: number) => void; release: (note: number) => void }
 type Place = Omit<ManualTarget, 'patchRevision'>
 type Slot = { target: ManualTarget; channel: number; max: number; followsSound: boolean; over: boolean }
 
@@ -34,6 +35,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
   const slots = new Map<string, Slot>()
   const rest = new Map<string, { value: RawValue; until: number }>()
   const down = new Set<number>()
+  const listeners = new Set<Listener>()
   let held = new Set<number>() // released under the sustain button
   let sustain = false
   let access: MIDIAccess | undefined
@@ -80,6 +82,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
     }
   }
   function release(note: number) {
+    for (const other of listeners) other.release(note)
     for (const [slot, key] of keys) if (key === note) letGo(slot)
   }
   function letGo(slot: string) {
@@ -94,6 +97,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
     raw.set(found.target, found.channel, back.value, true)
   }
   function releaseAll() {
+    for (const note of new Set([...down, ...held])) release(note)
     for (const slot of [...pressed.keys()]) letGo(slot)
     down.clear()
     held.clear()
@@ -110,8 +114,10 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
         save()
         return
       }
+      if ([...listeners].some(other => other.capture(a))) return
       down.add(a)
       held.delete(a)
+      for (const other of listeners) other.press(a, b)
       press(a, b)
     } else if (kind === 0x80 || kind === 0x90) {
       if (!down.delete(a)) return
@@ -156,6 +162,10 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
   })
 
   return {
+    listen(other: Listener) {
+      listeners.add(other)
+      return () => { listeners.delete(other) }
+    },
     connect, pressed, learning, ready: computed(() => inputs.value > 0), id,
     note: (slot: string) => keys.get(slot),
     learn(slot: string) { learning.value = learning.value === slot ? '' : slot },
