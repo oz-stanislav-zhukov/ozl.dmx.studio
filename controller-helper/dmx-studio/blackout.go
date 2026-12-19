@@ -40,6 +40,10 @@ func (f *Feature) darkFrames() map[int][]byte {
 			if old := f.lastOutputFrames[u]; known && len(old) == 512 {
 				value = int(old[addr+i])
 			}
+			if value >= 128 && (i == 4 || i == 5) && f.usesBekRotation(fx) {
+				// A speed is not a position to hold on blackout.
+				value = bekStationaryPanel(fx, i-4)
+			}
 			frames[u][addr+i] = byte(max(0, min(ch.Max, value)))
 		}
 	}

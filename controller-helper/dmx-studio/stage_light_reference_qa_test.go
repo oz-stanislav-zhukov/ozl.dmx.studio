@@ -57,7 +57,7 @@ func TestMusicalCandidateReferenceDigest(t *testing.T) {
 			}
 			b := scoreRender(f, i, s)
 			if tc.auto {
-				checkStudioAutoProtected(t, b, i)
+				checkStudioChannels(t, b, i, tc.style == "energetic" && !tc.park)
 			}
 			hashFull.Write(b)
 			masked := append([]byte(nil), b...)

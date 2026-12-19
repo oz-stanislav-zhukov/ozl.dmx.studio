@@ -266,6 +266,9 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 		}
 		for field, ch := range spec.hold {
 			value := int(frame[ch.index])
+			if value >= 128 && (field == "panelPan" || field == "panelTilt") && f.usesBekRotation(applied) {
+				value = bekStationaryPanel(applied, ch.index-(key.Address-1)-4)
+			}
 			m.level[field], m.motorByte[field] = float64(value), value
 		}
 		if p, ok := f.perf.pos[[2]int{u, a}]; ok {

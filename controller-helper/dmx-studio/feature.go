@@ -490,6 +490,7 @@ func (f *Feature) Render(now float64) map[int][]byte {
 				}
 				frame[address-1+offset] = byte(max(0, min(channel.Max, value)))
 			}
+			f.renderBekRotation(showFrame, fx, frame)
 			if len(f.manual.leases) != 0 {
 				f.renderFixtureManual(fx, frame, now, showFrame)
 			}

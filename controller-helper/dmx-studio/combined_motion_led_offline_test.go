@@ -112,7 +112,7 @@ func TestCombinedMotionLEDOfflineTrace(t *testing.T) {
 					if len(frame) != 512 || f.looping || len(f.Routes) != 1 || f.Routes[0].adapter != sink {
 						t.Fatal("fixture escaped memory capture")
 					}
-					checkStudioAutoProtected(t, frame, i)
+					checkStudioChannels(t, frame, i, scene.auto && scene.style == "energetic" && scene.moving)
 					full.Write(frame)
 					motionPart := make([]byte, 0, 4)
 					ledPart := make([]byte, 0, 10)

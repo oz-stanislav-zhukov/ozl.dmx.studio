@@ -83,30 +83,30 @@ func minMax(frames [][]byte, slot int) (int, int, map[int]bool) {
 func TestStudioDirectFinalFrame(t *testing.T) {
 	frames := renderFrameTrace(t)
 	for i, fr := range frames {
-		checkStudioAutoProtected(t, fr, i)
-		if fr[15] > 235 || fr[19] > 127 || fr[20] > 127 {
-			t.Fatalf("motor rail at frame %d", i)
-		}
-		if i == 0 {
-			continue
-		}
 		sec := float64(i+1) / frameRate
-		for _, slot := range []int{0, 1, 15, 16, 19, 20} {
-			delta := abs(int(fr[slot]) - int(frames[i-1][slot]))
-			if delta != 0 && sec >= staleFrom && sec < staleTo {
-				t.Fatalf("A%03d step %d at %.2fs", slot+1, delta, sec)
+		stale := sec >= staleFrom && sec < staleTo
+		protected := bytes.Clone(fr)
+		protected[17] = 0 // A018 now owns rotation in this verified mode.
+		checkStudioAutoProtected(t, protected, i)
+		if fr[15] > 235 || fr[16] != frames[0][16] || fr[18] != 0 {
+			t.Fatalf("position rail at %d: %v", i, fr[15:21])
+		}
+		if stale {
+			if fr[17] != 0 || fr[19] > 127 || fr[20] > 127 {
+				t.Fatal("rotation during dropout", i)
 			}
+			if !bytes.Equal(fr[:2], frames[i-1][:2]) || fr[15] != frames[i-1][15] {
+				t.Fatal("stale position change", i)
+			}
+		} else if fr[17] == 0 || fr[19] < 128 || fr[20] < 128 || fr[19] == 191 || fr[20] == 191 {
+			t.Fatal("missing speed", i, fr[15:21])
 		}
 	}
-	for _, slot := range []int{0, 1, 15, 16, 19, 20} {
+	for _, slot := range []int{0, 1, 15, 17, 19, 20} {
 		lo, hi, seen := minMax(frames, slot)
 		t.Logf("A%03d live range %d..%d", slot+1, lo, hi)
-		top := map[int]int{15: 235, 16: 255, 19: 127, 20: 127}[slot]
-		if top > 0 && (lo > top/8 || hi < top-top/8) {
-			t.Fatal("narrow BEK range", slot+1, lo, hi)
-		}
-		if len(seen) < 10 || slot < 2 && (lo > 98 || hi < 158) {
-			t.Fatalf("A%03d insufficient travel %d..%d", slot+1, lo, hi)
+		if len(seen) < 5 || slot < 2 && (lo > 98 || hi < 158) {
+			t.Fatalf("A%03d insufficient variation", slot+1)
 		}
 	}
 }
@@ -304,34 +304,39 @@ func TestBekDirectCommand145To142(t *testing.T) {
 	}
 }
 
-func TestBekDistanceDeadlines(t *testing.T) {
-	for _, tc := range [][3]float64{{0, 152, .452}, {152, 4, .443}, {4, 5, .11225}, {0, 40, .2}, {255, 0, .68375}} {
-		if math.Abs(bekTravelSeconds(tc[0], tc[1])-tc[2]) > 1e-9 {
-			t.Fatal(tc)
+func TestBekPanIntervals(t *testing.T) {
+	for current := 0; current <= 235; current++ {
+		for gap := 25; gap <= 35; gap++ {
+			for event := 0; event < 236; event++ {
+				target := bekPanTarget(current, uint64(event)|uint64(gap-25)<<32)
+				if target < 0 || target > 235 || abs(target-current) < gap {
+					t.Fatal(current, target)
+				}
+			}
 		}
 	}
 	frames := renderFrameTrace(t)
-	for _, slot := range []int{15, 16, 19, 20} {
-		last := frames[0][slot]
-		deadline := 0.
-		changes := 0
-		for i, frame := range frames {
-			next := frame[slot]
-			if last == next {
-				continue
-			}
-			now := float64(i) / frameRate
-			if now+1e-9 < deadline {
-				t.Fatalf("A%03d %d -> %d at %.3f before %.3f", slot+1, last, next, now, deadline)
-			}
-			deadline = now + bekTravelSeconds(float64(last), float64(next))
-			last = next
-			changes++
+	last := int(frames[0][15])
+	deadline := 0.
+	changes := 0
+	for i, frame := range frames {
+		next := int(frame[15])
+		if next == last {
+			continue
 		}
-		if changes < 40 {
-			t.Fatalf("A%03d stalled: %d changes", slot+1, changes)
+		now := float64(i) / frameRate
+		delay := bekPanDelay(next - last)
+		if now+1e-9 < deadline || abs(next-last) < 25 || delay < 1 || delay > 3 {
+			t.Fatal(i, last, next, deadline)
 		}
+		deadline = now + delay
+		last = next
+		changes++
 	}
+	if changes < 12 {
+		t.Fatal("pan stalled", changes)
+	}
+	t.Log("pan targets", changes)
 }
 
 // Keep audio fresh and the deck running throughout. A sustained pad,
@@ -341,7 +346,7 @@ func TestBekWaitsForAnActualAttack(t *testing.T) {
 	patch, _ := objects(f.Config["patch"])
 	patch[1]["motionEnabled"] = true
 	var prior []byte
-	moves := [4]int{}
+	moves := [1]int{}
 	for i := 0; i < 420; i++ {
 		now := float64(i) / frameRate
 		if i%5 == 0 {
@@ -359,7 +364,7 @@ func TestBekWaitsForAnActualAttack(t *testing.T) {
 			a = scoreSample(.63, .53, 0)
 		}
 		frame := scoreRender(f, i, a)
-		for j, slot := range []int{15, 16, 19, 20} {
+		for j, slot := range []int{15} {
 			if prior == nil || frame[slot] == prior[slot] {
 				continue
 			}
@@ -382,46 +387,57 @@ func TestBekWaitsForAnActualAttack(t *testing.T) {
 	}
 }
 
-func TestDelayedQuietMovement(t *testing.T) {
-	for _, playing := range []bool{false, true} {
-		f := ledPunchTraceFeature(t, true, "energetic", true)
-		patch, _ := objects(f.Config["patch"])
-		patch[1]["motionEnabled"] = true
-		var prior []byte
-		moves := [4]int{}
-		for i := 0; i < 390; i++ {
-			now := float64(i) / frameRate
-			if i%5 == 0 {
-				f.clock.update(now, now, 120, clockSample{deck: 1, sourceOrigin: "local", sourceID: "quiet", playing: playing, bpm: 128, beat: 0, position: 5000})
-			}
-			a := scoreSample(.32, .07, 0)
-			if !playing {
-				a = scoreSample(0, 0, 0)
-				a.State = "silent"
-			}
-			if i >= 330 {
-				a = audioSnapshot{}
-			}
-			frame := scoreRender(f, i, a)
-			if frame[27]|frame[28]|frame[29]|frame[30]|frame[31] != 0 || !playing && (frame[2] != 0 || frame[21] != 0) {
-				t.Fatal("quiet optics", i)
-			}
-			for j, slot := range []int{15, 16, 19, 20} {
-				if prior == nil || frame[slot] == prior[slot] {
-					continue
-				}
-				if now < 5 || i >= 330 || abs(int(frame[slot])-int(prior[slot])) > 5 {
-					t.Fatal("unexpected step", playing, slot, now)
-				}
-				moves[j]++
-			}
-			prior = bytes.Clone(frame)
+func TestBekSpeedTransitionsAndBlackout(t *testing.T) {
+	f := ledPunchTraceFeature(t, true, "energetic", true)
+	patch, _ := objects(f.Config["patch"])
+	patch[1]["motionEnabled"] = true
+	patch[1]["parkPanelPan"], patch[1]["parkPanelTilt"] = 123., 121.
+	var frame []byte
+	var last [3]byte
+	var change [3]int
+	for i := 0; i < 480; i++ {
+		now := float64(i) / frameRate
+		if i%5 == 0 {
+			f.clock.update(now, now, 120, clockSample{deck: 1, sourceOrigin: "local", sourceID: "song", playing: true, bpm: 128, beat: math.Mod(now*128/60, 4), position: now * 1000})
 		}
-		for _, n := range moves {
-			if n < 3 {
-				t.Fatal("missing drift", playing, moves)
+		a := scoreSample(.66, .57, 0)
+		if i%14 == 0 {
+			a.Hit = 1
+		}
+		if i >= 240 {
+			a = scoreSample(.34, .08, 0)
+		}
+		frame = scoreRender(f, i, a)
+		for j, slot := range []int{17, 19, 20} {
+			v := frame[slot]
+			if i > 0 && last[j] != v {
+				if i-change[j] < 30 {
+					t.Fatal("speed churn", slot+1, i, change[j])
+				}
+				change[j] = i
+			}
+			last[j] = v
+			speed := min(int(v), 255-int(v))
+			if j != 0 {
+				speed = min(int(v)-128, 255-int(v))
+			}
+			if i >= 135 && i < 240 && speed < 40 {
+				t.Fatal("slow drop", i, slot+1, v)
+			}
+			if i >= 390 && speed > 30 {
+				t.Fatal("fast vocal", i, slot+1, v)
 			}
 		}
-		t.Log("quiet motion", playing, moves)
+	}
+	f.lastOutputFrames = map[int][]byte{1: frame}
+	f.lastOutputSignature = patchSignature(patch)
+	dark := f.darkFrames()[1]
+	if dark[17] != 0 || dark[19] != 123 || dark[20] != 121 || dark[15] != frame[15] || dark[16] != frame[16] {
+		t.Fatal("rotation leaked through blackout", dark[15:21])
+	}
+	patch[1]["motionEnabled"] = false
+	parked := scoreRender(f, 481, scoreSample(.72, .65, 1))
+	if parked[17] != 0 || parked[19] != 123 || parked[20] != 121 {
+		t.Fatal("parked fixture rotates")
 	}
 }

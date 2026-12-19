@@ -27,12 +27,21 @@ func stationaryOperatorSettings() map[string]any {
 }
 
 func checkStudioAutoProtected(t *testing.T, frame []byte, tick int) {
+	checkStudioChannels(t, frame, tick, false)
+}
+func checkStudioChannels(t *testing.T, frame []byte, tick int, rotating bool) {
 	t.Helper()
 	for _, group := range []struct {
 		base      int
 		protected []int
 	}{{spiBase, spiProtected}, {bekBase, bekProtected}} {
 		for _, offset := range group.protected {
+			if rotating && group.base == bekBase && offset == 2 {
+				if frame[17] == 127 || frame[17] == 128 {
+					t.Fatal("unmeasured rotation midpoint")
+				}
+				continue
+			}
 			if got := frame[group.base+offset]; got != 0 {
 				t.Fatalf("tick %d: protected A%03d = %d", tick, group.base+offset+1, got)
 			}

@@ -42,6 +42,7 @@ func (s *bekHalfStroke) target(phase float64, axis bekAxis, reach float64) float
 }
 
 type bekCircuits struct {
+	rotation    bekRotation
 	body, panel bekCircuit
 	headCommand bekHeadCommand
 }
@@ -144,12 +145,16 @@ func (f *Feature) moveBekMusic(frame *showFrame, c map[string]any, pos *showPos,
 	if f.verifiedBekHeadCommand() {
 		pos.bek.body, pos.bek.panel = bekCircuit{}, bekCircuit{}
 		if frame.studio && frame.style == "energetic" {
-			high := [4]int{235, 255, bekPanelPositionMax, bekPanelPositionMax}
-			var rails [4]manualRange
-			for i, top := range high {
-				rails[i] = manualRange{0, top}
+			// Only pan is addressed by position. Do not write new tilt
+			// or panel destinations behind continuous rotation.
+			pos.panV, pos.tiltV, pos.panelPanV, pos.panelTiltV = 0, 0, 0, 0
+			pos.pan = float64(pos.panByte * 256)
+			pos.tilt = float64(pos.tiltByte * 256)
+			if pos.manualReturn > 0 {
+				pos.manualReturn = math.Max(0, pos.manualReturn-frame.dt)
+			} else {
+				pos.pan = float64(pos.bek.rotation.pan(frame, pos.panByte) * 256)
 			}
-			pos.bek.headCommand.holdTarget(frame, pos, rails, [4]int{}, high, bank)
 			return
 		}
 		var rails [4]manualRange
