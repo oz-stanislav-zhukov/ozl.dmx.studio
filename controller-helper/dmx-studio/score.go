@@ -288,6 +288,9 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 	out["intensity"] = out["dimmer"]
 	if family == scoreSpider {
 		for i, key := range scoreLedKeys {
+			// The second four-emitter leg faces the other way. Mirror only
+			// automatic accents, leaving raw DMX addresses and manual LEDs intact.
+			accentSlot := [...]int{0, 1, 2, 3, 7, 6, 5, 4}[i]
 			v := .2
 			if fr.cue.section != "break" {
 				previous := scoredSlot(fr.cue.tone, i, fr.cue.previousStep, bank)
@@ -307,13 +310,13 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 			} else if fr.spiderDrive.active {
 				// Beat strobe from ordinary LED dimmers only; the score's
 				// pattern still shapes which LEDs read brighter.
-				level = math.Round(255 * fr.spiderDrive.led(i))
+				level = math.Round(255 * fr.spiderDrive.led(accentSlot))
 			} else if fr.look.section != "" {
 				level = 255 * (.22 + .56*fr.response.leds[i] + .17*pulse*strength)
-				if punch > 0 && i%4 == fr.ledPunch.pair {
+				if punch > 0 && accentSlot%4 == fr.ledPunch.pair {
 					level = 255 * studioLEDPunchLift(level/255, strength, punch)
 				}
-			} else if punch > 0 && i%4 == fr.ledPunch.pair {
+			} else if punch > 0 && accentSlot%4 == fr.ledPunch.pair {
 				level = 255 * studioLEDPunchLift(level/255, strength, punch)
 			}
 			out[key] = int(clamp255(level))

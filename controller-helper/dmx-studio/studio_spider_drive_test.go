@@ -163,3 +163,28 @@ func TestSpiderLegFigures(t *testing.T) {
 		}
 	}
 }
+
+func TestSpiderMirrorsOnlySecondLegAccents(t *testing.T) {
+	fr := showFrame{fresh: true, style: "energetic", studio: true, cue: scoreCue{section: "drop"}}
+	fr.spiderDrive = spiderDriveCue{active: true, level: 1}
+	c := map[string]any{"studioAuto": true, "showAccent": 1., "intensity": 255.}
+	out := map[string]int{}
+	for i := 0; i < 4; i++ {
+		fr.spiderDrive.brightness = [8]byte{}
+		fr.spiderDrive.brightness[i] = 173
+		fr.spiderDrive.brightness[i+4] = 231
+		fr.scoreLight(c, out, scoreSpider, 0, true)
+		for j, key := range scoreLedKeys {
+			want := 0
+			if j == i {
+				want = 173
+			}
+			if j == 7-i {
+				want = 231
+			}
+			if out[key] != want {
+				t.Fatalf("pair %d %s got %d want %d", i, key, out[key], want)
+			}
+		}
+	}
+}
