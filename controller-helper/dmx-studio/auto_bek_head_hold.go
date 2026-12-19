@@ -11,13 +11,15 @@ const (
 )
 
 type bekHeadCommand struct {
-	initialized bool
-	pan, tilt   int
-	hold        float64
-	cues        stageHeadCue
-	next        int
-	panel       [2]int  // half-head 1/2 commands, position branch only
-	high        [4]bool // per channel: last pose was the high one
+	initialized                 bool
+	travel, duration, heldBeats float64
+	from, to                    [4]int
+	pan, tilt                   int
+	hold                        float64
+	cues                        stageHeadCue
+	next                        int
+	panel                       [2]int  // half-head 1/2 commands, position branch only
+	high                        [4]bool // per channel: last pose was the high one
 }
 
 // Only use integer target-and-hold with the exact, owner-measured software
@@ -37,7 +39,7 @@ func (f *Feature) verifiedBekHeadCommand() bool {
 	return true
 }
 
-// Fixed poses, like the Studio Spider. Each accepted cue moves exactly ONE
+// Outside Studio Auto, retain fixed poses. Each accepted cue moves exactly ONE
 // channel to its other pose, in the order body pan, half-head 1, body tilt,
 // half-head 2, then holds. No intermediate bytes; the fixture's own drive
 // does the travel. One channel per cue shows which axis misbehaves.
@@ -55,6 +57,10 @@ func (st *bekHeadCommand) holdTarget(fr *showFrame, pos *showPos, rails [4]manua
 		pos.pan, pos.tilt = float64(st.pan*256), float64(st.tilt*256)
 		pos.panelPan, pos.panelTilt = float64(st.panel[0]), float64(st.panel[1])
 	}()
+	if fr.studio || st.duration > 0 {
+		st.glide(fr, rails, low, high, bank)
+		return
+	}
 	if !fr.fresh || fr.cue.section == "break" {
 		st.cues, st.hold = stageHeadCue{}, 0
 		return
@@ -75,4 +81,54 @@ func (st *bekHeadCommand) holdTarget(fr *showFrame, pos *showPos, rails [4]manua
 		*value = high[ch]
 	}
 	st.hold = 0
+}
+
+// Each destination is latched for an entire move and eight beats at rest.
+// The maximum slope of smoothstep is 1.5. Stretch the move to fit all axes.
+func (st *bekHeadCommand) glide(fr *showFrame, rails [4]manualRange, low, high [4]int, bank int) {
+	if !fr.fresh {
+		return
+	}
+	dt := math.Max(0, math.Min(fr.dt, 1/frameRate))
+	if st.duration == 0 {
+		st.hold += dt
+		st.heldBeats += dt * fr.bpm / 60
+		if st.hold < bekHeadHoldSeconds || st.heldBeats < bekHeadHoldBeats {
+			return
+		}
+		st.from = [4]int{st.pan, st.tilt, st.panel[0], st.panel[1]}
+		st.to = st.from
+		span := .68
+		switch fr.driveSection() {
+		case "build":
+			span = .7 + .2*fr.look.build
+		case "drop":
+			span = 1
+		}
+		st.duration = 4 * 60 / math.Max(30, fr.bpm)
+		angle := float64(st.next)*math.Pi/4 + float64(bank)*math.Pi
+		st.next = (st.next + 1) % 8
+		for i, v := range [...]float64{math.Cos(angle), math.Sin(angle), -math.Sin(angle), -math.Cos(angle)} {
+			if high[i] <= low[i] || st.from[i] < rails[i].Min || st.from[i] > rails[i].Max {
+				continue
+			}
+			st.to[i] = int(math.Round((float64(low[i]+high[i]) + span*v*float64(high[i]-low[i])) / 2))
+			speed := 32.
+			if i >= 2 {
+				speed = 20
+			}
+			distance := math.Abs(float64(st.to[i] - st.from[i]))
+			// Peak acceleration is 6*distance/duration², bounded by 3*speed.
+			st.duration = math.Max(st.duration, math.Max(1.5*distance/speed, math.Sqrt(2*distance/speed)))
+		}
+		st.hold, st.heldBeats = 0, 0
+	}
+	st.travel += dt
+	mix := smooth01(st.travel / st.duration)
+	for i, axis := range [...]*int{&st.pan, &st.tilt, &st.panel[0], &st.panel[1]} {
+		*axis = st.from[i] + int(math.Round(float64(st.to[i]-st.from[i])*mix))
+	}
+	if st.travel >= st.duration {
+		st.travel, st.duration = 0, 0
+	}
 }

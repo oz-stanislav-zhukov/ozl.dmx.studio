@@ -80,110 +80,66 @@ func minMax(frames [][]byte, slot int) (int, int, map[int]bool) {
 }
 
 // Final-byte invariants of the patch. Indexes are 0-based: A001=0, A016=15.
-func TestSpiderFixedPosesAndBekPanelPositionFinalFrame(t *testing.T) {
+func TestSpiderSwayAndBekGlideFinalFrame(t *testing.T) {
 	frames := renderFrameTrace(t)
-	first := -1
-	lastP, lastT, lastChange := int(frames[0][0]), int(frames[0][1]), 0
 	for i, fr := range frames {
-		sec := float64(i+1) / frameRate
-		p, q := int(fr[0]), int(fr[1])
-		// 2026-12-19: soft parts sway smoothly (at most a byte or two per
-		// frame); only pose jumps are held to the beat cadence.
-		smooth := abs(p-lastP) <= 2 && abs(q-lastT) <= 2
-		if smooth && (p != lastP || q != lastT) {
-			if sec >= staleFrom && sec < staleTo {
-				t.Fatalf("Spider moved on stale audio at %.2fs", sec)
-			}
-			if first < 0 {
-				first = i
-			}
-			lastP, lastT = p, q
-		}
-		if !smooth {
-			if sec >= staleFrom && sec < staleTo+.3 { // fast poses may answer the first fresh beat
-				t.Fatalf("Spider moved on stale audio at %.2fs", sec)
-			}
-			// Shortest musical hold: one beat (drop/build), floor spiderHoldFloor.
-			if first >= 0 && float64(i-lastChange)/frameRate < math.Max(spiderDropFloor, .9*60/traceBPM)-1e-9 {
-				t.Fatalf("Spider pose held only %.2fs at %.2fs", float64(i-lastChange)/frameRate, sec)
-			}
-			if first >= 0 && p != lastP && q != lastT && p == q {
-				t.Fatalf("both legs moved the same way in one cue at %.2fs", sec)
-			}
-			if first < 0 {
-				first = i
-			}
-			lastP, lastT, lastChange = p, q, i
-		}
-		for _, slot := range []int{19, 20} { // A020, A021
-			if fr[slot] > 127 {
-				t.Fatalf("A%03d=%d entered rotation branch at %.2fs", slot+1, fr[slot], sec)
-			}
-		}
 		checkStudioAutoProtected(t, fr, i)
-	}
-	if first < 0 {
-		t.Fatal("Spider never received a command")
-	}
-	for _, slot := range []int{0, 1} {
-		_, _, seen := minMax(frames[first:], slot)
-		if !seen[98] || !seen[158] {
-			t.Fatalf("A%03d did not reach both fixed poses: %v", slot+1, seen)
+		if fr[15] > 235 || fr[19] > 127 || fr[20] > 127 {
+			t.Fatalf("motor rail at frame %d", i)
+		}
+		if i == 0 {
+			continue
+		}
+		sec := float64(i+1) / frameRate
+		for _, slot := range []int{0, 1, 15, 16, 19, 20} {
+			delta := abs(int(fr[slot]) - int(frames[i-1][slot]))
+			limit := 2
+			if slot >= 19 {
+				limit = 1
+			}
+			if delta > limit || delta != 0 && sec >= staleFrom && sec < staleTo {
+				t.Fatalf("A%03d step %d at %.2fs", slot+1, delta, sec)
+			}
 		}
 	}
-	lo, hi, _ := minMax(frames, 19)
-	t.Logf("Spider poses {98,158}; A020 range %d..%d", lo, hi)
-	checkBekFixedPoses(t, frames)
+	for _, slot := range []int{0, 1, 15, 16, 19, 20} {
+		lo, hi, seen := minMax(frames, slot)
+		if len(seen) < 10 || slot < 2 && (lo > 98 || hi < 158) {
+			t.Fatalf("A%03d insufficient travel %d..%d", slot+1, lo, hi)
+		}
+	}
 }
 
-// BEKBOES under Studio Auto: A016/A017 fixed 98/158 poses, A020/A021 fixed
-// 69/117 poses (never >127). Exactly one of the four channels changes per
-// accepted cue, at least bekHeadHoldSeconds apart; nothing on stale audio.
-func checkBekFixedPoses(t *testing.T, frames [][]byte) {
-	t.Helper()
-	slots := [...]int{15, 16, 19, 20}
-	poses := map[int][2]byte{15: {98, 158}, 16: {98, 158}, 19: {69, 117}, 20: {69, 117}}
-	moved := map[int]bool{}
-	last, lastChange := frames[0], -1
-	for i, fr := range frames {
-		sec := float64(i+1) / frameRate
-		n := 0
-		for _, s := range slots {
-			if fr[s] != last[s] {
-				n++
-				moved[s] = true
+func TestBekGlideHoldAndSpeed(t *testing.T) {
+	for _, bpm := range []float64{90, 128, 174, 240} {
+		st := bekHeadCommand{pan: 128, tilt: 128, panel: [2]int{93, 93}}
+		fr := showFrame{fresh: true, bpm: bpm, dt: 1 / frameRate, trackRank: -1, cue: scoreCue{section: "drop"}}
+		rails := [4]manualRange{{0, 235}, {0, 255}, {0, 127}, {0, 127}}
+		lastEnd, moves := 0, 0
+		for i := 1; i < 1800; i++ {
+			moving := st.duration > 0
+			st.glide(&fr, rails, [4]int{98, 98, 69, 69}, [4]int{158, 158, 117, 117}, 0)
+			if moving && st.duration == 0 {
+				lastEnd = i
 			}
-			if fr[s] > 127 && (s == 19 || s == 20) {
-				t.Fatalf("A%03d=%d in rotation branch at %.2fs", s+1, fr[s], sec)
-			}
-			if p := poses[s]; moved[s] && fr[s] != p[0] && fr[s] != p[1] {
-				t.Fatalf("intermediate A%03d=%d at %.2fs", s+1, fr[s], sec)
+			if !moving && st.duration > 0 {
+				moves++
+				if float64(i-lastEnd)/frameRate+1e-8 < math.Max(3, 8*60/bpm) {
+					t.Fatal("short hold", bpm)
+				}
+				for j, v := range st.to {
+					limit := 32.
+					if j >= 2 {
+						limit = 20
+					}
+					if 1.5*math.Abs(float64(v-st.from[j]))/st.duration > limit+1e-8 {
+						t.Fatal("speed", bpm, j)
+					}
+				}
 			}
 		}
-		if n > 1 {
-			t.Fatalf("%d BEKBOES channels changed in one frame at %.2fs", n, sec)
-		}
-		if n == 1 {
-			if sec >= staleFrom && sec < staleTo+.3 { // fast poses may answer the first fresh beat
-				t.Fatalf("BEKBOES moved on stale audio at %.2fs", sec)
-			}
-			if lastChange >= 0 && float64(i-lastChange)/frameRate < math.Max(bekHeadHoldSeconds, bekHeadHoldBeats*60/traceBPM)-1e-9 {
-				t.Fatalf("BEKBOES command held only %.2fs", float64(i-lastChange)/frameRate)
-			}
-			lastChange = i
-		}
-		last = fr
-	}
-	for _, s := range slots {
-		_, _, seen := minMax(frames[len(frames)/2:], s)
-		if p := poses[s]; !moved[s] || !seen[int(p[0])] && !seen[int(p[1])] {
-			t.Fatalf("A%03d never reached a fixed pose: %v", s+1, seen)
-		}
-	}
-	for _, s := range []int{15, 16} {
-		_, _, seen := minMax(frames, s)
-		if !seen[98] || !seen[158] {
-			t.Fatalf("A%03d did not use both body poses: %v", s+1, seen)
+		if moves < 6 {
+			t.Fatal("missing glides", bpm)
 		}
 	}
 }

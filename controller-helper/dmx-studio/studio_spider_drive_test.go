@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// The build roll follows the deck grid: quarters, then eighths after 8 beats,
-// sixteenths after 12, and never faster than spiderDriveGap.
+// The build roll follows the deck grid: bars, then quarters after 4 beats,
+// eighths after 12, and never faster than spiderDriveGap.
 func TestSpiderDriveBuildRollAccelerates(t *testing.T) {
 	var s spiderDriveState
 	s.cancel()
@@ -32,7 +32,7 @@ func TestSpiderDriveBuildRollAccelerates(t *testing.T) {
 	if !(flashes[0] <= 4 && flashes[2] > flashes[0] && flashes[3] > flashes[2]) {
 		t.Fatalf("build roll did not accelerate: %v", flashes)
 	}
-	// 16ths at 128 BPM are 117 ms apart: allowed. The gap caps anything faster.
+	// The gap caps faster tempos.
 	if float64(flashes[3]) > 4*60/bpm/spiderDriveGap+1 {
 		t.Fatalf("faster than the flash gap: %v", flashes)
 	}
@@ -42,7 +42,7 @@ func TestSpiderDriveDropAndGrooveAndGate(t *testing.T) {
 	var s spiderDriveState
 	s.cancel()
 	dt := 1 / frameRate
-	// Drop: hard on/off, never an in-between level.
+	// The peak decays quickly but the LEDs retain their base.
 	cue := s.tick(dt, 0, true, true, true, "drop")
 	if cue.mask != 0xFF || cue.level != 1 {
 		t.Fatalf("downbeat attack: %+v", cue)
@@ -50,7 +50,7 @@ func TestSpiderDriveDropAndGrooveAndGate(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		cue = s.tick(dt, .05*float64(i+1), true, false, false, "drop")
 	}
-	if cue.level > .2 {
+	if cue.level > .2 || cue.led(0) < .25 {
 		t.Fatalf("drop flash did not cut nearly dark: %v", cue.level)
 	}
 	a := s.tick(dt, .3, true, true, false, "drop")

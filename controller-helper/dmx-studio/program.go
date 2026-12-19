@@ -27,6 +27,7 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 		return
 	}
 	fr.music = true
+	fr.studio = studioOwnsLights(c)
 	s := f.audio.snapshot()
 	bpm := f.clock.bpm
 	if f.clock.deck == 0 || bpm <= 0 {
@@ -38,8 +39,16 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 		s = audioSnapshot{}
 	}
 	fr.fresh = valid && s.Level > .01 && s.State != "silent"
-	fr.director = f.perf.director.update(directorInput{Beats: beats, Seconds: now, BPM: bpm, Level: s.Level, Bass: s.Bass, Mid: s.Mid, High: s.High, Hit: s.Hit, Fresh: s.Available, Playing: playing})
+	fr.director = f.perf.director.update(directorInput{Overview: fr.trackRank >= overviewLoud, SoftOverview: fr.trackRank >= 0 && fr.trackRank < overviewSoft, Beats: beats, Seconds: now, BPM: bpm, Level: s.Level, Bass: s.Bass, Mid: s.Mid, High: s.High, Hit: s.Hit, Fresh: s.Available, Playing: playing})
 	fr.cue = f.perf.score.tick(beats, bpm, fr.dt, s, valid, fr.fresh, f.clock.deck != 0 && playing, fr.director.Stage, fr.phrase, studioOwnsLights(c))
+	if fr.studio && fr.fresh {
+		fr.look = f.perf.look.tick(fr, beats)
+		if fr.style != "energetic" {
+			fr.look = phraseLook{build: fr.look.build}
+		}
+	} else {
+		f.perf.look = phraseLook{}
+	}
 	f.perf.directorState = fr.director
 	f.perf.directorState.Stage = fr.cue.section
 	f.perf.scoreTrigger = fr.cue.trigger
@@ -92,11 +101,14 @@ func (f *Feature) programAccents(fr *showFrame, c map[string]any, out map[string
 		out["intensity"] = int(float64(out["intensity"]) * .15)
 		out["dimmer"] = out["intensity"]
 	}
+	if fr.director.Stage != "drop" || fr.cue.section != "drop" || strength <= 0 {
+		return
+	}
 	if armed, _ := c["showLasers"].(bool); armed && live && fr.director.LaserGate {
 		if fr.director.LaserSide == 0 {
-			out["laserRed1"], out["laserGreen2"] = 255, 255
+			out["laserRed1"], out["laserRed2"] = 255, 255
 		} else {
-			out["laserRed2"], out["laserGreen1"] = 255, 255
+			out["laserGreen1"], out["laserGreen2"] = 255, 255
 		}
 	}
 	if armed, _ := c["showYellowStrobe"].(bool); armed && live && (fr.director.LaserGate || fr.director.LEDFlashGate) {

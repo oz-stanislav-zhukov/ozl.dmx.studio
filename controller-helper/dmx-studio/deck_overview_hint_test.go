@@ -2,7 +2,7 @@ package dmxstudio
 
 import "testing"
 
-// A track with a quiet intro, a loud drop and a quiet break: ranks follow
+// A track with a quiet intro, a loud passage and a quiet break: ranks follow
 // the loudness, and driveSection turns it into soft / drop.
 func TestOverviewRanksAndDriveSection(t *testing.T) {
 	const rate = 4.0
@@ -25,7 +25,7 @@ func TestOverviewRanksAndDriveSection(t *testing.T) {
 		at      float64
 		section string
 		want    string
-	}{{5000, "groove", "soft"}, {30000, "groove", "drop"}, {30000, "build", "build"}, {55000, "drop", "soft"}} {
+	}{{5000, "groove", "soft"}, {30000, "groove", "soft"}, {30000, "build", "build"}, {55000, "drop", "soft"}} {
 		fr.trackRank, fr.cue.section = h.rankAt(1, c.at), c.section
 		if got := fr.driveSection(); got != c.want {
 			t.Fatalf("at %.0f ms %s: %s, want %s", c.at, c.section, got, c.want)

@@ -132,13 +132,14 @@ func compareStageOutput(t *testing.T, bpm int, mode string) stageAuditReport {
 		nonHead.Write(frame[17:])
 		copy(prev, frame)
 	}
-	// Spider and BEKBOES body jump between fixed poses (one axis per cue, 2*reach).
+	// Explicit fixture control retains fixed poses.
 	if mode != "legacy" && (report.Bek.MaxStep > 2*bekPoseReach || report.Spider.MaxStep > 2*spiderDropReach) {
 		t.Fatal("bound not respected")
 	}
-	// Spider sways smoothly in soft parts (2026-12-19): only BEK keeps a hold.
-	if report.Bek.HoldFrames < 81 && mode != "legacy" {
-		t.Fatal("default mechanical hold got shorter")
+	// Interpolated frames are not new destinations. TestBekGlideHoldAndSpeed
+	// measures the rest between moves. Check actual transmitted steps here.
+	if mode == "default" && (report.Bek.MaxStep > 2 || report.Spider.MaxStep > 2) {
+		t.Fatal("coarse frame step exceeded")
 	}
 	if mode == "selected" && report.Bek.HoldFrames < 90 {
 		t.Fatal("explicit mechanical hold got shorter")

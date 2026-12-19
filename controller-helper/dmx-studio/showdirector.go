@@ -4,6 +4,7 @@ import "math"
 
 type directorInput struct {
 	Beats, Seconds, BPM, Level, Bass, Mid, High, Hit float64
+	Overview, SoftOverview                           bool
 	Fresh, Playing                                   bool
 }
 type directorOutput struct {
@@ -15,6 +16,7 @@ type directorOutput struct {
 type showDirector struct {
 	initialized, quietSeen, previousHit                                                   bool
 	lastSec, lastBeat, fast, slow, riseSince, quietSince, stageBeat, dropUntil, coolUntil float64
+	lastKick, bassBed                                                                     float64
 	dipSince                                                                              float64
 	lastLaser, lastFlash, laserUntil, flashUntil                                          float64
 	period, color, accent                                                                 float64
@@ -32,8 +34,8 @@ func (d *showDirector) update(in directorInput) directorOutput {
 	if math.IsNaN(level) {
 		level = 0
 	}
-	if !d.initialized || in.Seconds < d.lastSec || in.Beats < d.lastBeat-1 {
-		*d = showDirector{initialized: true, lastSec: in.Seconds, lastBeat: in.Beats, fast: level, slow: level, stage: "break", stageBeat: in.Beats, quietSince: in.Seconds, riseSince: in.Beats, lastLaser: math.Inf(-1), lastFlash: math.Inf(-1), period: 32}
+	if !d.initialized || in.Seconds < d.lastSec || in.Beats < d.lastBeat-1 || in.Beats > d.lastBeat+2 {
+		*d = showDirector{initialized: true, lastSec: in.Seconds, lastBeat: in.Beats, fast: level, slow: level, stage: "break", stageBeat: in.Beats, quietSince: in.Seconds, riseSince: in.Beats, lastKick: math.Inf(-1), bassBed: in.Bass, lastLaser: math.Inf(-1), lastFlash: math.Inf(-1), period: 32}
 	}
 	dt := math.Max(0, math.Min(.2, in.Seconds-d.lastSec))
 	d.lastSec, d.lastBeat = in.Seconds, in.Beats
@@ -46,6 +48,7 @@ func (d *showDirector) update(in directorInput) directorOutput {
 		if in.Seconds-d.quietSince >= math.Max(.8, 120/bpm) {
 			d.quietSeen = true
 		}
+		d.lastKick = math.Inf(-1)
 		d.stage = "break"
 		d.stageBeat = in.Beats
 		d.laserUntil, d.flashUntil = 0, 0
@@ -69,6 +72,18 @@ func (d *showDirector) update(in directorInput) directorOutput {
 	}
 	edge := in.Hit > .55 && !d.previousHit
 	d.previousHit = in.Hit > .55
+	// A loud overview can support a drop, but never substitutes for live rhythm.
+	d.bassBed = approach(d.bassBed, in.Bass, dt, .55)
+	vocal := in.Beats-d.lastKick > 1.35 && in.Mid > .16 && d.bassBed < .48*in.Mid && in.Bass < .18
+	kick := audible && edge && !vocal && !in.SoftOverview && (in.Bass >= .16 || in.Mid == 0 && in.Bass == 0)
+	gap := in.Beats - d.lastKick
+	confirmed := kick && gap >= .32 && gap <= 2.25
+	if kick && gap >= .32 {
+		d.lastKick = in.Beats
+	}
+	if in.SoftOverview || vocal {
+		d.lastKick = math.Inf(-1)
+	}
 	change := func(stage string) {
 		if d.stage != stage {
 			d.stage = stage
@@ -76,7 +91,7 @@ func (d *showDirector) update(in directorInput) directorOutput {
 		}
 	}
 	if audible {
-		if d.stage == "drop" && in.Beats >= d.dropUntil {
+		if d.stage == "drop" && (vocal || in.SoftOverview || in.Beats-d.lastKick > 2.5 || in.Beats >= d.dropUntil && !in.Overview) {
 			change("groove")
 			d.coolUntil = in.Beats + 8
 		}
@@ -84,15 +99,15 @@ func (d *showDirector) update(in directorInput) directorOutput {
 			if d.stage == "break" {
 				change("groove")
 			}
-			if rise > .04 && in.Beats-d.riseSince >= 2 && level > .2 {
+			if !vocal && !in.SoftOverview && rise > .04 && in.Beats-d.riseSince >= 2 && level > .2 {
 				change("build")
 			}
-			if edge && in.Beats >= d.coolUntil && rise > .08 && (d.quietSeen || d.stage == "build") {
+			if confirmed && in.Beats >= d.coolUntil && (in.Overview || rise > .08 && (d.quietSeen || d.stage == "build")) {
 				change("drop")
 				d.dropUntil = in.Beats + 8
 				d.quietSeen = false
 			}
-			if d.stage == "build" && (rise < .015 || in.Beats-d.stageBeat > 16) {
+			if d.stage == "build" && (vocal || in.SoftOverview || rise < .015 || in.Beats-d.stageBeat > 16) {
 				change("groove")
 			}
 		}
@@ -109,7 +124,7 @@ func (d *showDirector) update(in directorInput) directorOutput {
 	d.period = approach(d.period, period, dt, 1.5)
 	d.color = approach(d.color, color, dt, 1)
 	d.accent = approach(d.accent, accent, dt, .3)
-	if audible && edge {
+	if kick || audible && edge && d.stage == "build" && !vocal && !in.SoftOverview {
 		if d.stage == "drop" && in.Seconds-d.lastLaser >= 1 {
 			d.lastLaser = in.Seconds
 			d.laserUntil = in.Seconds + .12
@@ -121,8 +136,8 @@ func (d *showDirector) update(in directorInput) directorOutput {
 	}
 	out := directorOutput{Stage: d.stage, MotionPeriod: math.Max(8, math.Min(32, d.period)), ColorMix: unit(d.color), Accent: unit(d.accent), LEDPattern: positiveIndex(int(math.Floor(in.Beats/16)), 4), LaserSide: positiveIndex(int(math.Floor(in.Beats/4)), 2)}
 	if audible {
-		out.LaserGate = in.Seconds < d.laserUntil
-		out.LEDFlashGate = in.Seconds < d.flashUntil
+		out.LaserGate = d.stage == "drop" && in.Seconds < d.laserUntil
+		out.LEDFlashGate = (d.stage == "build" || d.stage == "drop") && in.Seconds < d.flashUntil
 	} else {
 		out.Accent = 0
 	}

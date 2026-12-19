@@ -54,11 +54,13 @@ type showFrame struct {
 	capR, capG      float64
 	capB            float64
 	dt              float64
+	studio          bool
 	music, fresh    bool
 	cycle           float64
 	director        directorOutput
 	cue             scoreCue
 	ledPunch        studioLEDPunchCue
+	look            phraseLook
 	spiderDrive     spiderDriveCue
 	bpm             float64 // deck tempo, else configured; for beat-length holds
 	trackRank       float64 // loudness rank of the playhead in its track (Engine overview), -1 unknown
@@ -88,6 +90,7 @@ type showEngine struct {
 	banks         map[[2]int]int
 	cycle         float64
 	ledPunch      studioLEDPunchState
+	look          phraseLook
 	spiderDrive   spiderDriveState
 }
 
@@ -102,6 +105,7 @@ func (e *showEngine) reset(signature string) {
 		e.banks = nil
 		e.ledPunch.cancel()
 		e.ledPunch.banks, e.ledPunch.cursor, e.ledPunch.pair = 0, 0, 0
+		e.look = phraseLook{}
 		e.spiderDrive.cancel()
 	}
 }

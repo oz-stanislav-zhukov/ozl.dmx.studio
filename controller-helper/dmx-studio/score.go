@@ -256,6 +256,15 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 		brightness = fr.cue.studioBase + fr.studioLightLift(strength)
 	}
 	level := math.Min(1, brightness*(.62+.38*fr.energy)+flash)
+	switch {
+	case fr.look.soft:
+		level = .28 + .46*fr.look.energy
+		pulse = 0
+	case fr.look.section == "build":
+		level = math.Min(1, .48+.27*fr.look.build+.21*strength*pulse)
+	case fr.look.section == "drop":
+		level += (1 - level) * strength * fr.look.entrance
+	}
 	if punch > 0 {
 		level = studioLEDPunchLift(level, strength, punch)
 	}
@@ -277,7 +286,9 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 				}
 			}
 			level := 255 * v * (.81 + .19*strength*pulse)
-			if fr.spiderDrive.active {
+			if fr.look.soft {
+				level = 120 + 60*math.Sin(2*math.Pi*(fr.look.beats/8-float64(i)/8))
+			} else if fr.spiderDrive.active {
 				// Beat strobe from ordinary LED dimmers only; the score's
 				// pattern still shapes which LEDs read brighter.
 				level = 255 * fr.spiderDrive.led(i)
@@ -295,9 +306,15 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 		rgb = fr.cue.studioHue.color(bank)
 	}
 	warm := math.Min(1, fr.cue.gold*strength*1.4)
+	if fr.look.soft || fr.look.section == "build" || fr.look.section == "drop" {
+		rgb = fr.look.color(bank, rgb)
+		warm = 0
+	}
 	rgb = scoreBlendRGB(rgb, [3]float64{255, 173, 0}, warm)
 	for i, key := range [...]string{"red", "green", "blue"} {
 		out[key] = int(clamp255(rgb[i] * num(c[key]) / 255))
 	}
-	out["white"] = int(clamp255(fr.white * (.015 + .085*pulse*strength) * (1 - warm)))
+	white := (.015 + .085*pulse*strength) * (1 - warm)
+
+	out["white"] = int(clamp255(fr.white * white))
 }

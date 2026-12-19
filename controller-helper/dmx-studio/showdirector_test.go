@@ -164,3 +164,54 @@ func TestBlackoutHoldsMotorsAndDarkensEverythingElse(t *testing.T) {
 		t.Fatal("start did not seed from last real motor position")
 	}
 }
+
+func TestOverviewNeedsRepeatedKicks(t *testing.T) {
+	var d showDirector
+	for i := 0; i < 150; i++ {
+		bass, hit := .06, 0.
+		if i == 15 || i == 75 || i == 90 {
+			bass, hit = .8, 1
+		}
+		if i >= 75 && i < 105 {
+			bass = .6
+		}
+		out := d.update(directorInput{Beats: float64(i) / 15, Seconds: float64(i) / 30, BPM: 120, Level: .6, Bass: bass, Mid: .52, Hit: hit, Overview: true, Fresh: true, Playing: true})
+		if i < 90 && (out.Stage == "drop" || out.LaserGate) {
+			t.Fatal("unconfirmed drop", i)
+		}
+		if i == 90 && (out.Stage != "drop" || !out.LaserGate) {
+			t.Fatal("missed entry", out)
+		}
+		if i > 130 && out.Stage == "drop" {
+			t.Fatal("vocal remained in drop")
+		}
+	}
+}
+
+func TestPhraseOpticsStayInDrop(t *testing.T) {
+	f := showFeature(t)
+	f.Running = true
+	c := map[string]any{"showAccent": 1., "showLasers": true, "showYellowStrobe": true, "showYellowSpeed": 201.}
+	fr := showFrame{music: true, fresh: true, director: directorOutput{LaserGate: true, LEDFlashGate: true}}
+	out := map[string]int{}
+	for _, section := range []string{"break", "groove", "build", "drop"} {
+		fr.cue.section, fr.director.Stage = section, section
+		for side := 0; side < 2; side++ {
+			fr.director.LaserSide = side
+			f.programAccents(&fr, c, out)
+			for i, key := range []string{"laserRed1", "laserRed2", "laserGreen1", "laserGreen2", "yellowStrobe"} {
+				want := 0
+				if section == "drop" {
+					if i == 4 {
+						want = 201
+					} else if i/2 == side {
+						want = 255
+					}
+				}
+				if out[key] != want {
+					t.Fatal(section, side, key, out[key])
+				}
+			}
+		}
+	}
+}
