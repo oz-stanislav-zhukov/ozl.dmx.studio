@@ -305,6 +305,19 @@ func TestBekDirectCommand145To142(t *testing.T) {
 }
 
 func TestBekPanIntervals(t *testing.T) {
+	// Same destination and distance, different rest for each event.
+	var waits [2]float64
+	for i, event := range []uint64{0, 0xffff000000000000} {
+		var b bekRotation
+		fr := showFrame{fresh: true, response: liveResponse{motion: true, event: event}}
+		if b.pan(&fr, 235) != 0 {
+			t.Fatal("expected full travel")
+		}
+		waits[i] = b.panWait
+	}
+	if waits != [2]float64{3, 5} {
+		t.Fatal("unexpected range", waits)
+	}
 	for current := 0; current <= 235; current++ {
 		for gap := 25; gap <= 35; gap++ {
 			for event := 0; event < 236; event++ {
