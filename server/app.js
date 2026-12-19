@@ -1,0 +1,85 @@
+import { createServer } from 'node:http'
+import { createAccounts } from './accounts.js'
+import { openDB } from './db.js'
+import { createLimits, remote } from './limits.js'
+import { createParts } from './parts.js'
+import { createSnapshots } from './snapshots.js'
+import { Refusal, SNAPSHOT } from './validate.js'
+
+const PREFIX = '/api/studio/v1'
+const MINUTE = 60_000, HOUR = 60 * MINUTE
+
+async function readBody(req, max) {
+  if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? '')) throw new Refusal(415, 'json-only')
+  if (Number(req.headers['content-length']) > max) throw new Refusal(413, 'too-large')
+  const parts = []
+  let size = 0
+  for await (const part of req) {
+    if ((size += part.length) > max) throw new Refusal(413, 'too-large')
+    parts.push(part)
+  }
+  let value
+  try { value = JSON.parse(Buffer.concat(parts).toString('utf8')) } catch { throw new Refusal(400, 'json-only') }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Refusal(400, 'json-only')
+  return value
+}
+
+export function createApp({ directory, now = Date.now }) {
+  const db = openDB(directory)
+  const accounts = createAccounts(db, now), snapshots = createSnapshots(db, now)
+  const take = createLimits(now), parts = createParts(now)
+
+  // A guess costs the address and the login it is aimed at.
+  function guess(req, body) {
+    take('ip:' + remote(req), 30, 10 * MINUTE)
+    take('login:' + String(body.login).slice(0, 40).toLowerCase(), 15, 10 * MINUTE)
+  }
+  const open = {
+    'POST /salt': (body, req) => { take('salt:' + remote(req), 60, 10 * MINUTE); return accounts.salt(body) },
+    'POST /register': (body, req) => { take('reg:' + remote(req), 12, HOUR); return accounts.register(body) },
+    'POST /login': (body, req) => { guess(req, body); return accounts.login(body) },
+    'POST /recover': (body, req) => { guess(req, body); return accounts.recover(body) },
+  }
+  const own = {
+    'POST /parts': (session, body) => { take('part:' + session.account, 3000, HOUR); return parts.add(session, body) },
+    'GET /me': session => ({ ...accounts.me(session), ...snapshots.list(session) }),
+    'PATCH /me': (session, body) => accounts.edit(session, body),
+    'POST /password': (session, body) => { take('pw:' + session.account, 10, 10 * MINUTE); return accounts.password(session, body) },
+    'POST /logout': session => accounts.drop(session, session.device),
+    'POST /snapshots': (session, body) => { take('put:' + session.account, 60, HOUR); return snapshots.put(session, body) },
+  }
+
+  async function answer(req) {
+    const path = (req.url ?? '').split('?')[0]
+    if (!path.startsWith(PREFIX + '/')) throw new Refusal(404, 'not-found')
+    const route = path.slice(PREFIX.length), key = req.method + ' ' + route
+    if (key === 'GET /health') return { status: 'ok' }
+    if (Object.hasOwn(open, key)) return open[key](await readBody(req, 8192), req)
+    const session = accounts.session(/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? '')?.[1])
+    const item = /^\/(snapshots|devices)\/([0-9a-f-]{36})$/.exec(route)
+    if (item && req.method === 'GET' && item[1] === 'snapshots') return snapshots.get(session, item[2])
+    if (item && req.method === 'DELETE' && item[1] === 'devices') return accounts.drop(session, item[2])
+    if (!Object.hasOwn(own, key)) throw new Refusal(404, 'not-found')
+    if (req.method === 'GET') return own[key](session)
+    const body = await readBody(req, SNAPSHOT + 1024)
+    return own[key](session, key !== 'POST /parts' && body.parts !== undefined ? parts.join(session, body.parts) : body)
+  }
+
+  const server = createServer({ requestTimeout: 60_000, headersTimeout: 5000, keepAliveTimeout: 3500 }, async (req, res) => {
+    let status = 200, value
+    try {
+      value = await answer(req)
+    } catch (error) {
+      const known = error instanceof Refusal
+      if (!known) console.error('request failed:', error.code ?? error.name)
+      status = known ? error.status : 500
+      value = { error: known ? error.code : 'server', ...(known ? error.extra : {}) }
+    }
+    if (res.destroyed) return
+    const text = Buffer.from(JSON.stringify(value))
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': text.length,
+      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(status >= 400 ? { Connection: 'close' } : {}) })
+    res.end(text)
+  })
+  return { server, db, close: () => new Promise(done => server.close(() => { db.close(); done() })) }
+}

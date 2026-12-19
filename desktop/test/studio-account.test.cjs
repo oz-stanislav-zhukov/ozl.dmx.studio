@@ -1,0 +1,115 @@
+'use strict'
+
+const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const test = require('node:test')
+const { pathToFileURL } = require('node:url')
+const { createStudioAccount } = require('../studio-account.cjs')
+const { createAccountRemote } = require('../studio-account-remote.cjs')
+const { createAccountSsh, inspect } = require('../studio-account-ssh.cjs')
+const { createAccountStore } = require('../studio-account-store.cjs')
+const { createDocument } = require('../studio-account-document.cjs')
+
+const server = name => import(pathToFileURL(path.join(__dirname, '../../server', name)))
+const mask = data => Buffer.from(data.map(byte => byte ^ 90))
+const safeStorage = {
+  isAsyncEncryptionAvailable: async () => true,
+  encryptStringAsync: async text => mask(Buffer.from(text)),
+  decryptStringAsync: async data => ({ result: mask(data).toString() }),
+}
+const show = name => ({ patch: [{ profile: name }], outputs: [] })
+
+async function world(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ozl-sync-'))
+  const { createApp } = await server('app.js'), { addInvite } = await server('invite.js')
+  const app = createApp({ directory: path.join(root, 'server') })
+  await new Promise(done => app.server.listen(0, '127.0.0.1', done))
+  t.after(async () => { app.server.closeAllConnections(); await app.close(); fs.rmSync(root, { recursive: true, force: true }) })
+  const origin = 'http://127.0.0.1:' + app.server.address().port
+  function computer(name, { key, admin, withNy27 = true } = {}) {
+    const profile = path.join(root, name), home = path.join(root, name + '-home')
+    fs.mkdirSync(profile); fs.mkdirSync(path.join(home, '.ssh'), { recursive: true })
+    if (key) fs.copyFileSync(key, path.join(home, '.ssh', 'id_ed25519'))
+    const exec = async (file, args) => {
+      if (file === 'ssh') return { ok: true, stdout: 'identityfile ~/.ssh/id_ed25519\n', stderr: '' }
+      if (args[0] === '-F') return { ok: true, stdout: '# Host\n10.0.0.2 ssh-ed25519 AAAA\n', stderr: '' }
+      try { execFileSync(file, args, { stdio: 'ignore' }); return { ok: true, stdout: '', stderr: '' } } catch { return { ok: false, stdout: '', stderr: '' } }
+    }
+    const stored = { admin }, ssh = createAccountSsh(profile, { exec, home })
+    const keys = withNy27 ? { admin: { read: async () => stored.admin ?? null, save: async value => { stored.admin = value; return 'signed-in' } } } : {}
+    const document = createDocument({ version: 'test', readConnection: () => ({ host: '10.0.0.2', user: 'root', webAddress: 'local' }),
+      connectionKeys: ['host', 'user'], keys, ssh })
+    const call = createStudioAccount({ store: createAccountStore(profile, safeStorage), remote: createAccountRemote({ origin }), document, ssh, device: name })
+    return { call, stored, profile }
+  }
+  return { app, root, computer, invite: () => addInvite(app.db) }
+}
+
+test('settings, keys and SSH move to another computer; the server sees only ciphertext', async t => {
+  const { app, root, computer, invite } = await world(t)
+  const key = path.join(root, 'key')
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', 'opensesame', '-f', key])
+  const pc = computer('PC', { key, admin: 'SECRET-ADMIN' }), mac = computer('Mac', { withNy27: false }), third = computer('Third')
+
+  const made = await pc.call('register', { login: 'Oz', password: 'long enough', invite: invite() })
+  assert.equal(made.ok, true, made.code)
+  const sent = await pc.call('upload', { local: { 'ozldmx.binds': '[1]' }, show: show('MyShow') })
+  assert.deepEqual(sent.parts, { show: true, ssh: true, ny27: true })
+  const raw = JSON.stringify(app.db.prepare('SELECT * FROM snapshots').all()) + JSON.stringify(app.db.prepare('SELECT * FROM accounts').all())
+  for (const secret of ['SECRET-ADMIN', 'ozldmx', 'MyShow', 'OPENSSH', 'long enough']) assert.equal(raw.includes(secret), false)
+
+  assert.equal((await mac.call('login', { login: 'oz', password: 'wrong one' })).code, 'wrong-password')
+  assert.equal((await mac.call('login', { login: 'oz', password: 'long enough' })).ok, true)
+  // A device that has not loaded the latest version must ask first.
+  assert.ok((await mac.call('upload', { local: {}, show: null })).conflict)
+  const got = await mac.call('download', { id: sent.snapshots[0].id, local: { 'ozldmx.binds': '[old]' }, show: null })
+  assert.deepEqual([got.local, got.show, got.connection], [{ 'ozldmx.binds': '[1]' }, show('MyShow'), { host: '10.0.0.2', user: 'root' }])
+  assert.equal(JSON.stringify(got).includes('SECRET'), false)
+  assert.equal(got.keys.ssh, 'locked')
+  assert.equal(fs.existsSync(path.join(mac.profile, 'numark_ssh_key')), false)
+  assert.equal((await mac.call('unlockSsh', { passphrase: 'nope' })).code, 'wrong-passphrase')
+  assert.equal((await mac.call('unlockSsh', { passphrase: 'opensesame' })).ok, true)
+  const ready = inspect(fs.readFileSync(path.join(mac.profile, 'numark_ssh_key'), 'utf8'))
+  assert.deepEqual([ready.locked, ready.id], [false, inspect(fs.readFileSync(key, 'utf8')).id])
+
+  // Mac has no NY27 keys and is offline from the console: both are carried over.
+  const again = await mac.call('upload', { local: { 'ozldmx.binds': '[2]' }, show: null })
+  assert.equal(again.parts.ny27 && again.parts.show, true)
+  await third.call('login', { login: 'oz', password: 'long enough' })
+  await third.call('download', { id: again.snapshots[0].id, local: {}, show: null })
+  assert.equal(third.stored.admin, 'SECRET-ADMIN')
+
+  const back = await mac.call('undo', { local: {}, show: null })
+  assert.deepEqual(back.local, { 'ozldmx.binds': '[old]' })
+})
+
+test('the recovery code opens old snapshots under a new password', async t => {
+  const { computer, invite } = await world(t)
+  const pc = computer('PC'), other = computer('New')
+  const { recovery } = await pc.call('register', { login: 'oz', password: 'first password', invite: invite() })
+  const { snapshots } = await pc.call('upload', { local: { 'ozldmx.a': '1' }, show: null })
+  assert.equal((await other.call('recover', { login: 'oz', recovery: 'AAAA', password: 'second password' })).code, 'wrong-recovery')
+  assert.equal((await other.call('recover', { login: 'oz', recovery: recovery.toLowerCase(), password: 'second password' })).ok, true)
+  assert.deepEqual((await other.call('download', { id: snapshots[0].id, local: {}, show: null })).local, { 'ozldmx.a': '1' })
+  assert.equal((await pc.call('state', {})).signedIn, false)
+  assert.equal((await other.call('password', { old: 'second password', password: 'third password' })).ok, true)
+  assert.equal((await pc.call('login', { login: 'oz', password: 'second password' })).code, 'wrong-password')
+  assert.equal((await pc.call('login', { login: 'oz', password: 'third password' })).ok, true)
+})
+
+test('large settings and an avatar travel in pieces the site accepts', async t => {
+  const { app, computer, invite } = await world(t)
+  let largest = 0
+  app.server.prependListener('request', req => { largest = Math.max(largest, Number(req.headers['content-length'] ?? 0)) })
+  const pc = computer('PC')
+  await pc.call('register', { login: 'oz', password: 'long enough', invite: invite() })
+  const local = { 'ozldmx.big': require('node:crypto').randomBytes(150_000).toString('base64') }
+  const { snapshots } = await pc.call('upload', { local, show: null })
+  assert.deepEqual((await pc.call('download', { id: snapshots[0].id, local: {}, show: null })).local, local)
+  const picture = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(50_000, 7)]).toString('base64')
+  assert.equal((await pc.call('profile', { nick: 'Оз', avatar: 'data:image/jpeg;base64,' + picture })).profile.nick, 'Оз')
+  assert.ok(largest > 4000 && largest < 12_000, String(largest))
+})

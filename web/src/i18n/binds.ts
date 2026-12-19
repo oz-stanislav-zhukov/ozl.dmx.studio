@@ -22,6 +22,7 @@ const ru = {
   byMusic: 'По музыке', noLook: 'Выключен в шоу', dropLook: 'Вернуть режим по музыке',
   auto: 'Авто', manual: 'Ручной', toggle: 'Переключить',
   from: 'от', to: 'до', now: 'сейчас', over: 'за', sec: 'с', velocity: 'По силе удара', together: 'Не ждать: следующее действие сразу',
+  direct: 'Только когда нажал сам: из другого бинда пропускать',
   remember: 'Запомнить как сейчас', remembered: '{n} кан.', partOn: 'включение', partOff: 'выключение',
   up: 'Выше', down: 'Ниже', drop: 'Убрать', none: 'Нет в патче', missingBind: 'Бинд удалён',
   errors: {
@@ -50,6 +51,7 @@ const en: typeof ru = {
   byMusic: 'By the music', noLook: 'Off in the show', dropLook: 'Back to the look of the music',
   auto: 'Auto', manual: 'Manual', toggle: 'Switch over',
   from: 'from', to: 'to', now: 'now', over: 'in', sec: 's', velocity: 'By key velocity', together: 'Do not wait: next action at once',
+  direct: 'Only when pressed by you: skip when another bind plays it',
   remember: 'Store current values', remembered: '{n} ch', partOn: 'on', partOff: 'off',
   up: 'Up', down: 'Down', drop: 'Remove', none: 'Not in the patch', missingBind: 'Deleted bind',
   errors: {

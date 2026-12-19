@@ -56,6 +56,7 @@ type Options struct {
 	Quiet                                                                      bool
 	Port, ConsolePort                                                          string
 	RemotePort, RemoteConsolePort, SSHPort, Timeout, KeepAlive, KeepAliveCount int
+	Identity                                                                   []string
 }
 
 func StartConfigured(binary, host string, o Options) (*Session, error) {
@@ -94,6 +95,7 @@ func StartConfigured(binary, host string, o Options) (*Session, error) {
 		}
 		args = append(args, "-L", "127.0.0.1:"+consolePort+":127.0.0.1:"+strconv.Itoa(o.RemoteConsolePort))
 	}
+	args = append(args, o.Identity...)
 	args = append(args, host)
 	cmd := exec.Command(binary, args...)
 	if !o.Quiet {

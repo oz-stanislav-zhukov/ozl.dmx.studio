@@ -100,7 +100,8 @@ func (m *Manager) Test(ctx context.Context, c Config) Diagnostics {
 	go func() {
 		defer wg.Done()
 		start := time.Now()
-		text, err := command(ctx, m.binary, "-o", "BatchMode=yes", "-o", "ConnectTimeout="+strconv.Itoa(c.ConnectTimeoutSec), "-o", "ConnectionAttempts=1", "-p", strconv.Itoa(c.SSHPort), c.Destination(), "wget -qO- http://127.0.0.1:"+strconv.Itoa(c.RemotePort)+"/status")
+		args := append([]string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=" + strconv.Itoa(c.ConnectTimeoutSec), "-o", "ConnectionAttempts=1", "-p", strconv.Itoa(c.SSHPort)}, m.identity()...)
+		text, err := command(ctx, m.binary, append(args, c.Destination(), "wget -qO- http://127.0.0.1:"+strconv.Itoa(c.RemotePort)+"/status")...)
 		duration := time.Since(start).Milliseconds()
 		var exit *exec.ExitError
 		sshOK := err == nil

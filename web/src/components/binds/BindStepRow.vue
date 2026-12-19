@@ -29,6 +29,10 @@
         v-if="'together' in step" v-tippy="{ content: copy.together, theme: 'ozl' }" type="button" class="bind-tool"
         :aria-pressed="step.together" :aria-label="copy.together" @click="put({ together: !step.together })"
       ><UIIcon name="layers" :size="13" /></button>
+      <button
+        v-tippy="{ content: copy.direct, theme: 'ozl' }" type="button" class="bind-tool"
+        :aria-pressed="step.direct === true" :aria-label="copy.direct" @click="put({ direct: !step.direct })"
+      ><UIIcon name="hand-index-thumb" :size="13" /></button>
     </div>
     <div class="bind-step__order">
       <button type="button" class="bind-tool" :disabled="first" :aria-label="copy.up" @click="emit('shift', -1)"><UIIcon name="arrow-up" :size="12" /></button>
@@ -59,7 +63,7 @@ const desk = useManualConsoleStrings()
 
 type Patch = Partial<{
   fixture: string; channel: number; value: string; from: number | null; to: number; ms: number
-  velocity: boolean; together: boolean; values: number[]; look: string; bind: string; part: string
+  velocity: boolean; together: boolean; direct: boolean; values: number[]; look: string; bind: string; part: string
 }>
 const put = (patch: Patch) => emit('change', { ...props.step, ...patch } as BindItem)
 

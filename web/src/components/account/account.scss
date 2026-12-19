@@ -1,0 +1,138 @@
+@use '../../styles/button-feedback' as motion;
+
+.account {
+  display: grid;
+  gap: 18px;
+  max-width: 560px;
+
+  p { margin: 0; line-height: 1.45; }
+  ul { list-style: none; margin: 0; padding: 0; }
+
+  &__note { color: var(--color-text-secondary); font-size: 12px; }
+  &__error { color: var(--ui-toast-warn); font-size: 12px; }
+  &__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+}
+
+.account-auth {
+  display: grid;
+  gap: 11px;
+  max-width: 360px;
+
+  label { display: grid; gap: 4px; }
+  label > span:first-child { color: var(--color-text-secondary); font-size: 12px; }
+  .ui-input { width: 100%; }
+
+  &__tabs { display: flex; gap: 4px; margin: 0 0 4px -8px; }
+  &__tab {
+    border: 0;
+    border-radius: 7px;
+    padding: 6px 9px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    @include motion.surface();
+    &[aria-pressed='true'] { --button-surface: var(--ui-control-selected-bg); color: var(--ui-control-selected-text); font-weight: 600; }
+  }
+}
+
+.account-code {
+  display: grid;
+  gap: 12px;
+  max-width: 440px;
+  .settings-workbench__subheading { margin: 0; }
+  &__value {
+    padding: 14px 12px;
+    border-radius: 8px;
+    background: var(--color-editor-bg);
+    color: var(--color-text-strong);
+    font: 600 15px/1.6 ui-monospace, Consolas, monospace;
+    letter-spacing: .04em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+.account-profile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+
+  &__face { display: grid; justify-items: center; align-content: start; gap: 7px; }
+  &__pick {
+    position: relative;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    transition: .2s;
+    &:hover:enabled { transition: 0s; filter: brightness(1.12); }
+  }
+  &__camera {
+    position: absolute;
+    inset: auto -2px -2px auto;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid var(--color-dialog-bg);
+    background: var(--color-block);
+    color: var(--color-text);
+  }
+  &__drop {
+    border: 0;
+    background: none;
+    padding: 2px 4px;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    cursor: pointer;
+    transition: .2s;
+    &:hover:enabled { transition: 0s; color: var(--color-text-strong); }
+  }
+  &__fields { display: grid; gap: 8px; align-content: start; }
+  label { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; }
+  &__foot { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+}
+
+.account-sync {
+  display: grid;
+  gap: 10px;
+  padding: 16px 0;
+  border-block: 1px solid var(--color-border-subtle);
+
+  &__main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; .ui-button { min-height: 38px; justify-content: center; } }
+  &__ask, &__ssh { display: grid; gap: 10px; padding: 12px; border-radius: 8px; background: var(--color-editor-bg); font-size: 13px; }
+  &__line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  &__undo, summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: fit-content;
+    margin-left: -8px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 7px;
+    color: var(--color-text);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    @include motion.surface();
+    span { color: var(--color-text-secondary); }
+  }
+  summary { list-style: none; .ui-icon { transition: .2s; } }
+  details[open] summary .ui-icon { transform: rotate(90deg); }
+  li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 34px; font-size: 12px; }
+}
+
+.account-devices {
+  display: grid;
+  gap: 8px;
+  .settings-workbench__subheading { margin: 0; }
+  li { display: flex; align-items: center; gap: 9px; min-height: 34px; font-size: 13px; }
+  li .ui-button { margin-left: auto; }
+}
+
+@media (max-width: 560px) {
+  .account-sync__main { grid-template-columns: minmax(0, 1fr); }
+}

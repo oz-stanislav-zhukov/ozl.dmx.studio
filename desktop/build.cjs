@@ -14,7 +14,9 @@ const checkMac = token === 'check-mac-bridge'
 const win = token === 'windows'
 const args = process.argv.slice(3)
 const arches = args.length ? args : (win ? ['x64'] : ['arm64', 'x64'])
-const appFiles = ['main.cjs', 'music-services.cjs', 'music-catalog.cjs', 'music-drop.cjs', 'music-hls.cjs', 'music-preload.cjs', 'Vela-LICENSE.txt', 'bridge.cjs', 'policy.cjs', 'preload.cjs', 'caption.css', 'ny27.cjs', 'ny27-now-playing.cjs', 'ny27-admin-vault.cjs', 'ny27-admin-access.cjs', 'ny27-orders.cjs', 'ny27-queue-events.cjs', 'ny27-publisher-key.cjs']
+const appFiles = ['main.cjs', 'music-services.cjs', 'music-catalog.cjs', 'music-drop.cjs', 'music-hls.cjs', 'music-preload.cjs', 'Vela-LICENSE.txt', 'bridge.cjs', 'policy.cjs', 'preload.cjs', 'caption.css', 'ny27.cjs', 'ny27-now-playing.cjs', 'ny27-admin-vault.cjs', 'ny27-admin-access.cjs', 'ny27-orders.cjs', 'ny27-queue-events.cjs', 'ny27-publisher-key.cjs',
+  'studio-account.cjs', 'studio-account-crypto.cjs', 'studio-account-document.cjs', 'studio-account-remote.cjs',
+  'studio-account-ssh.cjs', 'studio-account-store.cjs']
 
 function command(binary, a, cwd, env = {}) {
   const npmOnWindows = binary === 'npm' && process.platform === 'win32'
@@ -26,6 +28,14 @@ function command(binary, a, cwd, env = {}) {
     stdio: 'inherit', windowsHide: true })
   if (result.error) throw result.error
   if (result.status !== 0) throw Error(binary + ' returned ' + result.status)
+}
+
+// A running Studio locks its own portable file; the new one then takes a name
+// with its version instead of waiting for the old window to close.
+function artifactBase(folder, name, version) {
+  const file = path.join(folder, name + '.exe')
+  if (!win || !fs.existsSync(file)) return name
+  try { fs.closeSync(fs.openSync(file, 'r+')); return name } catch { return name + '-v' + version }
 }
 
 function copySource(source, dest, filter) {
@@ -108,7 +118,7 @@ async function run() {
         electronFuses: { runAsNode: false, enableNodeOptionsEnvironmentVariable: false,
           enableNodeCliInspectArguments: false, onlyLoadAppFromAsar: true,
           enableEmbeddedAsarIntegrityValidation: true },
-        artifactName: 'ozl.dmx.studio-' + (win ? 'Windows-' : 'macOS-') + arch + '.${ext}',
+        artifactName: artifactBase(out, 'ozl.dmx.studio-' + (win ? 'Windows-' : 'macOS-') + arch, version) + '.${ext}',
         win: { target: 'portable', signExecutable: false, icon: path.join(__dirname, 'assets', 'icon.ico') },
         // Local builds are explicitly ad-hoc signed; no Developer ID is assumed,
         // no Apple credentials are read and no notarization/publishing is attempted.

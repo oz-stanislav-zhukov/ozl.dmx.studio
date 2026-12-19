@@ -59,7 +59,7 @@ func (m *Manager) startMedia(parent *tunnel.Session, c Config) {
 	s, err := tunnel.StartConfigured(m.binary, c.Destination(), tunnel.Options{
 		Port: local, RemotePort: deckMediaRemotePort, RemoteConsolePort: c.RemoteConsolePort,
 		SSHPort: c.SSHPort, Timeout: c.ConnectTimeoutSec, KeepAlive: c.KeepAliveSec,
-		KeepAliveCount: c.KeepAliveCount, Quiet: true,
+		KeepAliveCount: c.KeepAliveCount, Quiet: true, Identity: m.identity(),
 	})
 	if err != nil {
 		return

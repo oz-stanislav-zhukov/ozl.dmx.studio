@@ -135,27 +135,40 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
     sustain = false
   }
 
+  function noteOn(note: number, velocity: number) {
+    if (learning.value) {
+      keys.set(learning.value, note)
+      learning.value = ''
+      save()
+      return
+    }
+    if ([...listeners].some(other => other.capture(note))) return
+    down.add(note)
+    held.delete(note)
+    for (const other of listeners) other.press(note, velocity)
+    press(note, velocity)
+  }
+  function noteOff(note: number) {
+    if (!down.delete(note)) return
+    if (sustain) held.add(note)
+    else release(note)
+  }
+  // The keyboard on screen plays the same keys with the mouse.
+  function click(note: number, velocity: number) {
+    const id = 'screen:' + note
+    if (velocity > 0) {
+      notes.set(id, { note, velocity })
+      noteOn(note, velocity)
+    } else if (notes.delete(id)) noteOff(note)
+  }
+
   function message(event: MIDIMessageEvent) {
     const [status = 0, a = 0, b = 0] = event.data ?? []
     observe(event, status, a, b)
     const kind = status & 0xf0
-    if (kind === 0x90 && b > 0) {
-      if (learning.value) {
-        keys.set(learning.value, a)
-        learning.value = ''
-        save()
-        return
-      }
-      if ([...listeners].some(other => other.capture(a))) return
-      down.add(a)
-      held.delete(a)
-      for (const other of listeners) other.press(a, b)
-      press(a, b)
-    } else if (kind === 0x80 || kind === 0x90) {
-      if (!down.delete(a)) return
-      if (sustain) held.add(a)
-      else release(a)
-    } else if (kind === 0xb0 && a === 64) {
+    if (kind === 0x90 && b > 0) noteOn(a, b)
+    else if (kind === 0x80 || kind === 0x90) noteOff(a)
+    else if (kind === 0xb0 && a === 64) {
       sustain = b >= 64
       if (sustain) return
       const notes = held
@@ -204,6 +217,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
       listeners.add(other)
       return () => { listeners.delete(other) }
     },
+    click,
     octave(by: -1 | 1) { setFirst(firstNote.value + by * 12) },
     notes, keyboard, firstNote, connect, pressed, learning, ready: computed(() => inputs.value > 0), id,
     note: (slot: string) => keys.get(slot),

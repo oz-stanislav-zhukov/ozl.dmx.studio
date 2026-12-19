@@ -29,16 +29,16 @@ export function useBinds(parts: Parts) {
   const overlays = new Map<string, Run['overlays']>()
   const heldKeys = new Set<string>()
   const find = (id: string) => binds.find(b => b.id === id)
-  const runner = createRunner({ ...parts, find, stop: id => active.has(id) ? finish(id) : null })
+  const runner = createRunner({ ...parts, find, stop: id => active.has(id) ? finish(id, true) : null })
 
   // One bind has one running scenario; a new one replaces it.
-  function begin(bind: Bind, part: BindPart, velocity: number): Promise<void> {
+  function begin(bind: Bind, part: BindPart, velocity: number, nested = false): Promise<void> {
     runs.get(bind.id)?.abort.abort()
     errors.delete(bind.id)
     const abort = new AbortController()
     const own: Run['overlays'] = overlays.get(bind.id) ?? new Map()
     overlays.set(bind.id, own)
-    const run: Run = { signal: abort.signal, velocity, stack: [], lanes: new Map(), tasks: [], overlays: own,
+    const run: Run = { signal: abort.signal, velocity, nested, stack: [], lanes: new Map(), tasks: [], overlays: own,
       fail: error => {
         if (!aborted(error) && !abort.signal.aborted) errors.set(bind.id, error instanceof BindFailure ? error.reason : 'failed')
       } }
@@ -66,10 +66,10 @@ export function useBinds(parts: Parts) {
     active.add(bind.id)
     void begin(bind, 'on', velocity)
   }
-  function finish(id: string): Promise<void> {
+  function finish(id: string, nested = false): Promise<void> {
     const bind = find(id)
     active.delete(id)
-    return bind ? begin(bind, 'off', 1) : Promise.resolve()
+    return bind ? begin(bind, 'off', 1, nested) : Promise.resolve()
   }
   function halt(id: string) {
     runs.get(id)?.abort.abort()

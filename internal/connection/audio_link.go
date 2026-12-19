@@ -31,7 +31,7 @@ func (m *Manager) AudioLink() (string, func(), error) {
 	s, err := tunnel.StartConfigured(m.binary, c.Destination(), tunnel.Options{
 		Port: port, RemotePort: deckMediaRemotePort, RemoteConsolePort: c.RemoteConsolePort,
 		SSHPort: c.SSHPort, Timeout: c.ConnectTimeoutSec, KeepAlive: c.KeepAliveSec,
-		KeepAliveCount: c.KeepAliveCount, Quiet: true,
+		KeepAliveCount: c.KeepAliveCount, Quiet: true, Identity: m.identity(),
 	})
 	if err != nil {
 		return "", nil, err

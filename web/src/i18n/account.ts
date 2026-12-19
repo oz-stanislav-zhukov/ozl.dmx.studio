@@ -1,0 +1,68 @@
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const ru = {
+  title: 'Аккаунт', intro: 'Настройки, шоу и ключи на всех твоих компах.',
+  tabs: { login: 'Вход', register: 'Регистрация', recover: 'Забыл пароль' },
+  login: 'Логин', password: 'Пароль', newPassword: 'Новый пароль', oldPassword: 'Старый пароль', invite: 'Код приглашения', recovery: 'Код восстановления',
+  submit: { login: 'Войти', register: 'Создать аккаунт', recover: 'Сменить пароль и войти' },
+  loginHint: 'Латиница и цифры', passwordHint: 'От 8 символов',
+  code: { title: 'Код восстановления', text: 'Запиши его. Если забудешь пароль, без этого кода ключи и настройки из сети не открыть.', copy: 'Скопировать', copied: 'Скопировано', done: 'Записал' },
+  nick: 'Псевдоним', name: 'Имя', avatar: 'Выбрать аватар', dropAvatar: 'Убрать аватар', save: 'Сохранить',
+  upload: 'Сохранить в сеть', download: 'Загрузить из сети', undo: 'Вернуть как было', undoHint: 'Настройки до последней загрузки, {time}',
+  empty: 'В сети пока ничего нет', latest: 'В сети: {time}, {device}', uploaded: 'Сохранено в сеть', versions: 'Прошлые версии', load: 'Загрузить',
+  confirm: {
+    newer: 'В сети лежит версия новее: {time}, {device}. Записать поверх? Прошлая останется в списке версий.', overwrite: 'Записать поверх',
+    load: 'Загрузить версию {time}, {device}? Текущие настройки можно будет вернуть. Шоу ляжет в черновик.', undo: 'Вернуть настройки, которые были до загрузки?', cancel: 'Отмена',
+  },
+  ssh: { title: 'Пароль от SSH-ключа', text: 'Ключ от Numark загружен, но закрыт паролем. Введи его один раз на этом компе.', open: 'Открыть' },
+  devices: 'Устройства', here: 'это', drop: 'Отключить', changePassword: 'Сменить пароль', logout: 'Выйти', passwordChanged: 'Пароль сменён, остальные устройства отключены',
+  arrived: {
+    title: 'Загружено из сети', locked: 'Осталось ввести пароль от SSH-ключа.', keysFailed: 'Не все ключи удалось поставить.', linkFailed: 'Подключение к Numark не обновилось.',
+    show: 'Шоу из сети в черновике', showHint: 'Проверь и нажми «Применить»', showFailed: 'Шоу из сети не подошло',
+  },
+  errors: {
+    offline: 'Нет связи с сервером', server: 'Сервер ответил ошибкой', 'wrong-password': 'Неверный логин или пароль', 'wrong-recovery': 'Неверный логин или код',
+    'short-password': 'Пароль от 8 символов', invite: 'Код приглашения не подходит', 'login-taken': 'Такой логин занят', 'invalid-login': 'Логин: от 2 символов, латиница и цифры',
+    'invalid-avatar': 'Картинка не подошла', 'rate-limited': 'Слишком много попыток, подожди 10 минут', 'signed-out': 'Это устройство отключено, войди снова',
+    storage: 'Система не даёт защищённое хранилище для ключей', damaged: 'Версия не открылась', format: 'Версия сохранена более новой Studio, обнови приложение',
+    'wrong-passphrase': 'Пароль не подошёл', 'no-snapshot': 'Этой версии уже нет', failed: 'Не получилось',
+  } as Record<string, string>,
+}
+const en: typeof ru = {
+  title: 'Account', intro: 'Settings, show and keys on all your computers.',
+  tabs: { login: 'Sign in', register: 'Register', recover: 'Forgot password' },
+  login: 'Login', password: 'Password', newPassword: 'New password', oldPassword: 'Old password', invite: 'Invite code', recovery: 'Recovery code',
+  submit: { login: 'Sign in', register: 'Create account', recover: 'Change password and sign in' },
+  loginHint: 'Latin letters and digits', passwordHint: '8 characters or more',
+  code: { title: 'Recovery code', text: 'Write it down. If you forget the password, keys and settings in the cloud cannot be opened without it.', copy: 'Copy', copied: 'Copied', done: 'Written down' },
+  nick: 'Nickname', name: 'Name', avatar: 'Choose avatar', dropAvatar: 'Remove avatar', save: 'Save',
+  upload: 'Save to cloud', download: 'Load from cloud', undo: 'Put it back', undoHint: 'Settings before the last load, {time}',
+  empty: 'Nothing in the cloud yet', latest: 'In the cloud: {time}, {device}', uploaded: 'Saved to cloud', versions: 'Earlier versions', load: 'Load',
+  confirm: {
+    newer: 'The cloud has a newer version: {time}, {device}. Save over it? The previous one stays in the list.', overwrite: 'Save over',
+    load: 'Load the version of {time}, {device}? You can put the current settings back. The show goes to the draft.', undo: 'Put back the settings from before the load?', cancel: 'Cancel',
+  },
+  ssh: { title: 'SSH key password', text: 'The Numark key is loaded but locked with a password. Enter it once on this computer.', open: 'Unlock' },
+  devices: 'Devices', here: 'this one', drop: 'Disconnect', changePassword: 'Change password', logout: 'Sign out', passwordChanged: 'Password changed, other devices are disconnected',
+  arrived: {
+    title: 'Loaded from cloud', locked: 'The SSH key password is still needed.', keysFailed: 'Some keys could not be installed.', linkFailed: 'The Numark connection was not updated.',
+    show: 'Cloud show is in the draft', showHint: 'Check it and press Apply', showFailed: 'The cloud show does not fit',
+  },
+  errors: {
+    offline: 'No link to the server', server: 'The server returned an error', 'wrong-password': 'Wrong login or password', 'wrong-recovery': 'Wrong login or code',
+    'short-password': 'Password needs 8 characters', invite: 'The invite code does not work', 'login-taken': 'This login is taken', 'invalid-login': 'Login: 2 or more latin letters and digits',
+    'invalid-avatar': 'This picture does not work', 'rate-limited': 'Too many attempts, wait 10 minutes', 'signed-out': 'This device was disconnected, sign in again',
+    storage: 'The system offers no protected storage for keys', damaged: 'The version could not be opened', format: 'Saved by a newer Studio, update the app',
+    'wrong-passphrase': 'Wrong password', 'no-snapshot': 'This version is gone', failed: 'Did not work',
+  },
+}
+export function useAccountStrings() {
+  const { locale } = useI18n({ useScope: 'global' })
+  return computed(() => locale.value.startsWith('ru') ? ru : en)
+}
+export const errorText = (copy: typeof ru, error: unknown) =>
+  copy.errors[(error as { code?: string })?.code ?? ''] ?? copy.errors.failed
+export const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '')
+export const stamp = (time: number, locale: string) =>
+  new Date(time).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })

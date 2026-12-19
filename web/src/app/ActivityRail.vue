@@ -16,6 +16,18 @@
     </button>
     <span class="rail__spacer" />
     <button
+      v-if="hasAccounts"
+      type="button"
+      class="rail__btn"
+      :aria-label="accountLabel || accountCopy.title"
+      v-tippy="{ content: accountLabel || accountCopy.title, theme: 'ozl ozl-rail', placement: 'right' }"
+      v-ui-interaction
+      @click="$emit('account')"
+    >
+      <AccountAvatar v-if="account?.signedIn" :src="account.profile?.avatar" :label="accountLabel" :size="22" />
+      <UIIcon v-else name="person-circle" :size="16" />
+    </button>
+    <button
       type="button"
       class="rail__btn"
       :aria-label="t('menu.settings')"
@@ -35,12 +47,16 @@ import UIIcon from '../shared/ui/UIIcon.vue'
 import { useManualStrings } from '../i18n/manualFixtures'
 import { ny27Copy, ny27Icon } from '../components/ny27/ny27'
 import { lightLooksCopy } from '../i18n/lightLooks'
+import AccountAvatar from '../components/account/AccountAvatar.vue'
+import { useAccountStrings } from '../i18n/account'
+import { account, accountLabel, hasAccounts } from '../services/account/api'
 import './activity-rail.scss'
 
 defineProps<{ active: string }>()
-defineEmits<{ select: [id: string]; settings: [] }>()
+defineEmits<{ select: [id: string]; settings: []; account: [] }>()
 
 const { t, locale } = useI18n()
+const accountCopy = useAccountStrings()
 const manualCopy = useManualStrings()
 
 // Single section selector; Overview is the default entry.

@@ -137,7 +137,7 @@ func (m *Manager) Reconnect() error {
 	if c.ConsoleEnabled {
 		console = strconv.Itoa(c.LocalConsolePort)
 	}
-	s, err := tunnel.StartConfigured(m.binary, c.Destination(), tunnel.Options{Port: strconv.Itoa(c.LocalPort), ConsolePort: console, RemotePort: c.RemotePort, RemoteConsolePort: c.RemoteConsolePort, SSHPort: c.SSHPort, Timeout: c.ConnectTimeoutSec, KeepAlive: c.KeepAliveSec, KeepAliveCount: c.KeepAliveCount})
+	s, err := tunnel.StartConfigured(m.binary, c.Destination(), tunnel.Options{Port: strconv.Itoa(c.LocalPort), ConsolePort: console, RemotePort: c.RemotePort, RemoteConsolePort: c.RemoteConsolePort, SSHPort: c.SSHPort, Timeout: c.ConnectTimeoutSec, KeepAlive: c.KeepAliveSec, KeepAliveCount: c.KeepAliveCount, Identity: m.identity()})
 	if err != nil {
 		m.SetError(err)
 		return err

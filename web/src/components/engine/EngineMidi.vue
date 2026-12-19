@@ -16,13 +16,14 @@
       <EngineMidiKey
         v-for="key in keys" :key="key.note" v-tippy="hint(key.note)" :note="key.note" :black="key.black" :mark="marks.get(key.note)"
         :level="level(key.note)" :value="played(marks.get(key.note))" :style="{ left: key.x + '%', width: key.width + '%' }"
+        @pointerdown="(event: PointerEvent) => hold(event, key.note)" @pointerup="letGo" @pointercancel="letGo" @lostpointercapture="letGo"
       />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { noteName } from '../../services/midiKeys'
 import UIIcon from '../../shared/ui/UIIcon.vue'
@@ -41,6 +42,23 @@ const velocities = computed(() => {
 })
 // Sustain keeps a fader up after the key itself is released.
 const level = (note: number) => Math.max((velocities.value.get(note) ?? 0) / 127, (played(marks.value.get(note)) ?? 0) / 255)
+// The mouse plays too: the lower the click, the harder the key is hit.
+let clicked: number | null = null
+function hold(event: PointerEvent, note: number) {
+  if (event.button !== 0) return
+  letGo()
+  const key = event.currentTarget as HTMLElement
+  if (event.isTrusted) key.setPointerCapture(event.pointerId) // released even outside the key
+  const box = key.getBoundingClientRect()
+  clicked = note
+  midi?.click(note, Math.round(127 * Math.min(1, Math.max(.2, (event.clientY - box.top) / box.height / .75))))
+}
+function letGo() {
+  if (clicked === null) return
+  midi?.click(clicked, 0)
+  clicked = null
+}
+onBeforeUnmount(letGo)
 function hint(note: number) {
   const mark = marks.value.get(note)
   if (!mark) return { content: '', onShow: () => false as const }

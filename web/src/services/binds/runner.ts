@@ -14,6 +14,7 @@ export type Run = {
   signal: AbortSignal
   velocity: number
   stack: readonly string[]
+  nested: boolean // started by another bind, not by the owner
   lanes: Map<string, Promise<void>> // steps of one fixture keep their order, different fixtures go at once
   tasks: Promise<void>[]
   overlays: Map<string, { target: ManualTarget; channel: number }> // played over Auto, given back at the end
@@ -213,6 +214,7 @@ export function createRunner({ show, control, raw, mix, sources, looks, entry, f
   async function steps(list: readonly BindItem[], run: Run) {
     for (const step of list) {
       if (run.signal.aborted) throw new Aborted()
+      if (step.direct && run.nested) continue
       let task: Promise<void> | undefined
       if (step.kind === 'mode') {
         inLane(run, step.fixture, () => {
@@ -238,7 +240,7 @@ export function createRunner({ show, control, raw, mix, sources, looks, entry, f
     }
   }
   async function play(bind: Bind, which: BindPart, run: Run) {
-    await steps(bind[which], { ...run, stack: [...run.stack, bind.id] })
+    await steps(bind[which], { ...run, nested: run.nested || run.stack.length > 0, stack: [...run.stack, bind.id] })
   }
   async function settle(run: Run) {
     await Promise.all([...run.tasks.splice(0), ...run.lanes.values()])

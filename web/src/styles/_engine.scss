@@ -467,7 +467,7 @@
   font-weight: 700;
 }
 .eos__meta-slip[data-slip="unknown"] { opacity: .55; border-style: dashed; }
-.eos__end-flash { fill: #ff241c; animation: eos-end .7s linear infinite; } // the owner wants it quicker and softer than the console
+.eos__end-flash { fill: #ff241c; animation: eos-end .5s linear infinite; } // the owner wants it quicker and softer than the console
 @keyframes eos-end {
   0%, 90%, 100% { opacity: 0; }
   35%, 52% { opacity: .5; }

@@ -129,5 +129,5 @@ function startBridge(exe, config, profiles, nowPlaying) {
   }
 }
 
-module.exports = { prepareConfig, projectSource, readSettings, isLoopbackOrigin, matchReady, startBridge, localDefaults, mediaPort,
+module.exports = { deviceKeys, prepareConfig, projectSource, readSettings, isLoopbackOrigin, matchReady, startBridge, localDefaults, mediaPort,
   consumeNowPlayingEnv, bridgeChildEnv }

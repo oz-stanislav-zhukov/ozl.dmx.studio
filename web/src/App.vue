@@ -9,7 +9,7 @@
       :active="activePanel"
       @action="onMenuAction"
     />
-    <ActivityRail v-if="appearance.rail" :active="activePanel" @select="selectPanel" @settings="openSettings('appearance')" />
+    <ActivityRail v-if="appearance.rail" :active="activePanel" @select="selectPanel" @settings="openSettings('appearance')" @account="openSettings('account')" />
     <SidebarTree
       v-if="sidebarVisible"
       :selected="activePanel === 'looks' ? looksFixture : selectedFixture"
@@ -92,13 +92,14 @@ import { useStudioFixtureManual } from './services/studioFixtureManual'
 import { midiKeysKey, useMidiKeys } from './services/midiKeys'
 import { bindsKey, useBinds } from './services/binds/useBinds'
 import { heldLooksKey } from './services/heldLooks'
+import { useArrived } from './services/account/useArrived'
 import { manualEntryKey } from './services/manualEntry'
 import { rawFadersKey } from './services/rawFaders'
 import { scopedManualSourceKey } from './services/scopedManualSource'
 import { useAppearanceStore, type LangId } from './stores/appearance'
 
 type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'looks' | 'monitor' | 'manualfixtures' | 'ny27'
-type SettingsSection = 'appearance' | 'shortcuts' | 'outputs' | 'connection' | 'apps' | 'ny27' | 'about'
+type SettingsSection = 'account' | 'appearance' | 'shortcuts' | 'outputs' | 'connection' | 'apps' | 'ny27' | 'about'
 
 const { t, locale } = useI18n()
 const show = useShowStore()
@@ -192,6 +193,8 @@ function openJson(kind: 'outputs' | 'patch') {
 function toast(severity: ToastItem['severity'], summary: string, detail?: string) {
   toastHost.value?.show({ severity, summary, detail, duration: 6000 })
 }
+
+useArrived(show, toast, () => openSettings('account'))
 
 function download(name: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })

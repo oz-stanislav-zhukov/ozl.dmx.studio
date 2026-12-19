@@ -45,8 +45,8 @@ const COUNT_MS = 170
 const counted = ref(0)
 let frame = 0
 watch(() => props.value, (next, before) => {
+  if (next === null) return // a quick tap still counts up while it fades
   cancelAnimationFrame(frame)
-  if (next === null) return
   const from = before === null || before === undefined ? 0 : counted.value
   if (document.documentElement.dataset.uiMotion === 'reduced') {
     counted.value = next
@@ -65,7 +65,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 <style scoped lang="scss">
 .key {
-  position: absolute; inset-block: 0; overflow: hidden;
+  position: absolute; inset-block: 0; overflow: hidden; cursor: pointer; user-select: none; touch-action: none;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
   padding: 0 2px 6px; border: 1px solid #090b10; border-radius: 0 0 5px 5px;
   background: linear-gradient(#737e92, #c7d0dc 18%, #e0e5ed 94%, #98a4b6 95%);
@@ -89,6 +89,8 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   .key__light { opacity: calc(.35 + var(--level) * .65); transition-duration: 0s; }
   box-shadow: inset 0 -3px #0005, 0 0 calc(6px + var(--level) * 12px) color-mix(in srgb, var(--glow, #16ec97) 60%, transparent);
 }
+.key:hover:not(.down) { filter: brightness(1.08); }
+.black:hover:not(.down) { filter: brightness(1.35); }
 .black.down { z-index: 2; color: #fff; }
 
 .key__value {

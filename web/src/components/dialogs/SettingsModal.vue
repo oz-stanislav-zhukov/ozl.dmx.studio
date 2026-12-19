@@ -39,9 +39,11 @@
       >
         <header class="settings-workbench__heading">
           <h3>{{ sections.find(section => section.id === active)?.label }}</h3>
-          <p v-if="active !== 'ny27' && active !== 'audio' && active !== 'apps'">{{ t('workbench.' + active) }}</p>
+          <p v-if="active === 'account'">{{ accountCopy.intro }}</p>
+          <p v-else-if="active !== 'ny27' && active !== 'audio' && active !== 'apps'">{{ t('workbench.' + active) }}</p>
         </header>
-        <template v-if="active === 'appearance'">
+        <AccountPanel v-if="active === 'account'" />
+        <template v-else-if="active === 'appearance'">
           <div class="settings-group">
             <div class="settings-group__row settings-workbench__theme-row">
               <h4 id="studio-theme-label" class="settings-workbench__subheading">{{ t('settings.theme') }}</h4>
@@ -209,6 +211,9 @@ import ConnectionSettings from './ConnectionSettings.vue'
 import DiscardEditsModal from './DiscardEditsModal.vue'
 import OutputsPanel from '../outputs/OutputsPanel.vue'
 import { useMusicCopy } from '../ny27/music'
+import AccountPanel from '../account/AccountPanel.vue'
+import { useAccountStrings } from '../../i18n/account'
+import { hasAccounts } from '../../services/account/api'
 import MusicApps from '../ny27/MusicApps.vue'
 import AudioPanel from '../audio/AudioPanel.vue'
 import ShowProgram from '../audio/ShowProgram.vue'
@@ -222,7 +227,7 @@ import { VERSION } from '../../services/types'
 import { laneWaveMode } from '../../stores/laneWave'
 import { deckFadersEnabled } from '../../services/deckControl'
 
-type SectionId = 'appearance' | 'audio' | 'lights' | 'shortcuts' | 'outputs' | 'connection' | 'apps' | 'ny27' | 'about'
+type SectionId = 'account' | 'appearance' | 'audio' | 'lights' | 'shortcuts' | 'outputs' | 'connection' | 'apps' | 'ny27' | 'about'
 
 const props = defineProps<{ open: boolean; initialSection?: SectionId }>()
 defineEmits<{ 'update:open': [open: boolean]; editJson: [] }>()
@@ -242,8 +247,10 @@ const connectionSettings = ref<InstanceType<typeof ConnectionSettings>>()
 const discardOpen = ref(false)
 const applyError = ref('')
 
+const accountCopy = useAccountStrings()
 const musicCopy = useMusicCopy()
 const sections = computed(() => [
+  ...(hasAccounts ? [{ id: 'account' as const, label: accountCopy.value.title, icon: 'person-circle' }] : []),
   { id: 'appearance' as const, label: t('settings.appearance'), icon: 'palette' },
   { id: 'audio' as const, label: t('panels.audio'), icon: 'soundwave' },
   { id: 'lights' as const, label: t('showProgram.title'), icon: 'lightbulb' },

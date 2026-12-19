@@ -221,7 +221,17 @@ const readings = computed(() => [
   reading('ram', 'memory', system.value.ram, 'engine.ram'),
 ])
 
-const bottom = ref<'mix' | 'midi' | null>('mix')
+const BOTTOM = 'ozldmx.engineBottom'
+function savedBottom(): 'mix' | 'midi' | null {
+  try {
+    const saved = localStorage.getItem(BOTTOM)
+    return saved === 'midi' ? 'midi' : saved === 'none' ? null : 'mix'
+  } catch { return 'mix' }
+}
+const bottom = ref(savedBottom())
+watch(bottom, next => {
+  try { localStorage.setItem(BOTTOM, next ?? 'none') } catch { /* lasts until restart */ }
+})
 const mixVisible = computed(() => bottom.value === 'mix')
 
 // Engine OS master mix: use only the existing helper readings.

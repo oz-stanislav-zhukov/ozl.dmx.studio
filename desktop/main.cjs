@@ -3,7 +3,7 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
-const { prepareConfig, projectSource, startBridge, consumeNowPlayingEnv } = require('./bridge.cjs')
+const { deviceKeys, readSettings, prepareConfig, projectSource, startBridge, consumeNowPlayingEnv } = require('./bridge.cjs')
 const { isLocalPublisherFrame } = require('./ny27-now-playing.cjs')
 const { createPublisherKeyVault, loadPublisherKey, createPublisherKeyControl,
   registerPublisherKeyIpc } = require('./ny27-publisher-key.cjs')
@@ -15,6 +15,11 @@ const { createNy27AdminVault } = require('./ny27-admin-vault.cjs')
 const { registerNy27AdminIpc, createNy27AdminSession, createNy27AdminAccess, isStudioAdminFrame } = require('./ny27-admin-access.cjs')
 const { createNy27QueueEvents } = require('./ny27-queue-events.cjs')
 const { createNy27Orders, ordersPartition, registerNy27OrdersIpc, secureNy27OrdersSession } = require('./ny27-orders.cjs')
+const { createStudioAccount, registerStudioAccountIpc } = require('./studio-account.cjs')
+const { createAccountRemote } = require('./studio-account-remote.cjs')
+const { createAccountSsh } = require('./studio-account-ssh.cjs')
+const { createAccountStore } = require('./studio-account-store.cjs')
+const { createDocument } = require('./studio-account-document.cjs')
 
 // Only the Go bridge receives this explicit opt-in, never a renderer or admin window.
 let nowPlayingLaunch = consumeNowPlayingEnv()
@@ -200,6 +205,8 @@ async function start() {
   const contents = w.webContents
   lockNavigation(contents, origin)
   require('./music-services.cjs').registerMusic(w, origin, {getBridgeInfo,openLink})
+  // NY27 keys join on Windows only; elsewhere a snapshot carries them untouched.
+  const accountKeys = {}
   if (onWindows) {
     const vault = createNy27AdminVault(data, safeStorage)
     const admin = createNy27AdminAccess(vault, () => createNy27AdminSession(getNy27Session()))
@@ -231,6 +238,9 @@ async function start() {
       cleared: () => { if (ny27Window && !ny27Window.isDestroyed()) ny27Window.destroy() },
     })
     const publisher = createPublisherKeyControl(publisherVault, bridge.nowPlaying, publisherBoot.code, bridge.history)
+    accountKeys.admin = { read: vault.read,
+      save: async key => (await credentialChange(() => admin.save(key))).code }
+    accountKeys.publisher = { read: publisherVault.read, save: async key => (await publisher.save(key)).code }
     const removePublisherKeyIpc = registerPublisherKeyIpc(ipcMain, contents, origin, publisher, () => closing)
     ipcMain.handle('ny27-now-playing:get', (event, ...args) => {
       if (closing || !isLocalPublisherFrame(event, contents, origin) || args.length) throw Error('Unavailable.')
@@ -267,6 +277,13 @@ async function start() {
       ipcMain.removeHandler('ny27-history:set')
     })
   }
+  const accountSsh = createAccountSsh(data)
+  const removeAccountIpc = registerStudioAccountIpc(ipcMain, contents, origin, createStudioAccount({
+    store: createAccountStore(data, safeStorage), remote: createAccountRemote(), ssh: accountSsh,
+    document: createDocument({ version: info.version, readConnection: () => readSettings(config),
+      connectionKeys: deviceKeys, keys: accountKeys, ssh: accountSsh }),
+  }), () => closing)
+  w.once('closed', removeAccountIpc)
   contents.setWindowOpenHandler(({ url, referrer, postBody }) => {
     if (sameOrigin(contents.getURL(), origin) && (!referrer?.url || sameOrigin(referrer.url, origin))) {
       if (isNy27AdminLink(url)) {

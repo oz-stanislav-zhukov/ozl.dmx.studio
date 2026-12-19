@@ -13,7 +13,8 @@ export type BindStep =
   | { kind: 'preset'; fixture: string; values: number[]; ms: number; together: boolean }
   | { kind: 'wait'; ms: number }
   | { kind: 'play'; bind: string; part: BindPart; together: boolean }
-export type BindItem = BindStep & { id: string }
+// direct: only when the owner pressed this bind, skipped when another bind plays it.
+export type BindItem = BindStep & { id: string; direct?: boolean }
 export interface Bind {
   id: string
   name: string
@@ -37,6 +38,10 @@ const whole = (v: unknown, min: number, max: number): v is number => typeof v ==
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max
 
 function readStep(raw: unknown): BindItem | null {
+  const step = readAction(raw)
+  return step && record(raw)?.direct === true ? { ...step, direct: true } : step
+}
+function readAction(raw: unknown): BindItem | null {
   const s = record(raw)
   if (!s) return null
   const id = text(s.id, 64) ? s.id : newId()
