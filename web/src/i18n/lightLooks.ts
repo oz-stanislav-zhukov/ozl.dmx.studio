@@ -14,7 +14,7 @@ const ru = {
     'bek.spin': 'Смена вращения', 'bek.light': 'Общая яркость',
   } as Record<string, string>,
   rows: {
-    low: 'Гаснет до', high: 'Горит до', sharp: 'Узость', speed: 'Скорость', cycles: 'Проходов',
+    low: 'Гаснет до', high: 'Горит до', sharp: 'Узость', speed: 'Скорость', cycles: 'Проходов', match: 'Цвет в цвет',
     'spider.groove.low': 'Основа', music: 'От музыки', hit: 'От удара',
     'spider.drive.low': 'Слабые диоды', gap: 'Пауза от', min: 'Вспышка от', max: 'Вспышка до', fade: 'Затухание',
     reach: 'Размах', calmReach: 'Размах спокойно', calmTime: 'Ход спокойно',
@@ -37,7 +37,7 @@ const en: typeof ru = {
     'bek.spin': 'Rotation changes', 'bek.light': 'Overall level',
   },
   rows: {
-    low: 'Dims to', high: 'Peaks at', sharp: 'Sharpness', speed: 'Speed', cycles: 'Passes',
+    low: 'Dims to', high: 'Peaks at', sharp: 'Sharpness', speed: 'Speed', cycles: 'Passes', match: 'Colour match',
     'spider.groove.low': 'Base', music: 'From music', hit: 'From hits',
     'spider.drive.low': 'Weak LEDs', gap: 'Gap from', min: 'Flash from', max: 'Flash to', fade: 'Fade',
     reach: 'Reach', calmReach: 'Calm reach', calmTime: 'Calm travel',

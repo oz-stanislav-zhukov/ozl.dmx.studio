@@ -8,7 +8,9 @@ import (
 // All fixtures read the same audio event. Only the audio stream advances
 // the variation source, never the render order, BPM or optical switches.
 type liveResponse struct {
-	softPhase                                       float64
+	softPhase, softMatch                            float64
+	matched                                         bool
+	matchNoise                                      rand.PCG
 	motion                                          bool
 	ready, attack, change, laser                    bool
 	level, bass, air, body, flux, elapsed, colorAge float64
@@ -81,8 +83,22 @@ func (r *liveResponse) update(fr *showFrame, a audioSnapshot) {
 			r.mask = 255
 		}
 	}
+	if first {
+		r.matchNoise = *rand.NewPCG(r.event, 41)
+		r.matched = float64(r.matchNoise.Uint64()%100) < fr.tune.at("spider.wave.match")
+	}
 	if fr.look.soft {
-		r.softPhase = fr.tune.quietAdvance(r.softPhase, dt, r.body)
+		next := fr.tune.quietAdvance(r.softPhase, dt, r.body)
+		if next < r.softPhase {
+			// Each run of the wave picks its own direction for the second leg.
+			r.matched = float64(r.matchNoise.Uint64()%100) < fr.tune.at("spider.wave.match")
+		}
+		r.softPhase = next
+		want := 0.
+		if r.matched {
+			want = 1
+		}
+		r.softMatch = slewTo(r.softMatch, want, 2*dt)
 	}
 	r.updateHue(fr, first, dt)
 	if fr.director.LaserGate && !r.laser {

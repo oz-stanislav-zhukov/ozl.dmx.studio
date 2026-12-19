@@ -252,10 +252,8 @@ func TestEnergeticBassFinalBytes(t *testing.T) {
 			}
 			if lo <= 5 && hi >= 220 {
 				waveSeen = true
-				for j, v := range frame[4:8] {
-					if v != frame[11-j] {
-						t.Fatal("wave not mirrored", i, frame[4:12])
-					}
+				if a, b := frame[4:8], frame[8:12]; [4]byte(a) != [4]byte(b) && [4]byte(a) != [4]byte{b[3], b[2], b[1], b[0]} {
+					t.Fatal("legs match neither by colour nor by height", i, frame[4:12])
 				}
 			}
 		}

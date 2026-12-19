@@ -33,6 +33,9 @@ var tuningSpecs = []tuningSpec{
 	{"spider.wave.sharp", 3, .5, 6, .1, ""},
 	{"spider.wave.speed", .28, .05, 2, .01, "hz"},
 	{"spider.wave.cycles", 4, 0, 16, 1, "n"},
+	// How often a wave runs colour to colour: the legs stand head to tail, so
+	// equal colours mean opposite directions.
+	{"spider.wave.match", 50, 0, 100, 5, "%"},
 	{"spider.groove.low", 22, 0, 100, 1, "%"},
 	{"spider.groove.music", 56, 0, 100, 1, "%"},
 	{"spider.groove.hit", 17, 0, 100, 1, "%"},
@@ -197,14 +200,25 @@ func (t tuning) quietAdvance(phase, dt, body float64) float64 {
 	return math.Mod(phase+dt*t.at(look)*(1+.86*body), wave+calm)
 }
 
-func (t tuning) quietLevel(phase float64, slot int) float64 {
-	crest := .5 + .5*math.Cos(2*math.Pi*(phase-float64(slot%4)/4))
-	look := func(name string) float64 {
+// i is the LED address 0..7. Both legs carry the same colour order, but the
+// second one is mounted the other way round.
+func (t tuning) quietLevel(phase float64, i int, match float64) float64 {
+	crest := func(slot int) float64 { return .5 + .5*math.Cos(2*math.Pi*(phase-float64(slot)/4)) }
+	same := i % 4 // by colour
+	level := same // by height
+	if i > 3 {
+		level = 3 - same
+	}
+	look := func(name string, crest float64) float64 {
 		low, high := t.span(name+".low", name+".high")
 		return low + (high-low)*math.Pow(crest, t.at(name+".sharp"))
 	}
 	w := t.quietWave(phase)
-	return look("spider.calm")*(1-w) + look("spider.wave")*w
+	if w == 0 {
+		return look("spider.calm", crest(level))
+	}
+	wave := look("spider.wave", crest(level))*(1-match) + look("spider.wave", crest(same))*match
+	return look("spider.calm", crest(level))*(1-w) + wave*w
 }
 
 func tunedLight(family int, soft bool) string {

@@ -52,7 +52,7 @@ func TestQuietLooksRespectLimits(t *testing.T) {
 		lo, hi, phase, last := 255., 0., 0., -1.
 		for i := 0; i < 2000; i++ {
 			phase = c.tune.quietAdvance(phase, 1/frameRate, .5)
-			v := c.tune.quietLevel(phase, 0)
+			v := c.tune.quietLevel(phase, 0, 0)
 			lo, hi = math.Min(lo, v), math.Max(hi, v)
 			if last >= 0 && math.Abs(v-last) > 40 {
 				t.Fatal("jump", last, v)
@@ -67,10 +67,44 @@ func TestQuietLooksRespectLimits(t *testing.T) {
 	phase, last := 0., -1.
 	for i := 0; i < 2000; i++ {
 		phase = tuning(nil).quietAdvance(phase, 1/frameRate, 1)
-		if v := tuning(nil).quietLevel(phase, 2); last >= 0 && math.Abs(v-last) > 45 {
+		if v := tuning(nil).quietLevel(phase, 2, 0); last >= 0 && math.Abs(v-last) > 45 {
 			t.Fatal("jump at", phase, last, v)
 		} else {
 			last = v
+		}
+	}
+}
+
+// Addresses 1-4 and 5-8 are red, green, blue, white; leg two is upside down.
+func TestWaveMatchesColourOrHeight(t *testing.T) {
+	only := tuning{"spider.calm.cycles": 0.}
+	for n := 0; n < 40; n++ {
+		phase := float64(n) / 10
+		for i := 0; i < 4; i++ {
+			if only.quietLevel(phase, i, 1) != only.quietLevel(phase, i+4, 1) {
+				t.Fatal("colours differ", phase, i)
+			}
+			if only.quietLevel(phase, i, 0) != only.quietLevel(phase, 7-i, 0) {
+				t.Fatal("heights differ", phase, i)
+			}
+		}
+	}
+	for chance, want := range map[float64][2]int{0: {0, 0}, 50: {60, 140}, 100: {200, 200}} {
+		fr := showFrame{fresh: true, dt: 1 / frameRate, tune: tuning{"spider.wave.match": chance}, look: phraseLook{soft: true}}
+		r := liveResponse{}
+		runs, matched, last := 0, 0, 1.
+		for runs < 200 {
+			r.update(&fr, audioSnapshot{Level: .4, Bass: .2, Mid: .4, High: .2})
+			if r.softPhase < last {
+				runs++
+				if r.matched {
+					matched++
+				}
+			}
+			last = r.softPhase
+		}
+		if matched < want[0] || matched > want[1] {
+			t.Fatal(chance, matched)
 		}
 	}
 }
