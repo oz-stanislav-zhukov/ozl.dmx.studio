@@ -109,6 +109,68 @@ func TestWaveMatchesColourOrHeight(t *testing.T) {
 	}
 }
 
+// The owner's thresholds move the moment a look starts; defaults are the old
+// constants, which the existing director tests already pin.
+func TestSwitchingThresholds(t *testing.T) {
+	first := func(tune tuning) float64 {
+		d := showDirector{}
+		for i := 0; i < 900; i++ {
+			beats := float64(i) / 15
+			hit, bass := 0., .5
+			if i%15 < 3 {
+				hit, bass = 1, .62
+			}
+			if d.update(directorInput{Tune: tune, EnergeticStudio: true, Beats: beats, Seconds: beats / 2, BPM: 120, Level: .6, Bass: bass, Mid: .4, Hit: hit, Fresh: true, Playing: true}).Stage == "drop" {
+				return beats
+			}
+		}
+		return -1
+	}
+	if early, normal := first(tuning{"mode.drop.hits": 1.}), first(nil); early < 0 || normal <= early {
+		t.Fatal("hits in a row do not move the drop", early, normal)
+	}
+	for _, tune := range []tuning{{"mode.drop.bass": 90.}, {"mode.drop.level": 90.}} {
+		if at := first(tune); at >= 0 {
+			t.Fatal("drop ignores", tune, at)
+		}
+	}
+	fr := showFrame{trackRank: .5}
+	if fr.quietPlace() || fr.loudPlace() {
+		t.Fatal("middle of a track")
+	}
+	fr.tune = tuning{"mode.calm.quiet": 60.}
+	if !fr.quietPlace() {
+		t.Fatal("quiet threshold ignored")
+	}
+}
+
+func TestBandBordersApplyWithoutRestart(t *testing.T) {
+	tone := func(hz float64, bands audioBands) audioSnapshot {
+		d, s := audioDSP{}, audioSnapshot{}
+		buf := make([]float32, 480*4)
+		for n := 0; n < 60; n++ {
+			for i := 0; i < 480; i++ {
+				v := float32(.4 * math.Sin(2*math.Pi*hz*float64(n*480+i)/48000))
+				buf[i*4], buf[i*4+1] = v, v
+			}
+			s = d.process(buf, 480, 48000, audioSettings{Gain: 1, GateDB: -60, Sensitivity: 1, Bands: bands})
+		}
+		return s
+	}
+	narrow, wide := tone(300, audioBands{30, 180, 2200}), tone(300, audioBands{30, 500, 2200})
+	if wide.Bass <= narrow.Bass || wide.Mid >= narrow.Mid || tone(300, audioBands{}).Bass != narrow.Bass {
+		t.Fatal(narrow.Bass, wide.Bass, narrow.Mid, wide.Mid)
+	}
+	a := newAudioEngine()
+	c := map[string]any{"musicMode": "hybrid", "audioGain": 1., "audioGateDB": -60., "audioSensitivity": 1.}
+	a.configure(c)
+	before := a.generation
+	c["showTuning"] = map[string]any{"mode.band.bassTo": 250.}
+	if a.configure(c); a.generation != before || a.settings.Bands.BassTo != 250 {
+		t.Fatal("borders restarted the audio", a.settings)
+	}
+}
+
 func TestPanWindowNeverLeavesRange(t *testing.T) {
 	tune := tuning{"bek.pan.from": 60., "bek.pan.to": 140., "bek.pan.stepMin": 30., "bek.pan.stepMax": 30.}
 	for current := 0; current <= 235; current++ {

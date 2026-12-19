@@ -12,8 +12,11 @@
     <ActivityRail v-if="appearance.rail" :active="activePanel" @select="selectPanel" @settings="openSettings('appearance')" />
     <SidebarTree
       v-if="sidebarVisible"
-      :selected="selectedFixture"
+      :selected="activePanel === 'looks' ? looksFixture : selectedFixture"
+      :common="activePanel === 'looks' ? lightLooksCopy(locale).devices.mode : undefined"
       @select="onFixtureSelect"
+      @edit="openFixture"
+      @common="looksFixture = null"
     />
     <main class="main">
       <div class="main__body" :class="{ 'main__body--flush': activePanel === 'engineos' }">
@@ -21,7 +24,7 @@
         <OverviewPanel v-else-if="activePanel === 'overview'" />
         <ConsolePanel v-else-if="activePanel === 'console'" />
         <FixturesPanel v-else-if="activePanel === 'fixtures'" :selected="selectedFixture" @select="selectedFixture = $event" />
-        <LightLooksPanel v-else-if="activePanel === 'looks'" />
+        <LightLooksPanel v-else-if="activePanel === 'looks'" :fixture="looksFixture" :all="!sidebarVisible" />
         <OutputsPanel v-else-if="activePanel === 'outputs'" @edit-json="openJson('outputs')" />
         <AudioPanel v-else-if="activePanel === 'audio'" />
         <MonitorPanel v-else-if="activePanel === 'monitor'" :selected="selectedFixture" @select="selectedFixture = $event" />
@@ -87,6 +90,7 @@ import UIToastHost, { type ToastItem } from './shared/ui/UIToastHost.vue'
 import { useShowStore } from './stores/show'
 import { fixtureManualKey, type ManualTarget } from './services/manualControl'
 import { canConfigureManualAudio, editManualAudioBinding, type ManualAudioField, type ManualSourceChoice } from './services/manualChannelAudio'
+import { lightLooksCopy } from './i18n/lightLooks'
 import { useManualStrings } from './i18n/manualFixtures'
 import { useStudioFixtureManual } from './services/studioFixtureManual'
 import { scopedManualSourceKey } from './services/scopedManualSource'
@@ -95,7 +99,7 @@ import { useAppearanceStore, type LangId } from './stores/appearance'
 type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'looks' | 'outputs' | 'audio' | 'monitor' | 'manualfixtures' | 'ny27'
 type SettingsSection = 'appearance' | 'effects' | 'shortcuts' | 'connection' | 'ny27' | 'about'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const show = useShowStore()
 const appearance = useAppearanceStore()
 const manual = useStudioFixtureManual(show)
@@ -117,6 +121,8 @@ const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'lo
 // The activity rail is the single section selector; Overview is the default.
 const activePanel = ref<PanelId>('overview')
 const selectedFixture = ref<number | null>(null)
+// Light looks keep their own choice; null is what all fixtures share.
+const looksFixture = ref<number | null>(null)
 
 const settingsOpen = ref(false)
 const settingsSection = ref<SettingsSection>('appearance')
@@ -137,9 +143,9 @@ const toastHost = ref<InstanceType<typeof UIToastHost> | null>(null)
 const showFileInput = ref<HTMLInputElement | null>(null)
 const profileFileInput = ref<HTMLInputElement | null>(null)
 
-  // The fixture sidebar only exists on the Fixtures page; on every other
+  // The fixture sidebar only exists on Fixtures and Light looks; on every other
   // panel the grid collapses to rail + main.
-  const sidebarVisible = computed(() => appearance.sidebar && activePanel.value === 'fixtures')
+  const sidebarVisible = computed(() => appearance.sidebar && (activePanel.value === 'fixtures' || activePanel.value === 'looks'))
 
   const shellStyle = computed(() => {
     const three = sidebarVisible.value
@@ -156,9 +162,15 @@ function selectPanel(id: string) {
   if (PANEL_IDS.includes(id as PanelId)) activePanel.value = id as PanelId
 }
 
-// Clicking a fixture in the tree selects it and opens the fixtures panel,
+// On Light looks the tree switches whose settings are shown. Elsewhere
+// clicking a fixture in the tree selects it and opens the fixtures panel,
 // where the inspector lives (not inside the narrow sidebar).
 function onFixtureSelect(index: number) {
+  if (activePanel.value === 'looks') looksFixture.value = index
+  else openFixture(index)
+}
+
+function openFixture(index: number) {
   selectedFixture.value = index
   selectPanel('fixtures')
 }

@@ -5,8 +5,9 @@
     <div v-if="!specs.length" class="empty-state">
       <UIIcon name="stars" /><span>{{ show.connected ? copy.unsupported : copy.offline }}</span>
     </div>
-    <div v-else class="light-looks__devices">
-      <section v-for="device in devices" :key="device.id" class="light-looks__device" :aria-label="copy.devices[device.id]">
+    <div v-else-if="!shown.length" class="empty-state"><UIIcon name="lamp" /><span>{{ copy.none }}</span></div>
+    <div v-else class="light-looks__devices" :class="{ 'light-looks__devices--one': shown.length === 1 }">
+      <section v-for="device in shown" :key="device.id" class="light-looks__device" :class="{ 'light-looks__device--mode': device.id === 'mode' }" :aria-label="copy.devices[device.id]">
         <header class="light-looks__head">
           <h2>{{ copy.devices[device.id] ?? device.id }}</h2>
           <UIButton variant="quiet" :disabled="!show.connected || !device.specs.some(changed)" @click="reset(device.specs)">
@@ -20,12 +21,21 @@
               <span v-if="playing(group.id)" class="light-looks__live" role="img" :aria-label="copy.now" v-tippy="{ content: copy.now, theme: 'ozl' }" />
             </h3>
             <div v-for="spec in group.specs" :key="spec.key" class="light-looks__row">
-              <span class="light-looks__label" :class="{ 'light-looks__label--live': rowPlaying(spec.key) }">{{ label(spec.key) }}</span>
+              <span
+                class="light-looks__label" :class="{ 'light-looks__label--live': rowPlaying(spec.key) }"
+                v-tippy="copy.hints[spec.key] ? { content: copy.hints[spec.key], theme: 'ozl', placement: 'top-start' } : { content: '', onShow: () => false }"
+              >{{ label(spec.key) }}</span>
+              <div class="light-looks__control">
               <UISlider
                 :model-value="value(spec)" :min="spec.min" :max="spec.max" :step="spec.step" :disabled="!show.connected"
                 :aria-label="title(group.id) + ': ' + label(spec.key)" :aria-valuetext="text(spec, value(spec))"
                 @update:model-value="v => set(spec, v ?? spec.def)"
               />
+              <i
+                v-if="sense(spec) !== null" class="light-looks__sense" :style="{ '--at': (sense(spec)! - spec.min) / (spec.max - spec.min) }"
+                role="img" :aria-label="copy.sense.replace('{value}', text(spec, sense(spec)!))"
+              />
+              </div>
               <button
                 type="button" class="light-looks__value" :class="{ 'light-looks__value--changed': changed(spec) }"
                 :disabled="!changed(spec) || !show.connected"
@@ -52,6 +62,9 @@ import { useShowTuning, type TuningSpec } from '../../services/showTuning'
 import { useShowStore } from '../../stores/show'
 import './LightLooksPanel.scss'
 
+// fixture: patch row picked in the sidebar, null for the shared switching
+// rules. all: no sidebar to pick from, so show everything.
+const props = defineProps<{ fixture: number | null; all: boolean }>()
 const show = useShowStore()
 const copy = useLightLooksStrings()
 const { specs, value, changed, set, reset, error } = useShowTuning(show)
@@ -71,11 +84,23 @@ const devices = computed(() => {
   }
   return out
 })
+const families: Record<string, string> = { 'LED Mini Spider 15CH Show': 'spider', 'BEKBOES DW-8BLL 18CH': 'bek' }
+const shown = computed(() => {
+  if (props.all) return devices.value
+  const row = props.fixture === null ? undefined : show.draft.patch[props.fixture]
+  const id = row ? families[row.profile] : 'mode'
+  return devices.value.filter(device => device.id === id)
+})
+// Where the music is now, on the same scale as the threshold beside it.
+function sense(spec: TuningSpec): number | null {
+  const v = show.connected ? show.status?.showSenses?.[spec.key] : undefined
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(spec.min, Math.min(spec.max, v)) : null
+}
 const title = (id: string) => copy.value.groups[id] ?? id
 const label = (key: string) => copy.value.rows[key] ?? copy.value.rows[key.split('.').pop()!] ?? key
 
 const looks = computed(() => show.connected ? show.status?.showLooks ?? {} : {})
-const playing = (groupId: string) => looks.value.spider !== undefined && groupId === 'spider.' + looks.value.spider
+const playing = (groupId: string) => looks.value.bek !== undefined && groupId === 'mode.' + looks.value.bek || looks.value.spider !== undefined && groupId === 'spider.' + looks.value.spider
 function rowPlaying(key: string) {
   const [device, group, row] = key.split('.')
   return device === 'bek' && (group === 'head' || group === 'panel') && row === looks.value.bek

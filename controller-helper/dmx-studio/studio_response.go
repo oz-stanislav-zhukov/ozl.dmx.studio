@@ -127,7 +127,7 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 		return current
 	}
 	r := &fr.response
-	soft := fr.cue.section == "break" || fr.cue.section != "drop" && fr.cue.section != "build" && (r.bass < .26 || r.elapsed > .85 || fr.trackRank >= 0 && fr.trackRank < overviewSoft)
+	soft := fr.cue.section == "break" || fr.cue.section != "drop" && fr.cue.section != "build" && (r.bass < .26 || r.elapsed > .85 || fr.quietPlace())
 	if !a.started {
 		*a = liveAxis{started: true, soft: soft, position: current, target: current, rng: *rand.NewPCG(r.event, uint64(id+1))}
 		return current

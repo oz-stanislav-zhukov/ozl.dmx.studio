@@ -21,6 +21,27 @@ type tuningSpec struct {
 }
 
 var tuningSpecs = []tuningSpec{
+	// What switches the looks, for every fixture. Levels are the same
+	// normalised percents as the audio meters.
+	{"mode.calm.quiet", 100 * overviewSoft, 0, 100, 1, "%"},
+	{"mode.calm.bass", 12, 0, 100, 1, "%"},
+	{"mode.calm.voice", 50, 0, 150, 5, "%"},
+	{"mode.build.rise", 4, 1, 30, .5, "%"},
+	{"mode.build.beats", 2, 0, 16, .5, "beat"},
+	{"mode.build.level", 20, 0, 100, 1, "%"},
+	{"mode.build.max", 16, 1, 64, 1, "beat"},
+	{"mode.drop.loud", 100 * overviewLoud, 0, 100, 1, "%"},
+	{"mode.drop.kick", 16, 0, 100, 1, "%"},
+	{"mode.drop.hits", 3, 1, 12, 1, "n"},
+	{"mode.drop.bass", 45, 0, 100, 1, "%"},
+	{"mode.drop.level", 45, 0, 100, 1, "%"},
+	{"mode.drop.hold", 8, 1, 64, 1, "beat"},
+	{"mode.drop.miss", 2.5, 1, 16, .5, "beat"},
+	{"mode.drop.rest", 8, 0, 64, 1, "beat"},
+	{"mode.band.bassFrom", 30, 10, 120, 5, "Hz"},
+	{"mode.band.bassTo", 180, 60, 500, 5, "Hz"},
+	{"mode.band.midTo", 2200, 600, 8000, 50, "Hz"},
+
 	// First quiet look: a broad wave that never goes dark.
 	{"spider.calm.low", 50, 0, 255, 1, "dmx"},
 	{"spider.calm.high", 220, 0, 255, 1, "dmx"},
@@ -166,6 +187,7 @@ func (f *Feature) tuneAction(req map[string]any) (any, error) {
 		return nil, err
 	}
 	f.Config["showTuning"] = next
+	f.audio.configure(studioRenderConfig(f.Config))
 	return f.statusLocked(), nil
 }
 
@@ -231,6 +253,38 @@ func tunedLight(family int, soft bool) string {
 		return "bek.light.calm"
 	}
 	return "bek.light.drive"
+}
+
+// quiet and loud compare the playhead's place with the rest of its track.
+func (fr *showFrame) quietPlace() bool {
+	return fr.trackRank >= 0 && fr.trackRank < fr.tune.at("mode.calm.quiet")/100
+}
+
+func (fr *showFrame) loudPlace() bool {
+	return fr.trackRank >= 0 && fr.trackRank >= fr.tune.at("mode.drop.loud")/100
+}
+
+// senses are the live readings next to the switching thresholds they are
+// compared with, in the units of the table.
+func (f *Feature) senses(fr *showFrame, rank float64) map[string]float64 {
+	if !fr.studio || !fr.fresh {
+		return nil
+	}
+	d := &f.perf.director
+	percent := func(v float64) float64 { return math.Round(1000*unit(v)) / 10 }
+	out := map[string]float64{
+		"mode.calm.bass": percent(fr.look.bass), "mode.build.rise": percent(d.fast - d.slow),
+		"mode.build.level": percent(d.fast), "mode.drop.level": percent(d.fast),
+		"mode.drop.kick": percent(fr.bass), "mode.drop.bass": percent(fr.bass),
+		"mode.drop.hits": float64(d.runHits),
+	}
+	if fr.mid > .05 {
+		out["mode.calm.voice"] = math.Round(math.Min(150, 100*fr.look.bass/fr.mid))
+	}
+	if rank >= 0 {
+		out["mode.calm.quiet"], out["mode.drop.loud"] = percent(rank), percent(rank)
+	}
+	return out
 }
 
 // looks names the part of the table that drives each family in this frame.

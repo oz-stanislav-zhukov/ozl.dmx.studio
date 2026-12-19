@@ -2,6 +2,17 @@
   <aside class="sidebar">
     <div class="sidebar__section">{{ t('fixtures.title') }}</div>
     <div class="sidebar__scroll">
+      <button
+        v-if="common"
+        type="button"
+        class="tree__universe tree__common"
+        :class="{ 'tree__common--selected': selected === null }"
+        :aria-pressed="selected === null"
+        @click="$emit('common')"
+      >
+        <UIIcon name="shuffle" :size="12" />
+        <span class="tree__universe__label">{{ common }}</span>
+      </button>
       <template v-for="group in groups" :key="group.universe">
         <button
           type="button"
@@ -45,8 +56,8 @@ import UIIcon from '../shared/ui/UIIcon.vue'
 import UIContextMenu, { type ContextMenuItem } from '../shared/ui/UIContextMenu.vue'
 import { useShowStore } from '../stores/show'
 
-const props = defineProps<{ selected: number | null }>()
-const emit = defineEmits<{ select: [index: number] }>()
+const props = defineProps<{ selected: number | null; common?: string }>()
+const emit = defineEmits<{ select: [index: number]; edit: [index: number]; common: [] }>()
 
 const { t } = useI18n()
 const show = useShowStore()
@@ -81,7 +92,7 @@ const contextItems = computed<Array<ContextMenuItem | '-'>>(() => [
   {
     label: t('ctx.edit'),
     icon: 'pencil',
-    action: () => emit('select', contextIndex.value),
+    action: () => emit('edit', contextIndex.value),
   },
   '-',
   {

@@ -12,7 +12,33 @@
     gap: 20px 28px;
   }
 
-  &__device { min-width: 0; }
+  &__device {
+    min-width: 0;
+
+    &--mode .light-looks__row { grid-template-columns: 138px minmax(0, 1fr) 62px; }
+    &--mode .light-looks__groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); }
+  }
+
+  &__control {
+    position: relative;
+    display: grid;
+    align-items: center;
+    min-width: 0;
+  }
+
+  // Live reading: a tick under the track, inset by half a slider thumb.
+  &__sense {
+    position: absolute;
+    left: calc(6px + var(--at) * (100% - 12px));
+    bottom: 0;
+    width: 2px;
+    height: 7px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--color-action-run);
+    pointer-events: none;
+    transition: left .2s ease;
+  }
 
   &__head {
     display: flex;
@@ -95,5 +121,5 @@
 }
 
 @container light-looks (min-width: 1040px) {
-  .light-looks__devices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .light-looks__devices:not(.light-looks__devices--one) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

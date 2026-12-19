@@ -14,7 +14,11 @@ import (
 type audioSettings struct {
 	Mode                      string
 	Gain, GateDB, Sensitivity float64
+	Bands                     audioBands
 }
+// Borders in Hz between the bass, middle and high meters.
+type audioBands struct{ BassFrom, BassTo, MidTo float64 }
+
 type audioSnapshot struct {
 	Enabled    bool      `json:"enabled"`
 	Available  bool      `json:"available"`
@@ -50,6 +54,11 @@ func (a *audioEngine) configure(c map[string]any) {
 	s := audioSettings{Mode: c["musicMode"].(string), Gain: c["audioGain"].(float64), GateDB: c["audioGateDB"].(float64), Sensitivity: c["audioSensitivity"].(float64)}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	// New borders apply to the running analysis; only the rest restarts it.
+	t := tuningOf(c)
+	s.Bands.BassFrom, s.Bands.BassTo = t.span("mode.band.bassFrom", "mode.band.bassTo")
+	s.Bands.MidTo = math.Max(s.Bands.BassTo, t.at("mode.band.midTo"))
+	a.settings.Bands = s.Bands
 	if s == a.settings {
 		return
 	}
@@ -126,9 +135,13 @@ func (d *audioDSP) process(samples []float32, frames int, rate uint32, settings 
 	}
 	dt := float64(frames) / float64(rate)
 	d.elapsed += dt
-	a30 := 1 - math.Exp(-2*math.Pi*30/float64(rate))
-	a180 := 1 - math.Exp(-2*math.Pi*180/float64(rate))
-	a2200 := 1 - math.Exp(-2*math.Pi*2200/float64(rate))
+	bands := settings.Bands
+	if bands == (audioBands{}) {
+		bands = audioBands{30, 180, 2200}
+	}
+	a30 := 1 - math.Exp(-2*math.Pi*bands.BassFrom/float64(rate))
+	a180 := 1 - math.Exp(-2*math.Pi*bands.BassTo/float64(rate))
+	a2200 := 1 - math.Exp(-2*math.Pi*bands.MidTo/float64(rate))
 	var total, low, mid, high float64
 	for f := 0; f < frames; f++ {
 		var stereo [2]float64

@@ -2,18 +2,24 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const ru = {
-  title: 'Режимы света', subtitle: 'Меняется сразу на приборах',
+  title: 'Режимы света', subtitle: 'Меняется сразу на приборах', none: 'Для этого прибора настроек нет', sense: 'Сейчас: {value}',
   offline: 'Нет связи с контроллером', unsupported: 'Обнови хелпер на контроллере',
   reset: 'Сбросить всё', back: 'Вернуть {value}', now: 'Играет сейчас',
-  units: { s: 'с', ms: 'мс', hz: '/с', 'dmx/s': '/с', n: '×' } as Record<string, string>,
-  devices: { spider: 'Паук', bek: 'BEKBOES' } as Record<string, string>,
+  units: { s: 'с', ms: 'мс', hz: '/с', 'dmx/s': '/с', n: '×', Hz: 'Гц', beat: 'бит' } as Record<string, string>,
+  devices: { mode: 'Когда включать', spider: 'Паук', bek: 'BEKBOES' } as Record<string, string>,
   groups: {
+    'mode.calm': 'Спокойно, если', 'mode.build': 'Нарастание, если', 'mode.drop': 'Дроп, если', 'mode.band': 'Частоты',
     'spider.calm': 'Спокойно: перелив', 'spider.wave': 'Спокойно: волна', 'spider.groove': 'Грув',
     'spider.drive': 'Драйв: строб', 'spider.move': 'Ноги', 'spider.light': 'Общая яркость',
     'bek.color': 'Цвет', 'bek.pan': 'Повороты', 'bek.head': 'Вращение головы', 'bek.panel': 'Вращение полуголов',
     'bek.spin': 'Смена вращения', 'bek.light': 'Общая яркость',
   } as Record<string, string>,
   rows: {
+    'mode.calm.quiet': 'Место тише', 'mode.calm.bass': 'Бас ниже', 'mode.calm.voice': 'Бас к голосу ниже',
+    'mode.build.rise': 'Громкость растёт на', 'mode.build.beats': 'Растёт дольше', 'mode.build.level': 'Громкость выше', 'mode.build.max': 'Не дольше',
+    'mode.drop.loud': 'Место громче', 'mode.drop.kick': 'Бас в ударе от', 'mode.drop.hits': 'Ударов подряд', 'mode.drop.bass': 'Бас серии от', 'mode.drop.level': 'Громкость серии от',
+    'mode.drop.hold': 'Держать', 'mode.drop.miss': 'Выйти без ударов', 'mode.drop.rest': 'Пауза до нового',
+    'mode.band.bassFrom': 'Бас от', 'mode.band.bassTo': 'Бас до', 'mode.band.midTo': 'Голос до',
     low: 'Гаснет до', high: 'Горит до', sharp: 'Узость', speed: 'Скорость', cycles: 'Проходов', match: 'Цвет в цвет',
     'spider.groove.low': 'Основа', music: 'От музыки', hit: 'От удара',
     'spider.drive.low': 'Слабые диоды', gap: 'Пауза от', min: 'Вспышка от', max: 'Вспышка до', fade: 'Затухание',
@@ -23,20 +29,33 @@ const ru = {
     waitMin: 'Пауза от', waitMax: 'Пауза до', stepMin: 'Шаг от', stepMax: 'Шаг до', from: 'Край слева', to: 'Край справа',
     holdMin: 'Держать от', holdMax: 'Держать до', reverse: 'Смена стороны',
   } as Record<string, string>,
+  hints: {
+    'mode.calm.quiet': 'Это место трека тише остальных: 0% самое тихое, 100% самое громкое',
+    'mode.calm.voice': 'Голос громче баса. 50%: бас вдвое слабее голоса',
+    'mode.build.rise': 'Насколько сейчас громче, чем в среднем за последние секунды',
+    'mode.drop.loud': 'Громкое место трека: здесь дроп включается от пары ударов',
+    'mode.drop.hits': 'Столько сильных ударов подряд включают дроп в любом месте трека',
+  } as Record<string, string>,
 }
 const en: typeof ru = {
-  title: 'Light looks', subtitle: 'Changes apply to the fixtures at once',
+  title: 'Light looks', subtitle: 'Changes apply to the fixtures at once', none: 'No settings for this fixture', sense: 'Now: {value}',
   offline: 'No link to the controller', unsupported: 'Update the controller helper',
   reset: 'Reset all', back: 'Back to {value}', now: 'Playing now',
-  units: { s: 's', ms: 'ms', hz: '/s', 'dmx/s': '/s', n: '×' },
-  devices: { spider: 'Spider', bek: 'BEKBOES' },
+  units: { s: 's', ms: 'ms', hz: '/s', 'dmx/s': '/s', n: '×', Hz: 'Hz', beat: 'beats' },
+  devices: { mode: 'When to switch', spider: 'Spider', bek: 'BEKBOES' },
   groups: {
+    'mode.calm': 'Calm when', 'mode.build': 'Build when', 'mode.drop': 'Drop when', 'mode.band': 'Frequencies',
     'spider.calm': 'Calm: swell', 'spider.wave': 'Calm: wave', 'spider.groove': 'Groove',
     'spider.drive': 'Drive: strobe', 'spider.move': 'Legs', 'spider.light': 'Overall level',
     'bek.color': 'Colour', 'bek.pan': 'Turns', 'bek.head': 'Head rotation', 'bek.panel': 'Half-head rotation',
     'bek.spin': 'Rotation changes', 'bek.light': 'Overall level',
   },
   rows: {
+    'mode.calm.quiet': 'Place quieter than', 'mode.calm.bass': 'Bass below', 'mode.calm.voice': 'Bass to voice below',
+    'mode.build.rise': 'Level rises by', 'mode.build.beats': 'Rises for', 'mode.build.level': 'Level above', 'mode.build.max': 'No longer than',
+    'mode.drop.loud': 'Place louder than', 'mode.drop.kick': 'Hit bass from', 'mode.drop.hits': 'Hits in a row', 'mode.drop.bass': 'Run bass from', 'mode.drop.level': 'Run level from',
+    'mode.drop.hold': 'Hold', 'mode.drop.miss': 'Leave without hits', 'mode.drop.rest': 'Rest before next',
+    'mode.band.bassFrom': 'Bass from', 'mode.band.bassTo': 'Bass to', 'mode.band.midTo': 'Voice to',
     low: 'Dims to', high: 'Peaks at', sharp: 'Sharpness', speed: 'Speed', cycles: 'Passes', match: 'Colour match',
     'spider.groove.low': 'Base', music: 'From music', hit: 'From hits',
     'spider.drive.low': 'Weak LEDs', gap: 'Gap from', min: 'Flash from', max: 'Flash to', fade: 'Fade',
@@ -45,6 +64,13 @@ const en: typeof ru = {
     strobeLow: 'Between flashes', 'bek.color.fade': 'Crossfade', hold: 'Hold colour', 'bek.color.gap': 'Drive gap', white: 'White every',
     waitMin: 'Rest from', waitMax: 'Rest to', stepMin: 'Step from', stepMax: 'Step to', from: 'Left edge', to: 'Right edge',
     holdMin: 'Hold from', holdMax: 'Hold to', reverse: 'Reversal',
+  },
+  hints: {
+    'mode.calm.quiet': 'This part is quieter than the rest of the track: 0% quietest, 100% loudest',
+    'mode.calm.voice': 'Voice louder than bass. 50%: bass is half the voice',
+    'mode.build.rise': 'How much louder it is now than the average of the last seconds',
+    'mode.drop.loud': 'A loud part of the track: here a couple of hits start the drop',
+    'mode.drop.hits': 'This many strong hits in a row start the drop anywhere in the track',
   },
 }
 

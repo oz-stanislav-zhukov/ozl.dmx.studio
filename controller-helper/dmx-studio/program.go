@@ -40,7 +40,7 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 		s = audioSnapshot{}
 	}
 	fr.fresh = valid && s.Level > .01 && s.State != "silent"
-	fr.director = f.perf.director.update(directorInput{EnergeticStudio: fr.studio && fr.style == "energetic", Overview: fr.trackRank >= overviewLoud, SoftOverview: fr.trackRank >= 0 && fr.trackRank < overviewSoft, Beats: beats, Seconds: now, BPM: bpm, Level: s.Level, Bass: s.Bass, Mid: s.Mid, High: s.High, Hit: s.Hit, Fresh: s.Available, Playing: playing})
+	fr.director = f.perf.director.update(directorInput{Tune: fr.tune, EnergeticStudio: fr.studio && fr.style == "energetic", Overview: fr.loudPlace(), SoftOverview: fr.quietPlace(), Beats: beats, Seconds: now, BPM: bpm, Level: s.Level, Bass: s.Bass, Mid: s.Mid, High: s.High, Hit: s.Hit, Fresh: s.Available, Playing: playing})
 	if fr.director.BassRun {
 		fr.trackRank = -1
 	}

@@ -16,7 +16,7 @@ func (p *phraseLook) tick(fr *showFrame, beats float64) phraseLook {
 	p.energy = approach(p.energy, fr.energy, fr.dt, .55)
 	p.bass = approach(p.bass, fr.bass, fr.dt, .6)
 	p.beats = beats
-	p.soft = fr.cue.section == "break" || fr.trackRank >= 0 && fr.trackRank < overviewSoft || fr.cue.section == "groove" && p.bass < math.Max(.12, .5*fr.mid)
+	p.soft = fr.cue.section == "break" || fr.quietPlace() || fr.cue.section == "groove" && p.bass < math.Max(fr.tune.at("mode.calm.bass"), fr.tune.at("mode.calm.voice")*fr.mid)/100
 	if p.section != fr.cue.section {
 		p.age = 0
 		p.section = fr.cue.section

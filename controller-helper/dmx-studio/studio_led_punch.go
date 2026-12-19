@@ -124,7 +124,7 @@ func (p *studioLEDPunchState) tick(now, beats float64, clock studioLEDPunchClock
 func (fr *showFrame) driveSection() string {
 	section := fr.cue.section
 	switch {
-	case fr.trackRank >= 0 && fr.trackRank < overviewSoft:
+	case fr.quietPlace():
 		return "soft"
 	case section == "build" || section == "drop":
 		return section

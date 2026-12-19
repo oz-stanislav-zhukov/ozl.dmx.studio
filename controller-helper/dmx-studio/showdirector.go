@@ -3,6 +3,7 @@ package dmxstudio
 import "math"
 
 type directorInput struct {
+	Tune                                             tuning
 	Beats, Seconds, BPM, Level, Bass, Mid, High, Hit float64
 	EnergeticStudio                                  bool
 	Overview, SoftOverview                           bool
@@ -71,26 +72,28 @@ func (d *showDirector) update(in directorInput) directorOutput {
 	} else if in.Beats-d.dipSince >= 4 {
 		d.quietSeen = true
 	}
-	if rise < .04 || dt == 0 || d.fast-previousFast < .008*dt {
+	climb := in.Tune.at("mode.build.rise") / 100
+	if rise < climb || dt == 0 || d.fast-previousFast < .008*dt {
 		d.riseSince = in.Beats
 	}
 	edge := in.Hit > .55 && !d.previousHit
 	d.previousHit = in.Hit > .55
+	hits, runBass := int(math.Round(in.Tune.at("mode.drop.hits"))), in.Tune.at("mode.drop.bass")/100
 	// A mastered track can have almost constant RMS and a low overview
-	// rank even during a kick train. Require three separate low-end attacks.
-	if !audible || !in.EnergeticStudio || in.Beats-d.runBeat > 1.65 || in.Bass < .26 && in.Beats-d.runBeat > .65 {
+	// rank even during a kick train. Require several separate low-end attacks.
+	if !audible || !in.EnergeticStudio || in.Beats-d.runBeat > 1.65 || in.Bass < math.Min(.26, runBass) && in.Beats-d.runBeat > .65 {
 		d.runHits = 0
 	}
-	if audible && in.EnergeticStudio && edge && level >= .45 && in.Bass >= .45 && in.Bass >= .76*in.Mid && (d.runHits == 0 || in.Beats-d.runBeat >= .38) {
-		d.runHits = min(3, d.runHits+1)
+	if audible && in.EnergeticStudio && edge && level >= in.Tune.at("mode.drop.level")/100 && in.Bass >= runBass && in.Bass >= .76*in.Mid && (d.runHits == 0 || in.Beats-d.runBeat >= .38) {
+		d.runHits = min(hits, d.runHits+1)
 		d.runBeat = in.Beats
 	}
-	run := d.runHits == 3
+	run := d.runHits >= hits
 	soft := in.SoftOverview && !run
 	// A loud overview can support a drop, but never substitutes for live rhythm.
 	d.bassBed = approach(d.bassBed, in.Bass, dt, .55)
 	vocal := in.Beats-d.lastKick > 1.35 && in.Mid > .16 && d.bassBed < .48*in.Mid && in.Bass < .18
-	kick := audible && edge && !vocal && !soft && (in.Bass >= .16 || in.Mid == 0 && in.Bass == 0)
+	kick := audible && edge && !vocal && !soft && (in.Bass >= in.Tune.at("mode.drop.kick")/100 || in.Mid == 0 && in.Bass == 0)
 	gap := in.Beats - d.lastKick
 	confirmed := kick && gap >= .32 && gap <= 2.25
 	if kick && gap >= .32 {
@@ -106,24 +109,24 @@ func (d *showDirector) update(in directorInput) directorOutput {
 		}
 	}
 	if audible {
-		if d.stage == "drop" && (vocal || soft || in.Beats-d.lastKick > 2.5 || in.Beats >= d.dropUntil && !in.Overview && !run) {
+		if d.stage == "drop" && (vocal || soft || in.Beats-d.lastKick > in.Tune.at("mode.drop.miss") || in.Beats >= d.dropUntil && !in.Overview && !run) {
 			change("groove")
-			d.coolUntil = in.Beats + 8
+			d.coolUntil = in.Beats + in.Tune.at("mode.drop.rest")
 		}
 		if d.stage != "drop" {
 			if d.stage == "break" {
 				change("groove")
 			}
-			if !vocal && !soft && rise > .04 && in.Beats-d.riseSince >= 2 && level > .2 {
+			if !vocal && !soft && rise > climb && in.Beats-d.riseSince >= in.Tune.at("mode.build.beats") && level > in.Tune.at("mode.build.level")/100 {
 				change("build")
 			}
 			contrast := in.Overview || rise > .08 && (d.quietSeen || d.stage == "build")
 			if (run && kick) || (confirmed && in.Beats >= d.coolUntil && contrast) {
 				change("drop")
-				d.dropUntil = in.Beats + 8
+				d.dropUntil = in.Beats + in.Tune.at("mode.drop.hold")
 				d.quietSeen = false
 			}
-			if d.stage == "build" && (vocal || soft || rise < .015 || in.Beats-d.stageBeat > 16) {
+			if d.stage == "build" && (vocal || soft || rise < math.Min(.015, climb) || in.Beats-d.stageBeat > in.Tune.at("mode.build.max")) {
 				change("groove")
 			}
 		}

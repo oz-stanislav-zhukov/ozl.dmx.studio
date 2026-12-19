@@ -33,6 +33,14 @@
 }
 
 .tree {
+  // Settings shared by every fixture sit above the universes.
+  &__universe#{&}__common {
+    margin-bottom: v.$space-1;
+
+    .bi { transform: none; }
+    &.tree__common--selected { background: var(--ui-control-selected-bg); color: var(--color-text); }
+  }
+
   // Universe rows are full-width rounded buttons, not squares.
   &__universe {
     display: flex;

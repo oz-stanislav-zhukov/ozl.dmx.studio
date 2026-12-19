@@ -85,6 +85,7 @@ func positiveIndex(v, n int) int { return (v%n + n) % n }
 // stale fixture keys.
 type showEngine struct {
 	looks         map[string]string // what each fixture family plays now
+	senses        map[string]float64
 	quietTime     float64
 	signature     string
 	last          float64
@@ -162,7 +163,7 @@ func slewTo(cur, target, maxStep float64) float64 {
 // beginShow builds this pass's show frame, or nil when the show is inactive.
 // Music mode off always keeps the manual behavior, even with a showStyle set.
 func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []map[string]any) *showFrame {
-	f.perf.looks = nil
+	f.perf.looks, f.perf.senses = nil, nil
 	mode, _ := c["musicMode"].(string)
 	style, _ := c["showStyle"].(string)
 	if mode == "" || mode == "off" || style == "" || style == "manual" {
@@ -212,13 +213,14 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 		fr.energy = 1
 	}
 	f.perf.reset(patchSignature(patch))
+	rank := fr.trackRank
 	f.prepareProgram(fr, c, totalBeats, now)
 	if fr.music && f.perf.banks == nil {
 		f.perf.banks = scoreBanks(patch)
 		f.perf.ledPunch.banks = studioLEDPunchBanks(patch, f.perf.banks)
 	}
 	fr.ledPunch = f.studioLEDPunchFrame(fr, c, totalBeats, now)
-	f.perf.looks = fr.looks()
+	f.perf.looks, f.perf.senses = fr.looks(), f.senses(fr, rank)
 	return fr
 }
 
