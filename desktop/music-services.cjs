@@ -21,7 +21,7 @@ function destination(provider, query) {
   return target.href
 }
 
-function registerMusic(parent, origin) {
+function registerMusic(parent, origin, bridge) {
   const { WebContentsView, session, ipcMain, shell } = require('electron')
   const { isLocalPublisherFrame } = require('./ny27-now-playing.cjs')
   const studio = parent.webContents
@@ -94,8 +94,17 @@ function registerMusic(parent, origin) {
     })
     wc.loadURL(url).catch(e => { if (e.code !== 'ERR_ABORTED') report('failed') })
   }
+  const catalog = require('./music-catalog.cjs').catalog({
+    session, WebContentsView, profile, allowed, destination, ...bridge
+  })
   ipcMain.handle('music:action', async (event, op, id, query, rect) => {
     if (!isLocalPublisherFrame(event,studio,origin)) throw Error('Unavailable')
+    if (['search','cancel','send','poll','console'].includes(op)) return catalog.action(op,id,query)
+    if (op === 'track') {
+      if (id === 'vk' && /^-?\d+_\d+$/.test(query)) return shell.openExternal('https://vk.ru/audio'+query)
+      if (id === 'tidal' && /^\d+$/.test(query)) return shell.openExternal('https://tidal.com/track/'+query)
+      throw Error('Invalid track')
+    }
     if (op === 'close') return close()
     if (op === 'resize') return resize(rect)
     const url = destination(id,query)
@@ -106,14 +115,15 @@ function registerMusic(parent, origin) {
     if (op === 'browser') return shell.openExternal(url)
     if (op === 'clear') {
       close()
+      await catalog.action('cancel',id)
       await profile(id).clearStorageData()
       await profile(id).clearCache()
       return
     }
     throw Error('Invalid music action')
   })
-  studio.on('did-start-navigation', (_event, _url, inPlace, main) => { if (main && !inPlace) close() })
+  studio.on('did-start-navigation', (_event, _url, inPlace, main) => { if (main && !inPlace) { catalog.close(); close() } })
   studio.once('destroyed', close)
-  parent.once('closed', () => { close(); ipcMain.removeHandler('music:action') })
+  parent.once('closed', () => { catalog.close(); close(); ipcMain.removeHandler('music:action') })
 }
 module.exports = { allowed, destination, registerMusic }

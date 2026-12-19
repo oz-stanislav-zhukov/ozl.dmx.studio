@@ -13,6 +13,10 @@
         <UIButton :disabled="busy" @click="selected = id"><UIIcon name="box-arrow-in-right" :size="14" />{{ copy.signIn }}</UIButton>
       </div>
     </div>
+    <div v-if="music" class="settings-group__row">
+      <strong>Numark · EngineX</strong>
+      <UIButton @click="music.action('console').catch(() => note = copy.failed)">{{ copy.signIn }}</UIButton>
+    </div>
     <p v-if="music" role="status">{{ note || copy.about }}</p>
     <MusicWindow v-if="selected" :initial="selected" @close="selected = undefined" />
   </div>

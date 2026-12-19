@@ -199,7 +199,7 @@ async function start() {
   const w = mainWindow
   const contents = w.webContents
   lockNavigation(contents, origin)
-  require('./music-services.cjs').registerMusic(w, origin)
+  require('./music-services.cjs').registerMusic(w, origin, {getBridgeInfo,openLink})
   if (onWindows) {
     const vault = createNy27AdminVault(data, safeStorage)
     const admin = createNy27AdminAccess(vault, () => createNy27AdminSession(getNy27Session()))
