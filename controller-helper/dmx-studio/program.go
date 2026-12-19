@@ -45,11 +45,20 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 	}
 	fr.cue = f.perf.score.tick(beats, bpm, fr.dt, s, valid, fr.fresh, f.clock.deck != 0 && playing, fr.director.Stage, fr.phrase, studioOwnsLights(c))
 	if fr.studio && fr.fresh {
+		if beats < f.perf.look.beats-.1 || beats-f.perf.look.beats > 1 {
+			f.perf.response = liveResponse{}
+		}
+		f.perf.response.update(fr, s)
+		fr.response = f.perf.response
+		if fr.style == "energetic" {
+			fr.director.LaserSide = fr.response.laserSide
+		}
 		fr.look = f.perf.look.tick(fr, beats)
 		if fr.style != "energetic" {
 			fr.look = phraseLook{build: fr.look.build}
 		}
 	} else {
+		f.perf.response = liveResponse{}
 		f.perf.look = phraseLook{}
 	}
 	f.perf.directorState = fr.director

@@ -24,7 +24,6 @@ type scoreCue struct {
 	// Same corroborated attack / downbeat in every music mode (manual too):
 	// fixed motor poses and the LED drive answer them, not only Studio.
 	onset, downbeat bool
-	studioHue                   studioHueCue
 }
 
 type musicalScore struct {
@@ -38,7 +37,6 @@ type musicalScore struct {
 	onsetWeight                                                   float64
 	lastSection, trigger                                          string
 	studioLook                                                    studioDynamics
-	studioHue                                                     studioHuePhrase
 }
 
 // One soft attack and a longer release. The generator is never invoked
@@ -87,7 +85,7 @@ func (s *musicalScore) tick(beats, bpm, dt float64, a audioSnapshot, valid, audi
 		// A missing, invalid or paused input cannot schedule a hit, change a
 		// colour or advance a chase. Resume from a clean detector window.
 		s.initialized, s.live = false, false
-		s.studioLook, s.studioHue = studioDynamics{}, studioHuePhrase{}
+		s.studioLook = studioDynamics{}
 		return scoreCue{section: "break", trigger: "no_input"}
 	}
 	if !s.initialized || beats < s.lastBeat-.01 || beats-s.lastBeat > 1 {
@@ -115,7 +113,7 @@ func (s *musicalScore) tick(beats, bpm, dt float64, a audioSnapshot, valid, audi
 		}
 	}
 	if !audible {
-		s.studioLook, s.studioHue = studioDynamics{}, studioHuePhrase{}
+		s.studioLook = studioDynamics{}
 		s.lastSection = "break"
 		s.grooveAttacks = 0
 		s.onsetAge, s.goldAge, s.flashAge = 4, 4, 4
@@ -235,9 +233,7 @@ func (s *musicalScore) tick(beats, bpm, dt float64, a audioSnapshot, valid, audi
 		pulse, gold, flash = 0, 0, 0
 	}
 	var studioBase, studioPulse float64
-	var hue studioHueCue
 	if studio {
-		hue = s.studioHue.tick(section, onset, downbeat, s.tone, dt)
 		s.studioLook.update(section, onset, audible, s.onsetWeight, dt)
 		studioBase = s.studioLook.base
 		if section != "break" {
@@ -248,7 +244,6 @@ func (s *musicalScore) tick(beats, bpm, dt float64, a audioSnapshot, valid, audi
 		section: section, trigger: s.trigger, advance: advance, pulse: pulse, gold: gold, flash: flash,
 		studioBase: studioBase, studioPulse: studioPulse, studioOnset: studio && onset, studioDownbeat: studio && downbeat,
 		onset: onset, downbeat: downbeat,
-		studioHue: hue,
 		colorMix: smooth01(s.sinceCue / .12), shapeMix: smooth01(s.sinceShape / 4),
 		tone: s.tone, previousTone: s.previousTone, reply: s.reply, previousReply: s.previousReply,
 		scene: s.scene, previousScene: s.previousScene,

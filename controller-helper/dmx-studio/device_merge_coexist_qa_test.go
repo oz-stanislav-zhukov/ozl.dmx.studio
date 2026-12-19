@@ -28,7 +28,11 @@ func TestDeviceMergeManualLeaseLeavesPeerAutoAndSeedsHeadReturn(t *testing.T) {
 			token = takePosition(t, f, headManual, now+.001)
 		case 84:
 			prior := int(out[15])
+			// Live Auto may be at either edge at takeover. Move toward center.
 			target = prior + 16
+			if prior > 128 {
+				target = prior - 16
+			}
 			if _, e := f.fixtureManualAction(positionRequest(f, headManual, token, prior, map[string]any{"pan": target}), now+.001); e != nil {
 				t.Fatal(e)
 			}

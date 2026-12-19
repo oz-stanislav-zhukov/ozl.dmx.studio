@@ -60,6 +60,7 @@ type showFrame struct {
 	director        directorOutput
 	cue             scoreCue
 	ledPunch        studioLEDPunchCue
+	response        liveResponse
 	look            phraseLook
 	spiderDrive     spiderDriveCue
 	bpm             float64 // deck tempo, else configured; for beat-length holds
@@ -67,6 +68,7 @@ type showFrame struct {
 }
 
 type showPos struct {
+	manualReturn                                   float64
 	pan, tilt, panelPan, panelTilt                 float64
 	panV, tiltV, panelPanV, panelTiltV             float64
 	panByte, tiltByte, panelPanByte, panelTiltByte int
@@ -90,6 +92,7 @@ type showEngine struct {
 	banks         map[[2]int]int
 	cycle         float64
 	ledPunch      studioLEDPunchState
+	response      liveResponse
 	look          phraseLook
 	spiderDrive   spiderDriveState
 }
@@ -105,6 +108,7 @@ func (e *showEngine) reset(signature string) {
 		e.banks = nil
 		e.ledPunch.cancel()
 		e.ledPunch.banks, e.ledPunch.cursor, e.ledPunch.pair = 0, 0, 0
+		e.response = liveResponse{}
 		e.look = phraseLook{}
 		e.spiderDrive.cancel()
 	}

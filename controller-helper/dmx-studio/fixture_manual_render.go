@@ -42,7 +42,9 @@ func (f *Feature) renderFixtureManual(fx map[string]any, frame []byte, now float
 		raw := int(frame[ch.index])
 		current := m.level[field]
 		if ch.motor {
-			if f.Running && spec.directHead && deviceAxis(field) && !m.deviceMotion {continue}
+			if f.Running && spec.directHead && deviceAxis(field) && !m.deviceMotion {
+				continue
+			}
 			if !m.holdDevicePosition(field, ch, frame) {
 				motorPending = m.renderAxis(&fr, field, ch, frame) || motorPending
 			}
@@ -94,7 +96,9 @@ func (f *Feature) renderFixtureManual(fx map[string]any, frame []byte, now float
 	if !m.releasing || progress < 1 || (m.deviceMotion && now < f.manual.positionAfter[key]) {
 		return
 	}
-	if m.deviceMotion { f.resumeHeadAtLastCommand(fx, m, now) }
+	if m.deviceMotion {
+		f.resumeHeadAtLastCommand(fx, m, now)
+	}
 	if show != nil {
 		// The auto solver kept its own state while overridden. Seed it from
 		// what this fixture was actually commanded, never from a hidden arc.
@@ -111,6 +115,12 @@ func (f *Feature) renderFixtureManual(fx map[string]any, frame []byte, now float
 		}
 		if _, ok := m.motorByte["panelTilt"]; ok {
 			p.panelTilt, p.panelTiltV, p.panelTiltByte = m.level["panelTilt"], m.velocity["panelTilt"], m.motorByte["panelTilt"]
+		}
+		if m.deviceMotion {
+			// Discard any destination computed behind a manual lease.
+			p.bek = bekCircuits{}
+			p.spider = spiderPoseState{}
+			p.manualReturn = .7
 		}
 		f.perf.pos[positionKey] = p
 	} else if motorPending {

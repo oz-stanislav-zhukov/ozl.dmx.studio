@@ -94,14 +94,7 @@ func (p *studioLEDPunchState) tick(now, beats float64, clock studioLEDPunchClock
 	}
 	if onset {
 		p.hits = min(6, p.hits+1)
-		selected := downbeat && p.hits >= 3 || p.hits >= 6
-		switch section {
-		case "build":
-			selected = downbeat && p.hits >= 2 || p.hits >= 4
-		case "drop":
-			selected = p.lastAccentSection != "drop" || downbeat || p.hits >= 3
-		}
-		if selected && now+1e-9 >= p.nextAt && beats+1e-9 >= p.nextBeat {
+		if now+1e-9 >= p.nextAt && beats+1e-9 >= p.nextBeat {
 			p.bank = p.chooseBank()
 			p.pulsePair = p.pair
 			if p.bank%2 == 0 {
@@ -153,7 +146,15 @@ func (f *Feature) studioLEDPunchFrame(fr *showFrame, c map[string]any, totalBeat
 		fr.style == "energetic" && c["showLEDStrobe"] == true && num(c["showAccent"]) > 0
 	on := drive && studioOwnsLights(c) && !fr.look.soft
 	// The Spider drive runs in the manual music program too (same opt-in).
-	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, totalBeats, drive, fr.cue.onset || fr.director.Kick, fr.cue.downbeat, fr.driveSection())
+	response := fr.response
+	if !fr.studio {
+		response = liveResponse{attack: fr.cue.onset || fr.director.Kick, mask: 255}
+	}
+	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, drive, fr.driveSection(), response)
+	if response.attack {
+		f.perf.ledPunch.cursor = int(response.event>>31) & 3
+		f.perf.ledPunch.pair = int(response.event>>37) & 3
+	}
 	return f.perf.ledPunch.tick(now, totalBeats, clock, on, fr.cue.studioOnset, fr.cue.studioDownbeat, fr.cue.section)
 }
 

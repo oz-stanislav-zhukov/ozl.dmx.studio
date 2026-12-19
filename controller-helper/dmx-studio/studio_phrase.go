@@ -32,21 +32,3 @@ func (p *phraseLook) tick(fr *showFrame, beats float64) phraseLook {
 	}
 	return *p
 }
-
-func (p phraseLook) color(bank int, base [3]float64) [3]float64 {
-	switch {
-	case p.soft:
-		// Alternate between neighbouring hues over eight beats.
-		mix := .5 - .5*math.Cos(math.Pi*p.beats/8)
-		if bank == 1 {
-			return [3]float64{252 - 51*mix, 119 - 45*mix, 70 + 84*mix}
-		}
-		return [3]float64{72 + 94*mix, 158 - 61*mix, 234 - 17*mix}
-	case p.section == "build":
-		return scoreBlendRGB(studioHuePalettes[hueViolet][bank], studioHuePalettes[hueEmber][bank], p.build)
-	case p.section == "drop":
-		route := [...]int{hueLagoon, hueEmber, hueViolet, hueGreen}
-		return studioHuePalettes[route[positiveIndex(int(math.Floor(p.beats/4)), 4)]][bank]
-	}
-	return base
-}

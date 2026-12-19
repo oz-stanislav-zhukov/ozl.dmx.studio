@@ -39,22 +39,22 @@ func TestStudioHonorsVisualStyleAndReportsAppliedSafetyCeiling(t *testing.T) {
 }
 
 func TestStudioHueIsMusicalNotWallClockOrOpening(t *testing.T) {
-	var h studioHuePhrase
-	initial := h.tick("groove", false, true, toneBass, 1/frameRate)
+	var r liveResponse
+	fr := showFrame{dt: 1 / frameRate}
+	a := scoreSample(.5, .4, 0)
+	r.update(&fr, a)
+	initial := r.hue
 	for i := 0; i < 2000; i++ {
-		result := h.tick("groove", false, i%5 == 0, toneBass, 1/frameRate)
-		if result.current != initial.current || result.mix != 1 {
-			t.Fatal("wall clock advanced a sustained chord")
+		fr.cue.downbeat = i%5 == 0
+		r.update(&fr, a)
+		if r.hue != initial || r.mix != 1 {
+			t.Fatal("clock changed a held chord")
 		}
 	}
-	if held := h.tick("build", false, true, toneRise, 1/frameRate); held.current != initial.current {
-		t.Fatal("no transient accompanied a section change")
-	}
-	if next := h.tick("build", true, false, toneRise, 1/frameRate); next.current == initial.current || next.mix != 0 {
-		t.Fatal("the first corroborated new-section attack did not start a soft crossfade")
-	}
-	if result := h.tick("break", true, true, toneBlue, 1/frameRate); result.valid {
-		t.Fatal("break selected a rhythmic palette")
+	fr.cue.onset = true
+	r.update(&fr, a)
+	if r.hue == initial || r.mix >= 1 {
+		t.Fatal("attack did not start a fade")
 	}
 }
 
@@ -139,9 +139,16 @@ func TestStudioEnergeticContinuesAfterOpening(t *testing.T) {
 					span[idx] = [2]int{min(span[idx][0], int(data[21])), max(span[idx][1], int(data[21]))}
 				}
 			}
-			for _, slot := range []int{1, 2, 16, 17, 20, 21} {
+			// Energetic uses the full BEK position ranges. The Spider
+			// still follows the same motion under both visual styles.
+			for _, slot := range []int{1, 2} {
 				if frame[0][slot-1] != frame[2][slot-1] {
-					t.Fatalf("visual style changed physical motion A%03d at t=%.3f", slot, ts)
+					t.Fatalf("style changed Spider motion at %.3f", ts)
+				}
+			}
+			for _, data := range frame {
+				if data[15] > 235 || data[19] > 127 || data[20] > 127 {
+					t.Fatal("position outside BEK range")
 				}
 			}
 		}

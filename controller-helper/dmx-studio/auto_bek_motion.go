@@ -143,6 +143,15 @@ func (f *Feature) moveBekMusic(frame *showFrame, c map[string]any, pos *showPos,
 	ca, cb := bekPanelPositionMax-panelWidth, bekPanelPositionMax-panelHeight
 	if f.verifiedBekHeadCommand() {
 		pos.bek.body, pos.bek.panel = bekCircuit{}, bekCircuit{}
+		if frame.studio && frame.style == "energetic" {
+			high := [4]int{235, 255, bekPanelPositionMax, bekPanelPositionMax}
+			var rails [4]manualRange
+			for i, top := range high {
+				rails[i] = manualRange{0, top}
+			}
+			pos.bek.headCommand.holdTarget(frame, pos, rails, [4]int{}, high, bank)
+			return
+		}
 		var rails [4]manualRange
 		var low, high [4]int
 		for i, w := range [...]struct{ center, half, top, reach float64 }{

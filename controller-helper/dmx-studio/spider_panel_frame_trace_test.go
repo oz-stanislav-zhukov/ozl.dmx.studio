@@ -80,7 +80,7 @@ func minMax(frames [][]byte, slot int) (int, int, map[int]bool) {
 }
 
 // Final-byte invariants of the patch. Indexes are 0-based: A001=0, A016=15.
-func TestSpiderSwayAndBekGlideFinalFrame(t *testing.T) {
+func TestStudioDirectFinalFrame(t *testing.T) {
 	frames := renderFrameTrace(t)
 	for i, fr := range frames {
 		checkStudioAutoProtected(t, fr, i)
@@ -93,58 +93,61 @@ func TestSpiderSwayAndBekGlideFinalFrame(t *testing.T) {
 		sec := float64(i+1) / frameRate
 		for _, slot := range []int{0, 1, 15, 16, 19, 20} {
 			delta := abs(int(fr[slot]) - int(frames[i-1][slot]))
-			limit := 2
-			if slot < 2 {
-				limit = 6
-			}
-			if slot >= 19 {
-				limit = 1
-			}
-			if delta > limit || delta != 0 && sec >= staleFrom && sec < staleTo {
+			if delta != 0 && sec >= staleFrom && sec < staleTo {
 				t.Fatalf("A%03d step %d at %.2fs", slot+1, delta, sec)
 			}
 		}
 	}
 	for _, slot := range []int{0, 1, 15, 16, 19, 20} {
 		lo, hi, seen := minMax(frames, slot)
+		t.Logf("A%03d live range %d..%d", slot+1, lo, hi)
+		top := map[int]int{15: 235, 16: 255, 19: 127, 20: 127}[slot]
+		if top > 0 && (lo > top/8 || hi < top-top/8) {
+			t.Fatal("narrow BEK range", slot+1, lo, hi)
+		}
 		if len(seen) < 10 || slot < 2 && (lo > 98 || hi < 158) {
 			t.Fatalf("A%03d insufficient travel %d..%d", slot+1, lo, hi)
 		}
 	}
 }
 
-func TestBekGlideHoldAndSpeed(t *testing.T) {
-	for _, bpm := range []float64{90, 128, 174, 240} {
-		st := bekHeadCommand{pan: 128, tilt: 128, panel: [2]int{93, 93}}
-		fr := showFrame{style: "energetic", fresh: true, bpm: bpm, dt: 1 / frameRate, trackRank: -1, cue: scoreCue{section: "drop"}}
-		rails := [4]manualRange{{0, 235}, {0, 255}, {0, 127}, {0, 127}}
-		lastEnd, moves := 0, 0
-		for i := 1; i < 1800; i++ {
-			moving := st.duration > 0
-			st.glide(&fr, rails, [4]int{98, 98, 69, 69}, [4]int{158, 158, 117, 117}, 0)
-			if moving && st.duration == 0 {
-				lastEnd = i
-			}
-			if !moving && st.duration > 0 {
-				moves++
-				if float64(i-lastEnd)/frameRate+1e-8 < math.Max(3, 8*60/bpm) {
-					t.Fatal("short hold", bpm)
+func TestDirectTargetsAndVocalSmoothing(t *testing.T) {
+	fr := showFrame{fresh: true, dt: 1 / frameRate, cue: scoreCue{section: "drop"}, response: liveResponse{bass: .6, body: .5, air: .35}}
+	var axes [6]liveAxis
+	var values [6]float64
+	var moves [6]int
+	for i := range values {
+		values[i] = 128
+	}
+	for tick := 0; tick < 300; tick++ {
+		fr.response.attack = tick%14 == 0
+		for id := range axes {
+			v := axes[id].move(&fr, id, values[id], 128, 30)
+			if v != values[id] {
+				if v != axes[id].target || math.Abs(v-128) < 20 || math.Abs(v-128) > 30 {
+					t.Fatal("interpolated or invalid target", id, v)
 				}
-				for j, v := range st.to {
-					limit := 32.
-					if j >= 2 {
-						limit = 20
-					}
-					if 1.5*math.Abs(float64(v-st.from[j]))/st.duration > limit+1e-8 {
-						t.Fatal("speed", bpm, j)
-					}
-				}
+				moves[id]++
 			}
-		}
-		if moves < 6 {
-			t.Fatal("missing glides", bpm)
+			values[id] = v
 		}
 	}
+	for _, n := range moves {
+		if n < 8 || n > 80 {
+			t.Fatal("unexpected target cadence", moves)
+		}
+	}
+	fr.cue.section = "break"
+	for i := range axes {
+		v := axes[i].move(&fr, i, values[i], 128, 30)
+		if i >= 2 && v != axes[i].target {
+			t.Fatal("intermediate BEK vocal command", i, v)
+		}
+		if i < 2 && math.Abs(v-values[i]) > 3 {
+			t.Fatal("vocal jump")
+		}
+	}
+	t.Log("direct commands per axis in 10s", moves)
 }
 
 // Compare against the unpatched trace: FRAME_TRACE_OLD=old.bin.
@@ -241,5 +244,30 @@ func TestEnergeticBassFinalBytes(t *testing.T) {
 	t.Logf("Spider pan %d..%d LED %d..%d BEK peak/rest frames %d/%d laser R/G %d/%d", lo, hi, dark, bright, peaks, rests, red, green)
 	if hi-lo < 125 || dark > 10 || bright < 250 || peaks < 30 || rests < 100 || red < 10 || green < 10 {
 		t.Fail()
+	}
+}
+
+func TestStudioResumesWideSpiderPose(t *testing.T) {
+	pos := showPos{panByte: 78, tiltByte: 182}
+	fr := showFrame{studio: true, style: "energetic", fresh: true, dt: 1 / frameRate, bpm: 128, trackRank: -1, cue: scoreCue{section: "drop"}}
+	for i := 0; i < 10; i++ {
+		fr.holdSpiderPose(&pos, studioAutoControls, 0)
+		pos.panByte, pos.tiltByte = int(pos.pan/256), int(pos.tilt/256)
+	}
+	if pos.panByte <= 128 || pos.tiltByte >= 128 {
+		t.Fatal("stuck after restart", pos.panByte, pos.tiltByte)
+	}
+}
+
+func TestBekDirectCommand145To142(t *testing.T) {
+	for _, section := range []string{"drop", "break"} {
+		fr := showFrame{studio: true, fresh: true, dt: 1 / frameRate, cue: scoreCue{section: section}}
+		pos := showPos{panByte: 145, tiltByte: 128, panelPanByte: 95, panelTiltByte: 95}
+		st := bekHeadCommand{initialized: true, pan: 145, tilt: 128, panel: [2]int{95, 95}}
+		st.live[0] = liveAxis{started: true, soft: section == "break", position: 145, target: 142, left: .4, travel: .4}
+		st.holdTarget(&fr, &pos, [4]manualRange{{95, 161}, {90, 166}, {59, 127}, {59, 127}}, [4]int{98, 98, 69, 69}, [4]int{158, 158, 117, 117}, 0)
+		if got := motorByte(pos.pan, pos.panByte); got != 142 {
+			t.Fatal(section, "expected direct 145 -> 142, got", got)
+		}
 	}
 }

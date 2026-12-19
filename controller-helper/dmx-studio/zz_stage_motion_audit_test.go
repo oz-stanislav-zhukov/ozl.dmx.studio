@@ -136,10 +136,8 @@ func compareStageOutput(t *testing.T, bpm int, mode string) stageAuditReport {
 	if mode != "legacy" && (report.Bek.MaxStep > 2*bekPoseReach || report.Spider.MaxStep > 2*spiderDropReach) {
 		t.Fatal("bound not respected")
 	}
-	// Interpolated frames are not new destinations. TestBekGlideHoldAndSpeed
-	// measures the rest between moves. Check actual transmitted steps here.
-	if mode == "default" && (report.Bek.MaxStep > 2 || report.Spider.MaxStep > 6) {
-		t.Fatal("coarse frame step exceeded")
+	if mode == "default" && (report.Bek.Changed == 0 || report.Spider.Changed == 0) {
+		t.Fatal("missing live targets")
 	}
 	if mode == "selected" && report.Bek.HoldFrames < 90 {
 		t.Fatal("explicit mechanical hold got shorter")

@@ -5,91 +5,28 @@ import (
 	"testing"
 )
 
-// The build roll follows the deck grid: bars, then quarters after 4 beats,
-// eighths after 12, and never faster than spiderDriveGap.
-func TestSpiderDriveBuildRollAccelerates(t *testing.T) {
-	var s spiderDriveState
-	s.cancel()
-	const bpm = 128.0
-	dt := 1 / frameRate
-	flashes := map[int]int{} // beat bucket (4 beats) -> flashes
-	prev := math.Inf(1)
-	for i := 0; i < int(16*60/bpm*frameRate); i++ {
-		beats := float64(i) * dt * bpm / 60
-		cue := s.tick(dt, beats, true, false, false, "build")
-		if !cue.active {
-			t.Fatal("build drive inactive")
+func TestDriveOnlyUsesLiveAttacks(t *testing.T) {
+	for _, section := range []string{"build", "drop"} {
+		var s spiderDriveState
+		for i := 0; i < 500; i++ {
+			r := liveResponse{attack: i == 30 || i == 31 || i == 210, mask: 0x63}
+			cue := s.tick(1/frameRate, true, section, r)
+			if !cue.active || cue.level > 1 || cue.level < 0 {
+				t.Fatal(section, i, cue)
+			}
+			if (s.age == 0) != (i == 30 || i == 210) {
+				t.Fatal("invented or missed attack", section, i)
+			}
+			if s.age == 0 && (cue.led(0) <= cue.led(2) || cue.mask != r.mask) {
+				t.Fatal("lost live mask")
+			}
+			if section == "drop" && i > 35 && i < 210 && cue.led(0) > .05 {
+				t.Fatal("pulse in a gap")
+			}
 		}
-		if s.age < prev && s.age == 0 {
-			flashes[int(beats/4)]++
+		if s.tick(.03, false, section, liveResponse{attack: true}).active {
+			t.Fatal("unarmed")
 		}
-		prev = s.age
-		if cue.level < 0 || cue.level > 1+1e-9 {
-			t.Fatalf("level %v out of range", cue.level)
-		}
-	}
-	t.Logf("flashes per 4 beats: %v", flashes)
-	if !(flashes[0] <= 4 && flashes[2] > flashes[0] && flashes[3] > flashes[2]) {
-		t.Fatalf("build roll did not accelerate: %v", flashes)
-	}
-	// The gap caps faster tempos.
-	if float64(flashes[3]) > 4*60/bpm/spiderDriveGap+1 {
-		t.Fatalf("faster than the flash gap: %v", flashes)
-	}
-}
-
-func TestSpiderDriveDropAndGrooveAndGate(t *testing.T) {
-	var s spiderDriveState
-	s.cancel()
-	dt := 1 / frameRate
-	// The peak decays quickly but the LEDs retain their base.
-	cue := s.tick(dt, 0, true, true, true, "drop")
-	if cue.mask != 0xFF || cue.level != 1 {
-		t.Fatalf("downbeat attack: %+v", cue)
-	}
-	for i := 0; i < 3; i++ {
-		cue = s.tick(dt, .05*float64(i+1), true, false, false, "drop")
-	}
-	if cue.level > .2 || cue.led(0) > .05 {
-		t.Fatalf("drop flash did not cut nearly dark: %v", cue.level)
-	}
-	a := s.tick(dt, .6, true, true, false, "drop")
-	for i := 0; i < 4; i++ {
-		s.tick(dt, .65, true, false, false, "drop")
-	}
-	b := s.tick(dt, 1.2, true, true, false, "drop")
-	if a.mask == b.mask || a.mask|b.mask != 0xFF {
-		t.Fatalf("halves did not alternate: %02x %02x", a.mask, b.mask)
-	}
-	if b.led(0) == b.led(1) {
-		t.Fatal("half mask not applied per LED")
-	}
-	// Drop: no kick for 1.5 beats -> the grid fills in at a lower peak.
-	for i := 0; i < 4; i++ {
-		s.tick(dt, 1.3, true, false, false, "drop")
-	}
-	if c := s.tick(dt, 3.01, true, false, false, "drop"); c.level != spiderDrivePeakWeak {
-		t.Fatalf("grid fill-in missing: %+v", c)
-	}
-	// A beat without a kick right after a flash does not fire.
-	for i := 0; i < 4; i++ {
-		s.tick(dt, 3.1, true, false, false, "drop")
-	}
-	if c := s.tick(dt, 4.01, true, false, false, "drop"); c.level > .2 {
-		t.Fatalf("grid fired over the kicks: %+v", c)
-	}
-	// Soft parts and plain groove: no strobe, the smooth score stays.
-	for _, sec := range []string{"soft", "groove"} {
-		if g := s.tick(dt, 4, true, true, true, sec); g.active {
-			t.Fatalf("strobe ran in %s", sec)
-		}
-	}
-	// Gate off or break: nothing, and the state is cleared.
-	if c := s.tick(dt, 2, false, true, true, "drop"); c.active {
-		t.Fatal("drive ran without its opt-in gate")
-	}
-	if c := s.tick(dt, 2, true, true, true, "break"); c.active {
-		t.Fatal("drive ran in a break")
 	}
 }
 
@@ -185,7 +122,7 @@ func TestStudioBassOverridesSoftOverview(t *testing.T) {
 			fr.trackRank = -1
 		}
 		fr.look = look.tick(&fr, beats)
-		cue := drive.tick(fr.dt, beats, true, out.Kick, false, fr.driveSection())
+		cue := drive.tick(fr.dt, true, fr.driveSection(), liveResponse{attack: out.Kick, mask: 255})
 		if beats > 2.15 && beats < 12 {
 			if !cue.active || fr.look.soft || out.Stage != "drop" {
 				t.Fatal("bass lost at", beats)

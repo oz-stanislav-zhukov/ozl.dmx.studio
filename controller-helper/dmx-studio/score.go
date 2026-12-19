@@ -296,11 +296,16 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 			}
 			level := 255 * v * (.81 + .19*strength*pulse)
 			if fr.look.soft {
-				level = 120 + 60*math.Sin(2*math.Pi*(fr.look.beats/8-float64(i)/8))
+				level = 60 + 120*fr.response.leds[i]
 			} else if fr.spiderDrive.active {
 				// Beat strobe from ordinary LED dimmers only; the score's
 				// pattern still shapes which LEDs read brighter.
 				level = 255 * fr.spiderDrive.led(i)
+			} else if fr.look.section != "" {
+				level = 255 * (.22 + .56*fr.response.leds[i] + .17*pulse*strength)
+				if punch > 0 && i%4 == fr.ledPunch.pair {
+					level = 255 * studioLEDPunchLift(level/255, strength, punch)
+				}
 			} else if punch > 0 && i%4 == fr.ledPunch.pair {
 				level = 255 * studioLEDPunchLift(level/255, strength, punch)
 			}
@@ -311,13 +316,14 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 	previous := scorePalettes[fr.cue.previousTone][bank^fr.cue.previousReply]
 	current := scorePalettes[fr.cue.tone][bank^fr.cue.reply]
 	rgb := scoreBlendRGB(previous, current, fr.cue.colorMix)
-	if studioOwnsLights(c) && fr.style == "energetic" && fr.cue.studioHue.valid {
-		rgb = fr.cue.studioHue.color(bank)
-	}
 	warm := math.Min(1, fr.cue.gold*strength*1.4)
-	if fr.look.soft || fr.look.section == "build" || fr.look.section == "drop" {
-		rgb = fr.look.color(bank, rgb)
+	if fr.look.section != "" {
+		rgb = fr.response.color(bank)
 		warm = 0
+		if fr.look.soft {
+			tint := unit(.5 + 2*(fr.response.air-fr.response.bass) + fr.response.body - .4)
+			rgb = [3]float64{70 + 131*tint, 156 - 63*tint, 235 - 32*tint}
+		}
 	}
 	rgb = scoreBlendRGB(rgb, [3]float64{255, 173, 0}, warm)
 	for i, key := range [...]string{"red", "green", "blue"} {
