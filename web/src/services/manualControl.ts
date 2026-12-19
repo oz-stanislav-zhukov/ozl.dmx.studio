@@ -50,6 +50,7 @@ export interface ManualFixtureState {
   channelsHeld?: number[]
   channelsAuto?: number[] // the show can drive these one by one inside Manual
   channelsFollow?: number[]
+  channelMix?: boolean // keys may play over Auto
   reviewedPanels?: PanelReport
   panelMotion?: boolean
   fields: Partial<Record<ManualParameter, ManualRange>>

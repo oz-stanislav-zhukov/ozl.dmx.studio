@@ -503,6 +503,7 @@ func (f *Feature) Render(now float64) map[int][]byte {
 			f.renderParkedManualHead(fx, frame)
 			f.renderPanelLanes(fx, frame, now, showFrame)
 			f.renderRawChannels(fx, frame, now)
+			f.renderMix(fx, frame, now)
 			continue
 		}
 		for offset, channel := range Profiles[fx["profile"].(string)] {

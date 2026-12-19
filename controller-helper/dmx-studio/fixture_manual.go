@@ -64,6 +64,7 @@ type fixtureManualState struct {
 	positionAfter map[manualFixture]float64
 	autoHeads map[manualFixture]*directHeadAuto
 	heldHeads map[manualFixture][2]int
+	mix       map[manualFixture]map[int]mixByte // keys played over Auto
 }
 
 func manualNonce() string {
@@ -81,6 +82,7 @@ func (m *fixtureManualState) clear(revisionChange bool) {
 	m.leases = nil
 	m.autoHeads = nil
 	m.heldHeads = nil
+	m.mix = nil
 }
 
 func manualTarget(fx map[string]any) manualFixture {
@@ -174,7 +176,7 @@ func (m *fixtureManualLease) release(now float64) {
 
 func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, error) {
 	op, _ := req["op"].(string)
-	if op != "takeover" && op != "update" && op != "release" && op != "auto" && op != "raw" {
+	if op != "takeover" && op != "update" && op != "release" && op != "auto" && op != "raw" && op != "mix" {
 		return nil, modkit.Bad("unknown fixture manual operation")
 	}
 	wantsDeviceMotion := false
@@ -183,7 +185,7 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 		switch k {
 		case "action", "op", "patchRevision", "fixture":
 		case "leaseToken":
-			if op == "takeover" {
+			if op == "takeover" || op == "mix" {
 				return nil, modkit.Bad("takeover must not include a lease token")
 			}
 		case "values":
@@ -191,7 +193,7 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 				return nil, modkit.Bad("only update accepts fixture values")
 			}
 		case "channels":
-			if op != "raw" {
+			if op != "raw" && op != "mix" {
 				return nil, modkit.Bad("only raw accepts fixture channels")
 			}
 		case "axisDrive":
@@ -244,6 +246,12 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 	}
 	if op == "auto" {
 		if err := f.requestDirectAuto(req, spec, signature, now); err != nil { return nil, err }
+		return map[string]any{"applied": true, "fixture": key, "patchRevision": revision, "mode": "music"}, nil
+	}
+	if op == "mix" {
+		if err := f.mixChannels(key, req["channels"], now); err != nil {
+			return nil, err
+		}
 		return map[string]any{"applied": true, "fixture": key, "patchRevision": revision, "mode": "music"}, nil
 	}
 	m := f.manual.leases[key]
@@ -408,5 +416,5 @@ func (f *Feature) fixtureManualStatus(now float64) map[string]any {
 		}
 		rows = append(rows, row)
 	}
-	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1, "channelAuto": 1}
+	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1, "channelAuto": 1, "channelMix": 1}
 }

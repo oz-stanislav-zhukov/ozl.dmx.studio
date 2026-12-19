@@ -103,7 +103,7 @@ const manual = useStudioFixtureManual(show)
 provide(fixtureManualKey, manual)
 provide(scopedManualSourceKey, manual.sources)
 provide(rawFadersKey, manual.raw)
-provide(midiKeysKey, useMidiKeys(show, manual, manual.raw))
+provide(midiKeysKey, useMidiKeys(show, manual, manual.raw, manual.mix))
 
 const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'looks', 'audio', 'monitor', 'manualfixtures', 'ny27']
 

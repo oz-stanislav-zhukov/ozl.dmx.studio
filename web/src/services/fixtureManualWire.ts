@@ -10,7 +10,7 @@ type UnknownRow = Record<string, unknown>
 type Triplet = Omit<ManualTarget, 'patchRevision'>
 export type FixtureManualWireCommand = {
   action: 'fixture-manual'
-  op: ManualCommand['op'] | 'raw'
+  op: ManualCommand['op'] | 'raw' | 'mix'
   patchRevision: string
   fixture: Triplet
   leaseToken?: string
@@ -161,6 +161,7 @@ export function readFixtureManualStatus(raw: unknown, connected: boolean,
         channelCaps: report?.rawChannels === 1 && Array.isArray(row.channelCaps) && row.channelCaps.every(v => integer(v, 0, 255))
           ? row.channelCaps : undefined,
         channelsHeld: ownedHere && Array.isArray(row.channelsHeld) ? row.channelsHeld.filter(v => integer(v, 1, 512)) : undefined,
+        channelMix: report?.channelMix === 1,
         channelsAuto: report?.channelAuto === 1 && Array.isArray(row.channelsAuto) ? row.channelsAuto.filter(v => integer(v, 1, 512)) : undefined,
         channelsFollow: ownedHere && Array.isArray(row.channelsFollow) ? row.channelsFollow.filter(v => integer(v, 1, 512)) : undefined,
         target, fields, transitioning, panelMotion, devicePosition, directHead,
@@ -191,7 +192,7 @@ export function readFixtureManualAck(raw: unknown, command: FixtureManualWireCom
   const ack = object(raw)
   const fixture = triplet(ack?.fixture)
   if (!ack || ack.applied !== true || ack.patchRevision !== command.patchRevision || !fixture || !same(command.fixture, fixture)) return null
-  if (command.op === 'release' || command.op === 'auto') return ack.mode === 'music' ? { mode: 'music' } : null
+  if (command.op === 'release' || command.op === 'auto' || command.op === 'mix') return ack.mode === 'music' ? { mode: 'music' } : null
   if (ack.mode !== 'manual' || !secretID(ack.leaseOwnerId) || !integer(ack.leaseMs, 1, 20000)) return null
   if (command.op === 'takeover') {
     if (!secretID(ack.leaseToken)) return null

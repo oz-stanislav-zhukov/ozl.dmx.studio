@@ -32,7 +32,7 @@
       <button
         v-if="keys" v-tippy="{ content: keyHint, theme: 'ozl', placement: 'bottom' }"
         type="button" class="fader__tool fader__tool--key" :data-on="note !== undefined || undefined" :data-wait="waiting || undefined"
-        :disabled="locked" :aria-label="strip.name + '. ' + keyHint" @click.stop="onKey"
+        :disabled="disabled" :aria-label="strip.name + '. ' + keyHint" @click.stop="onKey"
       ><template v-if="note !== undefined && !waiting">{{ noteName(note) }}</template><UIIcon v-else name="music-note-list" :size="12" /></button>
     </div>
     <UIContextMenu v-if="strip.field" ref="menu" :items="items" />

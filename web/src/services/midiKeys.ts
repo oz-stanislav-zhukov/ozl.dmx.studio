@@ -2,15 +2,17 @@ import { computed, onScopeDispose, ref, shallowReactive, type InjectionKey } fro
 import { monitorFrames } from '../components/monitor/monitorData'
 import type { useShowStore } from '../stores/show'
 import { manualTargetKey, type FixtureManualControl, type ManualTarget } from './manualControl'
+import type { MixKeys } from './mixKeys'
 import type { RawFaders, RawValue } from './rawFaders'
 
 // Keys of a USB keyboard play faders: a press lifts the fader by how hard the
 // key was hit, a release puts the channel back. The sustain button holds.
-// Only a fixture already in Manual listens, so a key never takes one over.
+// In Manual it plays the fader itself, in Auto it lies over the show, so a key
+// never switches the mode.
 const STORE = 'ozldmx.midiKeys'
 const REST_MS = 2000
 type Place = Omit<ManualTarget, 'patchRevision'>
-type Slot = { target: ManualTarget; channel: number; max: number; followsSound: boolean }
+type Slot = { target: ManualTarget; channel: number; max: number; followsSound: boolean; over: boolean }
 
 const place = (t: Place) => t.universe + ':' + t.address + ':' + t.profile
 const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -24,7 +26,7 @@ function load(): Map<string, number> {
   } catch { return new Map() }
 }
 
-export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: FixtureManualControl, raw: RawFaders) {
+export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: FixtureManualControl, raw: RawFaders, mix: MixKeys) {
   const keys = shallowReactive(load())
   const pressed = shallowReactive(new Map<string, number>())
   const learning = ref('')
@@ -48,10 +50,11 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
     const fixture = control.fixtures.value.find(f => place(f.target) === slot.slice(0, cut))
     const channel = Number(slot.slice(cut + 1))
     const max = fixture?.channelCaps?.[channel - 1]
-    if (!fixture || fixture.owner !== 'manual-self' || max === undefined) return null
+    const over = fixture?.owner === 'music' && fixture.channelMix === true
+    if (!fixture || !over && fixture.owner !== 'manual-self' || max === undefined || !show.connected || !show.status?.running) return null
     const patch = show.status?.config.customProfiles?.[fixture.target.profile]?.channels?.[channel - 1]
     const bound = Object.entries(fixture.audio ?? {}).some(([field]) => field === patch?.source)
-    return { target: fixture.target, channel, max, followsSound: bound && !fixture.channelsHeld?.includes(channel) }
+    return { target: fixture.target, channel, max, over, followsSound: bound && !fixture.channelsHeld?.includes(channel) }
   }
 
   function press(note: number, velocity: number) {
@@ -60,14 +63,19 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
       const found = find(slot)
       if (!found) continue
       const { target, channel, max } = found
-      if (!pressed.has(slot) && !((rest.get(slot)?.until ?? 0) > performance.now())) {
+      const wasDown = pressed.has(slot)
+      const value = Math.max(1, Math.round(velocity / 127 * max))
+      slots.set(slot, found)
+      pressed.set(slot, value)
+      if (found.over) {
+        mix.set(target, channel, value)
+        continue
+      }
+      if (!wasDown && !((rest.get(slot)?.until ?? 0) > performance.now())) {
         const state = control.fixtures.value.find(f => manualTargetKey(f.target) === manualTargetKey(target))
         const now = monitorFrames(show.status, show.connected).get(target.universe)?.values[target.address + channel - 2] ?? 0
         rest.set(slot, { value: state?.channelsFollow?.includes(channel) ? 'auto' : found.followsSound ? null : now, until: 0 })
       }
-      const value = Math.max(1, Math.round(velocity / 127 * max))
-      slots.set(slot, found)
-      pressed.set(slot, value)
       raw.set(target, channel, value)
     }
   }
@@ -76,9 +84,12 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
   }
   function letGo(slot: string) {
     const found = slots.get(slot)
-    const back = rest.get(slot)
-    if (!pressed.delete(slot) || !found || !back) return
+    if (!pressed.delete(slot) || !found) return
     slots.delete(slot)
+    if (found.over) return mix.set(found.target, found.channel, null)
+    const back = rest.get(slot)
+    // The fixture went back to the show meanwhile: nothing left to restore.
+    if (!back || find(slot)?.over !== false) return
     back.until = performance.now() + REST_MS // the status may still show the pressed value
     raw.set(found.target, found.channel, back.value, true)
   }

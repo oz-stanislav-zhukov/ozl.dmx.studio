@@ -2,6 +2,7 @@ import { computed, onScopeDispose, shallowReactive, watch } from 'vue'
 import type { useShowStore } from '../stores/show'
 import { validPanelEdit } from './reviewedPanel'
 import { fixtureManualAction, fixtureSourceAction } from './api'
+import { useMixKeys } from './mixKeys'
 import { useRawFaders } from './rawFaders'
 import { useScopedManualSource } from './scopedManualSource'
 import {
@@ -254,5 +255,5 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
       if (lease?.owner === ack.owner) recordLease(target, lease.owner, lease.token, ack.leaseMs, true)
     },
   })
-  return { ...control, sources, raw }
+  return { ...control, sources, raw, mix: useMixKeys(wire) }
 }

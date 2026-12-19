@@ -27,10 +27,11 @@ function validConsole(raw, fromInfo) {
 }
 
 function secureSession(s, getOrigin) {
-  // Only Studio's own page may listen to a MIDI keyboard; SysEx stays off.
+  // Only Studio's own page may listen to a MIDI keyboard.
+  // Chromium asks for 'midiSysex' even when the page wants plain notes.
   const midi = (permission, url) => {
     const origin = getOrigin()
-    return permission === 'midi' && !!origin && !!url && sameOrigin(url, origin)
+    return (permission === 'midi' || permission === 'midiSysex') && !!origin && !!url && sameOrigin(url, origin)
   }
   s.setPermissionRequestHandler((_contents, permission, cb, details) => cb(midi(permission, details?.requestingUrl)))
   s.setPermissionCheckHandler((_contents, permission, requestingOrigin) => midi(permission, requestingOrigin))
