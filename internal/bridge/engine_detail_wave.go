@@ -27,6 +27,10 @@ const (
 	detailBinsPerSec = 100.0
 	maxAudioBytes    = 256 << 20
 	detailCacheSize  = 4
+	// Owner 2026-12-19: an unthrottled track download filled the link to the
+	// console and starved deck status (titles vanished). 512 KiB/s = 4 Mbit/s.
+	detailDownloadRate = 512 << 10
+	detailRetryAfter   = 20 * time.Second
 )
 
 type detailCache struct {
@@ -47,6 +51,7 @@ var detailWaves detailCache
 type detailProgress struct {
 	Phase   string  `json:"phase"`
 	Percent float64 `json:"percent"`
+	at      time.Time
 }
 
 var detailState = struct {
@@ -61,7 +66,7 @@ func setDetailProgress(key, phase string, percent float64) {
 		delete(detailState.m, key)
 		return
 	}
-	detailState.m[key] = detailProgress{phase, math.Round(math.Max(0, math.Min(100, percent)))}
+	detailState.m[key] = detailProgress{phase, math.Round(math.Max(0, math.Min(100, percent))), time.Now()}
 	if len(detailState.m) > 16 {
 		for k := range detailState.m {
 			if k != key {
@@ -72,27 +77,59 @@ func setDetailProgress(key, phase string, percent float64) {
 	}
 }
 
+// serveDetailProgress answers at once and starts the background build of the
+// detailed wave when needed; the browser never holds a request open for it.
 func serveDetailProgress(w http.ResponseWriter, r *http.Request, media *mediaRelay, spec mediaRequest) {
-	_, track, ok := media.assetSource(mediaRequest{spec.deck, spec.generation, "waveform"})
-	if !ok {
+	at, track, ok := media.assetSource(mediaRequest{spec.deck, spec.generation, "waveform"})
+	if !ok || media.client == nil {
 		http.NotFound(w, r)
 		return
 	}
-	key := strconv.Itoa(spec.deck) + "/" + spec.generation + "/" + track.SourceID
-	p := detailProgress{Phase: "idle"}
-	if detailWaves.get(key) != nil {
-		p = detailProgress{"ready", 100}
-	} else {
-		detailState.Lock()
-		if v, ok := detailState.m[key]; ok {
-			p = v
-		}
-		detailState.Unlock()
+	key := detailKey(spec, track)
+	p := detailProgress{Phase: "ready", Percent: 100}
+	if detailWaves.get(key) == nil {
+		p = ensureDetail(media, at, spec, track, key)
 	}
 	body, _ := json.Marshal(p)
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
+}
+
+func detailKey(spec mediaRequest, track mediaTrack) string {
+	return strconv.Itoa(spec.deck) + "/" + spec.generation + "/" + track.SourceID
+}
+
+func ensureDetail(media *mediaRelay, at mediaLocation, spec mediaRequest, track mediaTrack, key string) detailProgress {
+	detailState.Lock()
+	if v, ok := detailState.m[key]; ok && (v.Phase != "failed" || time.Since(v.at) < detailRetryAfter) {
+		detailState.Unlock()
+		return v
+	}
+	detailState.Unlock()
+	setDetailProgress(key, "queued", 0)
+	go func() {
+		detailWaves.compute.Lock()
+		defer detailWaves.compute.Unlock()
+		if detailWaves.get(key) != nil {
+			setDetailProgress(key, "", 0)
+			return
+		}
+		gate := mediaRequest{spec.deck, spec.generation, "waveform"}
+		if active, latest, ok := media.assetSource(gate); !ok || active != at || latest.SourceID != track.SourceID {
+			setDetailProgress(key, "", 0) // the deck moved on while queued
+			return
+		}
+		body, err := buildDetailWave(context.Background(), media, at, spec, track, key)
+		if err != nil {
+			setDetailProgress(key, "failed", 0)
+			return
+		}
+		detailWaves.put(key, body)
+		setDetailProgress(key, "", 0)
+	}()
+	return detailProgress{Phase: "queued"}
 }
 
 type countingReader struct {
@@ -101,11 +138,22 @@ type countingReader struct {
 	key       string
 	phase     string
 	lastShown float64
+	start     time.Time
 }
 
 func (c *countingReader) Read(p []byte) (int, error) {
+	if len(p) > 32<<10 {
+		p = p[:32<<10]
+	}
 	n, err := c.r.Read(p)
 	c.n += int64(n)
+	if c.start.IsZero() {
+		c.start = time.Now()
+	}
+	// Leave room on the link for deck status: never faster than the cap.
+	if ahead := time.Duration(float64(c.n)/detailDownloadRate*float64(time.Second)) - time.Since(c.start); ahead > 0 {
+		time.Sleep(ahead)
+	}
 	if c.total > 0 {
 		if pct := 100 * float64(c.n) / float64(c.total); pct-c.lastShown >= 1 || err != nil {
 			c.lastShown = pct
@@ -135,34 +183,11 @@ func (c *detailCache) put(key string, body []byte) {
 	}
 }
 
+// serveDetailWave only hands out a finished wave; /progress builds it.
 func serveDetailWave(w http.ResponseWriter, r *http.Request, media *mediaRelay, spec mediaRequest) {
-	gate := mediaRequest{spec.deck, spec.generation, "waveform"}
-	at, track, ok := media.assetSource(gate)
-	if !ok || media.client == nil {
-		http.NotFound(w, r)
-		return
-	}
-	key := strconv.Itoa(spec.deck) + "/" + spec.generation + "/" + track.SourceID
-	body := detailWaves.get(key)
-	if body == nil {
-		setDetailProgress(key, "queued", 0)
-		detailWaves.compute.Lock()
-		body = detailWaves.get(key)
-		if body == nil {
-			var err error
-			body, err = buildDetailWave(r.Context(), media, at, spec, track, key)
-			if err != nil {
-				setDetailProgress(key, "failed", 0)
-				detailWaves.compute.Unlock()
-				http.Error(w, "detailed waveform unavailable", http.StatusBadGateway)
-				return
-			}
-			detailWaves.put(key, body)
-		}
-		setDetailProgress(key, "", 0)
-		detailWaves.compute.Unlock()
-	}
-	if active, latest, ok := media.assetSource(gate); !ok || active != at || latest.SourceID != track.SourceID {
+	_, track, ok := media.assetSource(mediaRequest{spec.deck, spec.generation, "waveform"})
+	body := detailWaves.get(detailKey(spec, track))
+	if !ok || body == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -173,7 +198,7 @@ func serveDetailWave(w http.ResponseWriter, r *http.Request, media *mediaRelay, 
 }
 
 func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation, spec mediaRequest, track mediaTrack, key string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(parent, 90*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 15*time.Minute) // 256 MB at the rate cap is ~9 min
 	defer cancel()
 	deck := strconv.Itoa(spec.deck)
 	target := strings.TrimSuffix(at.base, "/") + helperMediaPrefix + deck + "/" + spec.generation + "/audio"
@@ -183,7 +208,7 @@ func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation
 	}
 	req.Host = at.host
 	client := *media.client
-	client.Timeout = 90 * time.Second
+	client.Timeout = 0 // bounded by ctx; the rate cap makes big files slow
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

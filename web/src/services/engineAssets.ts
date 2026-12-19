@@ -16,13 +16,14 @@ export interface EngineAsset {
 
 export interface DetailProgress { phase: 'queued' | 'download' | 'analyze' | 'failed'; percent: number }
 
-async function pullProgress(path: string, signal: AbortSignal): Promise<DetailProgress | undefined> {
+async function pullProgress(path: string, signal: AbortSignal): Promise<DetailProgress | 'ready' | undefined> {
   const res = await fetch(path, { method: 'GET', credentials: 'same-origin', mode: 'same-origin',
     redirect: 'error', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]) })
   if (!res.ok) return
   const raw: unknown = await res.json()
   if (!raw || typeof raw !== 'object') return
   const { phase, percent } = raw as { phase?: unknown; percent?: unknown }
+  if (phase === 'ready') return 'ready'
   if ((phase === 'queued' || phase === 'download' || phase === 'analyze' || phase === 'failed') &&
       typeof percent === 'number' && Number.isFinite(percent)) return { phase, percent: Math.max(0, Math.min(100, Math.round(percent))) }
 }
@@ -97,17 +98,30 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
     }
 
     if (kind === 'detail') {
-      // Ask the bridge where the download/decode is, one request at a time.
+      // The bridge builds the wave in the background (download capped so the
+      // link keeps room for deck status); here only short polls, then one
+      // fetch of the finished wave. No request is held open meanwhile.
       const base = mediaAssetPath(ref, 'detail')
       const poll = async () => {
         if (!current() || !base) return
+        let wait = 700
         try {
           const p = await pullProgress(base.replace(/\/detail$/, '/progress'), job.abort.signal)
-          if (current() && !assets.value[id]?.detail) publish(id, { ...assets.value[id], ref, detailProgress: p })
-        } catch { /* keep the last label */ }
-        if (current()) job.timer = setTimeout(poll, 500)
+          if (!current()) return
+          if (p === 'ready') {
+            const payload = await pull(base, job.abort.signal, MAX_WAVE_BYTES, 20000)
+            const wave = current() && payload.mime === 'application/json'
+              ? normalizeWaveform(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload.bytes)), ref) : null
+            if (wave) { publish(id, { ...assets.value[id], ref, detail: wave, detailProgress: undefined }); return }
+          } else {
+            publish(id, { ...assets.value[id], ref, detailProgress: p })
+            if (p?.phase === 'failed') wait = 5000
+          }
+        } catch { wait = 2000 /* keep the last label */ }
+        if (current()) job.timer = setTimeout(poll, wait)
       }
-      job.timer = setTimeout(poll, 300)
+      job.timer = setTimeout(poll, 200)
+      return
     }
 
     async function load(attempt = 0) {
@@ -116,7 +130,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       let retry = false
       try {
         // The PC downloads and decodes the whole track for the detail wave.
-        const payload = await pull(path, job.abort.signal, kind === 'artwork' ? MAX_ART_BYTES : MAX_WAVE_BYTES, kind === 'detail' ? 120000 : 4500)
+        const payload = await pull(path, job.abort.signal, kind === 'artwork' ? MAX_ART_BYTES : MAX_WAVE_BYTES)
         if (!current()) return
         if (kind === 'artwork') {
           if (!validArtwork(payload.bytes, payload.mime)) return
@@ -129,20 +143,16 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
         } else {
           if (payload.mime !== 'application/json') return
           const wave = normalizeWaveform(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload.bytes)), ref)
-          if (wave) publish(id, kind === 'detail' ? { ...assets.value[id], ref, detail: wave, detailProgress: undefined } : { ...assets.value[id], ref, wave })
+          if (wave) publish(id, { ...assets.value[id], ref, wave })
         }
       } catch {
-        if (kind === 'detail' && current() && attempt >= 1) publish(id, { ...assets.value[id], ref, detailProgress: { phase: 'failed', percent: 0 } })
         if (current() && attempt < 1) {
           retry = true
           await new Promise(resolve => setTimeout(resolve, 750))
           if (current()) void load(attempt + 1)
         }
       } finally {
-        if (!retry) {
-          finish()
-          if (kind === 'detail') { clearTimeout(job.timer); job.timer = undefined }
-        }
+        if (!retry) finish()
       }
     }
     void load()
