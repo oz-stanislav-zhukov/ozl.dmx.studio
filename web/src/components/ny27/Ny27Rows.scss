@@ -1,0 +1,35 @@
+.ny27-row {
+  &__status::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-inline-end: 7px;
+    border-radius: 50%;
+    vertical-align: 1px;
+    background: var(--color-text-muted);
+  }
+  &__status[data-tone='ok']::before { background: var(--color-action-run); }
+  &__status[data-tone='warn'] { color: var(--color-error-text); }
+  &__status[data-tone='warn']::before { background: currentColor; }
+
+  &__actions {
+    display: flex;
+    justify-self: end;
+    gap: 2px;
+
+    .ui-button { width: 30px; padding: 0; justify-content: center; }
+  }
+
+  &__form {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 7px;
+
+    > .ui-input-field { flex: 1 1 14rem; min-width: 0; }
+    .ui-input { width: 100%; user-select: text; }
+    small { flex-basis: 100%; font-size: 11.5px; color: var(--color-text-secondary); }
+  }
+}
