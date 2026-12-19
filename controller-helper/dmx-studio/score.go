@@ -323,23 +323,20 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 		}
 		return
 	}
-	previous := scorePalettes[fr.cue.previousTone][bank^fr.cue.previousReply]
-	current := scorePalettes[fr.cue.tone][bank^fr.cue.reply]
-	rgb := scoreBlendRGB(previous, current, fr.cue.colorMix)
-	warm := math.Min(1, fr.cue.gold*strength*1.4)
+	var rgb [3]float64
+	var white float64
 	if fr.look.section != "" {
-		rgb = fr.response.color(bank)
-		warm = 0
-		if fr.look.soft {
-			tint := unit(.5 + 2*(fr.response.air-fr.response.bass) + fr.response.body - .4)
-			rgb = [3]float64{70 + 131*tint, 156 - 63*tint, 235 - 32*tint}
-		}
+		rgb, white = fr.response.color()
+	} else {
+		previous := scorePalettes[fr.cue.previousTone][bank^fr.cue.previousReply]
+		current := scorePalettes[fr.cue.tone][bank^fr.cue.reply]
+		rgb = scoreBlendRGB(previous, current, fr.cue.colorMix)
+		warm := math.Min(1, fr.cue.gold*strength*1.4)
+		rgb = scoreBlendRGB(rgb, [3]float64{255, 173, 0}, warm)
+		white = (.015 + .085*pulse*strength) * (1 - warm)
 	}
-	rgb = scoreBlendRGB(rgb, [3]float64{255, 173, 0}, warm)
 	for i, key := range [...]string{"red", "green", "blue"} {
 		out[key] = int(clamp255(rgb[i] * num(c[key]) / 255))
 	}
-	white := (.015 + .085*pulse*strength) * (1 - warm)
-
 	out["white"] = int(clamp255(fr.white * white))
 }

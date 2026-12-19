@@ -158,3 +158,35 @@ func TestStudioEnergeticContinuesAfterOpening(t *testing.T) {
 		}
 	}
 }
+
+func TestStudioBEKSingleLens(t *testing.T) {
+	for _, soft := range []bool{true, false} {
+		fr := showFrame{fresh: true, dt: 1 / frameRate, white: 190, style: "energetic"}
+		fr.look = phraseLook{section: "drop"}
+		if soft {
+			fr.look = phraseLook{section: "break", soft: true}
+		}
+		fr.cue.section = fr.look.section
+		seen := map[[4]int]bool{}
+		out := map[string]int{}
+		for i := 0; i < 120*int(frameRate); i++ {
+			fr.cue.onset = !soft && i%8 == 0
+			old := fr.response.hue
+			fr.response.update(&fr, scoreSample(.5, .4, 0))
+			fr.scoreLight(studioAutoControls, out, scoreHead, 0, false)
+			color := [4]int{out["red"], out["green"], out["blue"], out["white"]}
+			if color[0]*color[1]*color[2] != 0 || color[3] > 0 && color[0]+color[1]+color[2] > 0 {
+				t.Fatalf("mixed beam %v", color)
+			}
+			if fr.cue.onset && i > 0 && (fr.response.hue == old || fr.response.mix != 1) {
+				t.Fatal("missed attack")
+			}
+			if fr.response.mix == 1 {
+				seen[color] = true
+			}
+		}
+		if len(seen) != 6 || !seen[[4]int{0, 0, 0, 190}] {
+			t.Fatalf("soft=%t colors=%v", soft, seen)
+		}
+	}
+}

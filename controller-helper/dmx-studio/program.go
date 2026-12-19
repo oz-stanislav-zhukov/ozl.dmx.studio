@@ -49,14 +49,14 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 		if beats < f.perf.look.beats-.1 || beats-f.perf.look.beats > 1 {
 			f.perf.response = liveResponse{}
 		}
+		fr.look = f.perf.look.tick(fr, beats)
+		if fr.style != "energetic" {
+			fr.look = phraseLook{build: fr.look.build}
+		}
 		f.perf.response.update(fr, s)
 		fr.response = f.perf.response
 		if fr.style == "energetic" {
 			fr.director.LaserSide = fr.response.laserSide
-		}
-		fr.look = f.perf.look.tick(fr, beats)
-		if fr.style != "energetic" {
-			fr.look = phraseLook{build: fr.look.build}
 		}
 	} else {
 		f.perf.response = liveResponse{}

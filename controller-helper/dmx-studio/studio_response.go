@@ -15,7 +15,8 @@ type liveResponse struct {
 	leds                                            [8]float64
 	noise                                           rand.PCG
 	event                                           uint64
-	hue, previous                                   int
+	hue, previous, untilWhite                       int
+	colorNoise                                      rand.PCG
 	mix                                             float64
 	mask                                            uint8
 	laserSide                                       int
@@ -25,7 +26,7 @@ func (r *liveResponse) update(fr *showFrame, a audioSnapshot) {
 	dt := math.Min(.1, fr.dt)
 	first := !r.ready
 	if first {
-		*r = liveResponse{ready: true, level: a.Level, bass: a.Bass, body: a.Mid, air: a.High, noise: *rand.NewPCG(1, 7), hue: hueLagoon, previous: hueLagoon, mix: 1}
+		*r = liveResponse{ready: true, level: a.Level, bass: a.Bass, body: a.Mid, air: a.High, noise: *rand.NewPCG(1, 7)}
 	}
 	r.elapsed += dt
 	r.colorAge += dt
@@ -78,35 +79,12 @@ func (r *liveResponse) update(fr *showFrame, a audioSnapshot) {
 		if fr.director.Kick && (r.flux > .055 || a.Bass > r.bass+.055) {
 			r.mask = 255
 		}
-		if first || r.colorAge > .45 && (fr.cue.section == "drop" || r.flux > .025 || r.colorAge > 1.35) {
-			next := int(r.event % uint64(len(studioHuePalettes)))
-			if a.High > r.air+.06 {
-				next = hueLagoon
-			} else if a.Bass > r.bass+.06 {
-				next = hueEmber
-			}
-			if next == r.hue {
-				next = (next + 1 + int((r.event>>12)%4)) % len(studioHuePalettes)
-			}
-			r.previous, r.hue, r.mix, r.colorAge = r.hue, next, 0, 0
-			if first {
-				r.mix = 1
-			}
-		}
 	}
-	fade := .36
-	if fr.cue.section == "drop" {
-		fade = .08
-	}
-	r.mix = unit(r.mix + dt/fade)
+	r.updateHue(fr, first, dt)
 	if fr.director.LaserGate && !r.laser {
 		r.laserSide = int((r.event >> 19) & 1)
 	}
 	r.laser = fr.director.LaserGate
-}
-
-func (r *liveResponse) color(bank int) [3]float64 {
-	return scoreBlendRGB(studioHuePalettes[r.previous][bank], studioHuePalettes[r.hue][bank], smooth01(r.mix))
 }
 
 // Estimated BEK travel in seconds for a direct coarse DMX command.
