@@ -75,7 +75,7 @@
         </div>
         <EngineDeckOverview
           :wave="waveOf(deck.id)?.wave" :position-ms="previewOf(deck) ?? (deck.live ? deck.positionMs : null)"
-          :warning="ending(deck)" :flash="lights?.flash" :interactive="deckLive(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
+          :warning="ending(deck)" :interactive="deckLive(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
         />
       </div>
       <div class="eos__xfader">
