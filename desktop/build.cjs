@@ -88,6 +88,7 @@ async function run() {
       const binary = path.join(folder, binaryName)
       command('go', ['build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w', '-o', binary, './cmd/ozl-dmx-studio'],
         go, { CGO_ENABLED: '0', GOOS: win ? 'windows' : 'darwin', GOARCH: arch === 'x64' ? 'amd64' : arch })
+      const media = win ? [] : [require('./mac-ffmpeg.cjs').stage(arch, folder)]
       if (checkMac) {
         console.log('Verified Darwin Go build for ' + arch + ', ' + fs.statSync(binary).size + ' bytes')
         continue
@@ -102,7 +103,7 @@ async function run() {
         electronVersion: pkg.devDependencies.electron,
         directories: { app: staged, output: out },
         files: ['**/*'], asar: true, npmRebuild: false,
-        extraResources: [{ from: binary, to: 'bridge/' + binaryName },
+        extraResources: [...media, { from: binary, to: 'bridge/' + binaryName },
           { from: path.join(root, 'profiles'), to: 'bridge/profiles', filter: ['*.json'] }],
         electronFuses: { runAsNode: false, enableNodeOptionsEnvironmentVariable: false,
           enableNodeCliInspectArguments: false, onlyLoadAppFromAsar: true,
@@ -113,7 +114,7 @@ async function run() {
         // no Apple credentials are read and no notarization/publishing is attempted.
         mac: { target: 'dmg', category: 'public.app-category.music', identity: '-',
           icon: path.join(__dirname, 'assets', 'icon.png'),
-          hardenedRuntime: false, notarize: false, binaries: ['Contents/Resources/bridge/bridge'] },
+          hardenedRuntime: false, notarize: false, binaries: ['Contents/Resources/bridge/bridge', 'Contents/Resources/ffmpeg/ffmpeg'] },
         publish: null,
       } })
       console.log('Desktop ' + version + ' ' + target + '-' + arch + ':\n' + artifacts.join('\n'))

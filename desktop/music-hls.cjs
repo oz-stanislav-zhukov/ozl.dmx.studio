@@ -55,7 +55,12 @@ async function read(url,budget,signal,fetcher) {
   if(!chunks.length) throw Error('empty')
   return Buffer.concat(chunks)
 }
-function ffmpegPath() {
+function ffmpegPath(platform=process.platform,resources=process.resourcesPath) {
+  if(platform==='darwin' && resources) {
+    const bundled=path.join(resources,'ffmpeg','ffmpeg')
+    if(!existsSync(bundled)) throw Error('ffmpeg')
+    return bundled
+  }
   const exe=process.platform==='win32'?'ffmpeg.exe':'ffmpeg'
   const dirs=[...(process.env.PATH||'').split(path.delimiter),'/opt/homebrew/bin','/usr/local/bin']
   const file=dirs.filter(d=>path.isAbsolute(d)).map(d=>path.join(d,exe)).find(p=>existsSync(p))
@@ -120,4 +125,4 @@ async function collect(url,time,progress,fetcher=fetch) {
     return output
   } finally { clearTimeout(timer);abort.abort() }
 }
-module.exports={manifest,parse,collect}
+module.exports={manifest,parse,collect,ffmpegPath}

@@ -2,6 +2,8 @@
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
+import re
+import subprocess
 
 root = Path(__file__).resolve().parents[1]
 desktop = root / "desktop"
@@ -25,9 +27,15 @@ files.update(web / f for f in (
     "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json"))
 sources = {".vue", ".ts", ".tsx", ".scss", ".css", ".svg", ".json", ".png"}
 files.update(p for p in (web / "src").rglob("*") if p.is_file() and p.suffix in sources)
-for f in ("main.cjs", "bridge.cjs", "policy.cjs", "preload.cjs", "caption.css", "build.cjs", "ny27.cjs", "ny27-now-playing.cjs",
-          "ny27-admin-vault.cjs", "ny27-admin-access.cjs", "ny27-orders.cjs", "ny27-publisher-key.cjs", "NY27-ADMIN-KEY.md", "NY27-ORDERS.md", "package.json", "package-lock.json", "README.md", "assets/icon.png", "assets/icon.ico", "assets/icon.svg"):
-    files.add(desktop / f)
+# Keep this list in sync with the actual Electron staging manifest.
+manifest = (desktop / "build.cjs").read_text(encoding="utf-8").split("const appFiles = [", 1)[1].split("]", 1)[0]
+for name in re.findall(r"'([a-zA-Z0-9_.-]+)'", manifest):
+    files.add(desktop / name)
+for name in ("build.cjs", "mac-ffmpeg.cjs", "NY27-ADMIN-KEY.md", "NY27-ORDERS.md", "package.json", "package-lock.json", "README.md", "assets/icon.png", "assets/icon.ico", "assets/icon.svg"):
+    files.add(desktop / name)
+archives = subprocess.check_output(["node", "mac-ffmpeg.cjs"], cwd=desktop, encoding="utf-8").splitlines()
+if len(archives) != 2:
+    raise ValueError("Missing macOS FFmpeg archives")
 files.update((desktop / "test").glob("*.cjs"))
 files.update((desktop / "test").glob("*.ps1"))
 
@@ -39,6 +47,10 @@ def add(z, name, data, executable=False):
     z.writestr(item, data)
 
 with ZipFile(dest, "w", compression=ZIP_DEFLATED, compresslevel=9) as z:
+    for archive in map(Path, archives):
+        if not re.fullmatch(r"seankit-ffmpeg-darwin-(arm64|x64)-[0-9.]+[.]tgz", archive.name):
+            raise ValueError("Unexpected FFmpeg archive")
+        z.write(archive, "ozl.dmx.studio/desktop/vendor/" + archive.name, compress_type=0)
     for file in sorted(files):
         if file.is_symlink() or not file.resolve().is_relative_to(root):
             raise ValueError("Unexpected source path: " + str(file))
@@ -46,6 +58,7 @@ with ZipFile(dest, "w", compression=ZIP_DEFLATED, compresslevel=9) as z:
         add(z, rel, file.read_bytes(), rel in ("BUILD-MacOS.command", "BUILD-MacOS.sh"))
     add(z, "MAC-START.txt", (
         "ozl.dmx.studio " + version + " — исходники для Mac, не готовое приложение.\n\n"
+        "FFmpeg для Apple Silicon и Intel включён в архив. Устанавливать его отдельно не нужно.\n"
         "Нужны Go 1.26+, Node.js 24.19+, npm и Xcode Command Line Tools.\n"
         "Распакуйте архив. Дважды нажмите BUILD-MacOS.command или в Terminal: bash ./BUILD-MacOS.command\n"
         "По умолчанию собираются два DMG: в desktop/release/macos-arm64/ (Apple Silicon)\n"
