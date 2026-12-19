@@ -4,7 +4,7 @@ import "math"
 
 const (
 	// Floor of the hold. The musical hold is also never shorter than 8 beats
-	// (owner limit for enabled BEKBOES music motion; gear chatter reported).
+	// (limit for enabled BEKBOES music motion).
 	bekHeadHoldSeconds = 3.0
 	bekHeadHoldBeats   = 8.0
 	bekPoseReach       = 30

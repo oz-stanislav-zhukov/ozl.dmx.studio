@@ -127,7 +127,7 @@ const en: typeof ru = {
     readyClock: 'Clock',
     console: 'EngineX Console',
     consoleHint: 'Opens the built-in EngineX console via the local SSH address. Your own access code from the deck screen is required.',
-    bekParked: 'BEKBOES DW-8BLL 18CH: motors are parked, movement is off. Enable movement in the fixture inspector after physically validating the mechanism.',
+    bekParked: 'BEKBOES DW-8BLL 18CH: motors are parked, movement is off. You can enable movement in the fixture inspector.',
   },
   ctx: {
     select: 'Select',

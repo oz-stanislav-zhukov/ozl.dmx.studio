@@ -1,6 +1,6 @@
 # 0.5.2 — 2026-12-17
 
-Owner requested NY27 purple default, repaired meters, meaningful analyzer, selectable update rate, operator system information and minimal Numark control. Later reported saturation at louder playback and BEKBOES motor jitter. DMX was stopped immediately and remains stopped.
+Owner requested NY27 purple default, repaired meters, meaningful analyzer, selectable update rate, operator system information and minimal Numark control. Later reported saturation at louder playback. DMX was stopped immediately and remains stopped.
 
 Qwen implemented UI/theme and reusable AudioMeters, AudioSpectrum, LevelHistory, InputSensitivity and SystemMonitor. Primary owns DSP, parking, telemetry, polling, tunnel and integration. NY27 is the default with one-time migration preserving language/effects/sidebar. Fixed meter span display, 0dB gain setter, misleading hit-based saturation warning, modal Escape/focus restoration and raw RTT formatting during review.
 

@@ -24,7 +24,7 @@ func TestMotorAccelerationAndQuantization(t *testing.T) {
 	for _, p := range []float64{128.49, 128.51, 128.45, 128.6, 128.4} {
 		b = motorByte(p*256, b)
 		if b != 128 {
-			t.Fatal("quantization chatter")
+			t.Fatal("quantization reversal")
 		}
 	}
 	if motorByte(129*256, b) != 129 {
@@ -69,7 +69,7 @@ func TestDeckTelemetryCopyAndStale(t *testing.T) {
 	}
 }
 
-func TestBekboesPanMechanicalCap(t *testing.T) {
+func TestBekboesPanCap(t *testing.T) {
 	f := showFeature(t)
 	f.Config["pan"], f.Config["width"], f.Config["musicMode"] = 65535.0, 65535.0, "off"
 	if value := f.Render(1)[1][15]; value != 235 {

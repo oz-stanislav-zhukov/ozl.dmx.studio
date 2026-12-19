@@ -69,7 +69,7 @@ func parseProfiles(raw any) (map[string][]profileChannel, error) {
 					return nil, modkit.Bad("profile %s: max requires an integer 0..255", name)
 				}
 			}
-			// Owner reports a mechanical stop near the upper pan endpoint.
+			// BEKBOES pan is limited to 235.
 			// Keep the canonical BEKBOES pan cap even for older imported profiles.
 			if name == "BEKBOES DW-8BLL 18CH" && len(out[name]) == 0 {
 				maximum = min(maximum, 235)

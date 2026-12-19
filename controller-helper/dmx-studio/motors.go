@@ -4,7 +4,7 @@ import "math"
 
 // Smooth position commands independently from audio envelopes: hits may change
 // brightness, but must never reverse motors by changing their travel amplitude.
-// Limit acceleration as well as velocity, and suppress quantization chatter on
+// Limit acceleration as well as velocity, and suppress quantization reversals on
 // 8-bit fixtures without dropping fine-channel precision for other profiles.
 func motorStep(position, velocity, target, speed, dt float64) (float64, float64) {
 	if dt <= 0 {
@@ -40,7 +40,7 @@ func (f *Feature) fineMotorSources(profile string) (pan, tilt bool) {
 	return
 }
 
-// A fixture reported gear chatter even in its own onboard program. Lighting
+// Parked axes hold their stored positions while movement is off. Lighting
 // remains usable with its axes parked; movement requires an explicit opt-in.
 func (f *Feature) parkBekboes(fx map[string]any, values map[string]int) map[string]int {
 	if pyStr(fx["profile"]) != "BEKBOES DW-8BLL 18CH" {

@@ -54,7 +54,7 @@ Verification records and acceptance limits: `QA/verification.md` and the per-ver
 - **Overview** as the default screen with both decks, real master mix indicators, and live status; stale data is shown as unknown, never fabricated
 - Rail-only navigation, Ctrl+B toggles the fixture sidebar, inspector inside the fixtures page
 - BEKBOES pan (global channel 16) is capped at 235 in DMX; the fixture's built-in standalone program is not affected by this cap
-- Motor acceleration limiting and 8-bit jitter suppression; motors are parked by default and must be enabled explicitly in the fixture inspector
+- Motor acceleration limiting and 8-bit smoothing; motors are parked by default and must be enabled explicitly in the fixture inspector
 - 16-band real-time spectrum analysis and a 24-second loudness history; analysis gain adjustable from -40 to +18 dB (does not change music volume)
 - Operator panel: CPU, load, memory, temperature, free disk, uptime, player model and EngineX version
 - Poll interval setting 100-1000 ms (default 200 ms, limited by actual RTT)

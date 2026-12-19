@@ -80,7 +80,7 @@ export const guideEn: GuideMessages = {
       rows: [
         { label: 'Profile, universe and address', text: 'The profile maps channels for the exact mode on the fixture. The universe selects the route; the address is the first channel. Channel ranges must not overlap within a universe.' },
         { label: 'Known patch example', text: 'LED Mini Spider 15CH at A001 uses channels 1-15. BEKBOES DW-8BLL 18CH at A016 uses 16-33. Use those values only if they match your fixture displays and route.' },
-        { label: 'BEKBOES motor park', text: 'Select the fixture in Fixtures. Leave Allow motor movement off until you physically check the mechanism. Off holds the parked positions instead of following the scene. The helper also limits BEKBOES pan; its standalone mode is not covered.' },
+        { label: 'BEKBOES motor park', text: 'Select the fixture in Fixtures. Allow motor movement turns movement on. Off holds the parked positions instead of following the scene. The helper also limits BEKBOES pan; its standalone mode is not covered.' },
         { label: 'Width, height and speed', text: 'In Console, width and height limit how far the pattern moves. Speed is the cycle length in beats: more beats means slower movement. These are show limits, not a physical safety check.' },
       ],
       note: 'Blackout before changing routes, patch or channel maps. Apply does not discover or move a stopped fixture to test it.',
@@ -164,7 +164,7 @@ export const guideRu: GuideMessages = {
       rows: [
         { label: 'Профиль, юниверс и адрес', text: 'Профиль задаёт карту каналов для конкретного режима прибора. Юниверс выбирает линию, адрес задаёт первый канал. В одном юниверсе диапазоны не должны пересекаться.' },
         { label: 'Пример патча', text: 'LED Mini Spider 15CH на A001 занимает каналы 1-15. BEKBOES DW-8BLL 18CH на A016 занимает 16-33. Используйте эти адреса только при совпадении с прибором и маршрутом.' },
-        { label: 'Парковка моторов BEKBOES', text: 'Выберите прибор. Не включайте «Разрешить движение моторов» без проверки механизма. При выключенном движении держатся парковочные положения. Хелпер ограничивает Pan; в автономном режиме прибора это не действует.' },
+        { label: 'Парковка моторов BEKBOES', text: 'Выберите прибор. Движение включает «Разрешить движение моторов». При выключенном движении держатся парковочные положения. Хелпер ограничивает Pan; в автономном режиме прибора это не действует.' },
         { label: 'Ширина, высота и скорость', text: 'В «Пульте» ширина и высота ограничивают размах движения. Скорость задана длиной цикла в долях: больше долей, медленнее движение. Эти пределы не заменяют физическую проверку.' },
       ],
       note: 'Перед сменой патча, маршрута или карты каналов остановите выход через Blackout.',
