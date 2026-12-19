@@ -1,47 +1,15 @@
 <template>
-  <details v-if="api" class="ny27-publisher-key">
-    <summary v-ui-interaction>{{ copy.title }}</summary>
-    <div class="ny27-publisher-key__body">
-      <p id="ny27-publisher-key-hint">{{ copy.hint }}</p>
-      <form @submit.prevent="save">
-        <label class="ny27-publisher-key__label" for="ny27-publisher-key">{{ copy.field }}</label>
-        <div class="ny27-publisher-key__row">
-          <span class="ui-input-field">
-            <input
-              id="ny27-publisher-key"
-              ref="field"
-              type="password"
-              class="ui-input"
-              maxlength="160"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-              :disabled="!report?.available || !!working"
-              :aria-invalid="invalid || undefined"
-              aria-describedby="ny27-publisher-key-hint ny27-publisher-key-status"
-              @input="inspect"
-              @paste="paste"
-            />
-          </span>
-          <UIButton type="submit" variant="primary" :busy="working === 'save'" :disabled="!valid || !report?.available || !!working">
-            {{ copy.save }}
-          </UIButton>
-        </div>
-      </form>
-      <p>{{ copy.pauseNote }}</p>
-      <p id="ny27-publisher-key-status" role="status" :data-key-state="report?.code">{{ status }}</p>
-      <UIButton v-if="report?.saved" variant="quiet" :busy="working === 'clear'" :disabled="!!working" @click="clear">
-        {{ copy.clear }}
-      </UIButton>
-    </div>
-  </details>
+  <Ny27KeyRow
+    v-if="api" :title="copy.title" :status="status" :tone="tone" :placeholder="copy.field" :note="copy.pauseNote"
+    :saved="report?.saved === true" :available="report?.available === true" :busy="!!working" :inspect="inspect"
+    @save="key => run('save', () => api!.save(key))" @clear="run('clear', () => api!.clear())"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import UIButton from '../../shared/ui/UIButton.vue'
-import './NowPlayingKeyControl.scss'
+import Ny27KeyRow from './Ny27KeyRow.vue'
 
 type Code = 'idle' | 'saved' | 'removed' | 'environment' | 'invalid-key' | 'storage-unavailable' | 'storage-error' |
   'pause-unconfirmed' | 'restart-required' | 'busy'
@@ -58,118 +26,77 @@ const emit = defineEmits<{ changed: [] }>()
 const { locale } = useI18n()
 const text = {
   ru: {
-    title: 'Ключ публикации NY27',
-    field: 'Ключ публикации',
-    hint: 'Вставь отдельный ключ, настроенный на сервере NY27. Ключи админки заявок и OBS сюда не подходят.',
-    pauseNote: 'При замене или удалении ключа выключаются и «Сейчас играет», и публичная история. Новый ключ применяется после перезапуска Studio.',
-    save: 'Сохранить ключ',
-    clear: 'Удалить с этого ПК',
-    loading: 'Проверяем защищённое хранилище…',
-    working: 'Обновляем локальный ключ…',
-    idle: 'На этом ПК ключ публикации не сохранён.',
-    saved: 'Ключ сохранён на этом ПК. Его примет или отклонит NY27 при первой отправке.',
-    removed: 'Ключ удалён с этого ПК. Публикация выключена.',
-    environment: 'Ключ подан только для этого запуска. Он не сохранён здесь.',
-    'invalid-key': 'Ключ должен содержать от 43 до 128 латинских букв, цифр, знаков «_» или «-».',
+    title: 'Ключ публикации',
+    field: 'Вставь ключ публикации',
+    pauseNote: 'Публикация выключится. Новый ключ заработает после перезапуска Studio.',
+    loading: 'Проверяем…',
+    working: 'Сохраняем…',
+    idle: 'Нет ключа',
+    saved: 'Сохранён',
+    removed: 'Удалён',
+    environment: 'Только на этот запуск',
+    'invalid-key': 'Это не ключ публикации',
     'storage-unavailable': 'Защищённое хранилище Windows недоступно.',
     'storage-error': 'Не удалось изменить защищённое хранилище Windows.',
     'pause-unconfirmed': 'Studio не подтвердила остановку публикации. Ключ не изменён.',
-    'restart-required': 'Ключ сохранён. Перезапусти Studio, затем включи публикацию.',
+    'restart-required': 'Перезапусти Studio и включи публикацию',
     busy: 'Предыдущее действие ещё выполняется.',
   },
   en: {
-    title: 'NY27 publishing key',
-    field: 'Publishing key',
-    hint: 'Paste the separate key provisioned on the NY27 server. The requests admin and OBS keys do not work here.',
-    pauseNote: 'Changing or removing the key turns off both Now playing and public history. Restart Studio to use a new key.',
-    save: 'Save key',
-    clear: 'Remove from this PC',
-    loading: 'Checking protected storage…',
-    working: 'Updating the local key…',
-    idle: 'No publishing key is saved on this PC.',
-    saved: 'The key is saved on this PC. NY27 will accept or reject it on the first update.',
-    removed: 'The key was removed from this PC. Publishing is off.',
-    environment: 'A key was supplied for this launch only. It is not saved here.',
-    'invalid-key': 'Use a publishing key with 43 to 128 ASCII letters, digits, underscores or hyphens.',
+    title: 'Publishing key',
+    field: 'Paste the publishing key',
+    pauseNote: 'Publishing turns off. The new key works after a Studio restart.',
+    loading: 'Checking…',
+    working: 'Saving…',
+    idle: 'No key',
+    saved: 'Saved',
+    removed: 'Removed',
+    environment: 'This launch only',
+    'invalid-key': 'This is not a publishing key',
     'storage-unavailable': 'Windows protected storage is unavailable.',
     'storage-error': 'Could not change Windows protected storage.',
     'pause-unconfirmed': 'Studio could not confirm publishing was stopped. The key was not changed.',
-    'restart-required': 'The key is saved. Restart Studio, then turn publishing on.',
+    'restart-required': 'Restart Studio, then turn publishing on',
     busy: 'An earlier action is still running.',
   },
 } as const
 const copy = computed(() => text[locale.value === 'en' ? 'en' : 'ru'])
-const field = ref<HTMLInputElement>()
-const valid = ref(false)
-const invalid = ref(false)
 const working = ref<'save' | 'clear' | null>(null)
 const report = ref<KeyReport>()
 let mounted = true
 
 const status = computed(() => {
   if (working.value) return copy.value.working
-  if (invalid.value) return copy.value['invalid-key']
-  return copy.value[report.value?.code ?? 'loading']
+  const value = report.value
+  return copy.value[!value ? 'loading' : value.code === 'idle' && value.saved ? 'saved' : value.code]
 })
-function check(raw: string) {
+const tone = computed(() => {
+  const value = report.value
+  if (!value || working.value || value.code === 'removed' || value.code === 'busy') return 'off'
+  if (value.code === 'idle') return value.saved ? 'ok' : 'off'
+  return value.code === 'saved' || value.code === 'environment' ? 'ok' : 'warn'
+})
+
+function inspect(raw: string) {
   const value = raw.trim()
-  return value.length >= 43 && value.length <= 128 && !/[^A-Za-z0-9_-]/.test(value) ? value : null
+  if (!value) return {}
+  return /^[A-Za-z0-9_-]{43,128}$/.test(value) ? { key: value } : { error: copy.value['invalid-key'] }
 }
-function inspect() {
-  const value = field.value?.value ?? ''
-  valid.value = check(value) !== null
-  invalid.value = !!value.trim() && !valid.value
-}
-function paste(event: ClipboardEvent) {
-  const input = field.value
-  if (!input || input.disabled || !event.clipboardData) return
-  event.preventDefault()
-  const raw = event.clipboardData.getData('text/plain')
-  const key = raw.length <= 4096 ? check(raw) : null
-  input.value = key ?? ''
-  valid.value = key !== null
-  invalid.value = !!raw.trim() && !valid.value
-}
-function wipe() {
-  if (field.value) field.value.value = ''
-  valid.value = invalid.value = false
-}
-function fail() {
-  report.value = { saved: report.value?.saved ?? false, available: report.value?.available ?? false, code: 'storage-error' }
-}
-async function save() {
-  const key = check(field.value?.value ?? '')
-  if (!api || !key || !report.value?.available || working.value) return
-  wipe()
-  working.value = 'save'
+async function run(kind: 'save' | 'clear' | null, call: () => Promise<KeyReport>) {
+  if (working.value) return
+  working.value = kind
   try {
-    const value = await api.save(key)
+    const value = await call()
     if (mounted) {
       report.value = value
-      emit('changed')
+      if (kind) emit('changed')
     }
-  } catch { if (mounted) fail() }
-  finally { if (mounted) working.value = null }
+  } catch {
+    if (mounted) report.value = { saved: report.value?.saved ?? false, available: report.value?.available ?? false, code: 'storage-error' }
+  } finally {
+    if (mounted) working.value = null
+  }
 }
-async function clear() {
-  if (!api || working.value) return
-  wipe()
-  working.value = 'clear'
-  try {
-    const value = await api.clear()
-    if (mounted) {
-      report.value = value
-      emit('changed')
-    }
-  } catch { if (mounted) fail() }
-  finally { if (mounted) working.value = null }
-}
-onMounted(async () => {
-  if (!api) return
-  try {
-    const value = await api.get()
-    if (mounted) report.value = value
-  } catch { if (mounted) fail() }
-})
-onBeforeUnmount(() => { mounted = false; wipe() })
+onMounted(() => { if (api) void run(null, () => api.get()) })
+onBeforeUnmount(() => { mounted = false })
 </script>

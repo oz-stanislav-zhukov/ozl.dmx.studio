@@ -282,7 +282,6 @@ const en: typeof ru = {
     laneWave: 'Engine OS lane waveform',
     deckFaders: 'Control faders from Studio',
     deckFadersDesc: 'Crossfader and deck volume can be dragged while deck control is unlocked. The console faders have no motor: touching a console fader afterwards jumps the sound to where it stands. The orange mark shows that position.',
-    ny27Publish: 'Publishing to the site',
     laneWaveDesc: 'Detailed: Studio reads the deck track file into memory, computes the wave on this PC and drops the audio right away. Nothing is written to disk. Simple: Engine library overview only.',
     laneWaveDetail: 'Detailed (mp3 analysed on this PC)',
     laneWaveSimple: 'Simple (Engine overview)',

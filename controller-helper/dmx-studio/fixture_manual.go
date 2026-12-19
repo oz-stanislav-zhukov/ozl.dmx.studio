@@ -52,6 +52,7 @@ type fixtureManualLease struct {
 	motorWritten       map[string]bool
 	fadeLevel          map[string]float64
 	audioResponse      map[string]*manualSourceResponse
+	raw                map[int]int // channel offset -> fader byte
 }
 
 type fixtureManualState struct {
@@ -160,6 +161,7 @@ func strictManualInt(raw any, lo, hi int) (int, bool) {
 
 func (m *fixtureManualLease) release(now float64) {
 	m.positionTarget = nil
+	m.raw = nil
 	m.token, m.owner, m.until = "", "", 0
 	m.fadeProgress, m.last, m.releasing = 0, now, true
 	m.fadeLevel = make(map[string]float64, len(m.level))
@@ -170,7 +172,7 @@ func (m *fixtureManualLease) release(now float64) {
 
 func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, error) {
 	op, _ := req["op"].(string)
-	if op != "takeover" && op != "update" && op != "release" && op != "auto" {
+	if op != "takeover" && op != "update" && op != "release" && op != "auto" && op != "raw" {
 		return nil, modkit.Bad("unknown fixture manual operation")
 	}
 	wantsDeviceMotion := false
@@ -185,6 +187,10 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 		case "values":
 			if op != "update" {
 				return nil, modkit.Bad("only update accepts fixture values")
+			}
+		case "channels":
+			if op != "raw" {
+				return nil, modkit.Bad("only raw accepts fixture channels")
 			}
 		case "axisDrive":
 			mode, ok := req[k].(string)
@@ -293,6 +299,14 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 			reply["mode"] = "music"
 			return reply, nil
 		}
+		if op == "raw" {
+			if err := f.setRawChannels(spec, m, req["channels"], now); err != nil {
+				return nil, err
+			}
+			m.until = now + fixtureLeaseSeconds
+			reply["leaseOwnerId"], reply["leaseMs"] = m.owner, int(fixtureLeaseSeconds*1000)
+			return reply, nil
+		}
 		if edit, exists := req["panelPosition"]; exists {
 			if _, hasValues := req["values"]; hasValues || deviceFrom != nil {
 				return nil, modkit.Bad("panel and ordinary values cannot be combined")
@@ -334,6 +348,9 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 				}
 			}
 		}
+		for field := range check {
+			delete(m.raw, spec.channels[field].index-(key.Address-1))
+		}
 		m.until = now + fixtureLeaseSeconds
 	}
 	reply["leaseOwnerId"], reply["leaseMs"] = m.owner, int(fixtureLeaseSeconds*1000)
@@ -370,6 +387,7 @@ func (f *Feature) fixtureManualStatus(now float64) map[string]any {
 			"fixture": key, "mode": mode, "values": values, "ranges": ranges,
 			"allowed": map[string]bool{"capture": ready && m == nil, "release": mode == "manual", "write": mode == "manual", "motion": motion},
 		}
+		row["channelCaps"], row["channelsHeld"] = f.rawChannelCaps(key), m.rawHeld()
 		if a := f.autoHeadStatus(spec, signature, now); len(a) != 0 { row["autoHead"] = a }
 		if p := f.panelStatus(fx, now); len(p) != 0 { row["panelAxes"] = p }
 		row["motionPolicy"] = f.studioMotionReport(fx, spec, mode)
@@ -387,5 +405,5 @@ func (f *Feature) fixtureManualStatus(now float64) map[string]any {
 		}
 		rows = append(rows, row)
 	}
-	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1}
+	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1}
 }

@@ -10,11 +10,12 @@ type UnknownRow = Record<string, unknown>
 type Triplet = Omit<ManualTarget, 'patchRevision'>
 export type FixtureManualWireCommand = {
   action: 'fixture-manual'
-  op: ManualCommand['op']
+  op: ManualCommand['op'] | 'raw'
   patchRevision: string
   fixture: Triplet
   leaseToken?: string
   values?: ManualValues
+  channels?: Record<string, number | null>
   axisStep?: ManualAxisStep
   axisDrive?: 'fixture'
   deviceTarget?: { from: number }
@@ -157,6 +158,9 @@ export function readFixtureManualStatus(raw: unknown, connected: boolean,
         }
       }
       rows.set(id, {
+        channelCaps: report?.rawChannels === 1 && Array.isArray(row.channelCaps) && row.channelCaps.every(v => integer(v, 0, 255))
+          ? row.channelCaps : undefined,
+        channelsHeld: ownedHere && Array.isArray(row.channelsHeld) ? row.channelsHeld.filter(v => integer(v, 1, 512)) : undefined,
         target, fields, transitioning, panelMotion, devicePosition, directHead,
         autoHead: auto && live ? { eligible: auto.eligible === true, enabled: auto.enabled === true } : undefined,
         reviewedPanels: report?.reviewedPanelAxes === 1 && fixture.profile === 'BEKBOES DW-8BLL 18CH' &&

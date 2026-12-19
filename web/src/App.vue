@@ -29,7 +29,6 @@
         <MonitorPanel v-else-if="activePanel === 'monitor'" :selected="selectedFixture" @select="selectedFixture = $event" />
         <ManualFixturesPanel
           v-else-if="activePanel === 'manualfixtures'" :status="show.status" :connected="show.connected"
-          :draft="show.draft" :busy="show.busy" @source="setManualAudioSource"
         />
         <Ny27Panel
           v-else-if="activePanel === 'ny27'" :settings-open="settingsOpen"
@@ -86,11 +85,10 @@ import JsonModal from './components/dialogs/JsonModal.vue'
 import GuideModal from './components/dialogs/GuideModal.vue'
 import UIToastHost, { type ToastItem } from './shared/ui/UIToastHost.vue'
 import { useShowStore } from './stores/show'
-import { fixtureManualKey, type ManualTarget } from './services/manualControl'
-import { canConfigureManualAudio, editManualAudioBinding, type ManualAudioField, type ManualSourceChoice } from './services/manualChannelAudio'
+import { fixtureManualKey } from './services/manualControl'
 import { lightLooksCopy } from './i18n/lightLooks'
-import { useManualStrings } from './i18n/manualFixtures'
 import { useStudioFixtureManual } from './services/studioFixtureManual'
+import { rawFadersKey } from './services/rawFaders'
 import { scopedManualSourceKey } from './services/scopedManualSource'
 import { useAppearanceStore, type LangId } from './stores/appearance'
 
@@ -101,18 +99,9 @@ const { t, locale } = useI18n()
 const show = useShowStore()
 const appearance = useAppearanceStore()
 const manual = useStudioFixtureManual(show)
-const manualCopy = useManualStrings()
 provide(fixtureManualKey, manual)
 provide(scopedManualSourceKey, manual.sources)
-
-function setManualAudioSource(target: ManualTarget, field: ManualAudioField, source: ManualSourceChoice) {
-  if (!show.connected || show.busy || !canConfigureManualAudio(show.status) || show.status?.patchRevision !== target.patchRevision) return
-  const row = manual.fixtures.value.find(item => item.target.universe === target.universe &&
-    item.target.address === target.address && item.target.profile === target.profile)
-  if (row?.fields[field] && !editManualAudioBinding(show.draft, target, field, source)) {
-    show.actionError = manualCopy.value.audioSaveError
-  }
-}
+provide(rawFadersKey, manual.raw)
 
 const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'looks', 'audio', 'monitor', 'manualfixtures', 'ny27']
 

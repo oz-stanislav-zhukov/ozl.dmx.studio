@@ -2,6 +2,7 @@ import { computed, onScopeDispose, shallowReactive, watch } from 'vue'
 import type { useShowStore } from '../stores/show'
 import { validPanelEdit } from './reviewedPanel'
 import { fixtureManualAction, fixtureSourceAction } from './api'
+import { useRawFaders } from './rawFaders'
 import { useScopedManualSource } from './scopedManualSource'
 import {
   allowedManualOp, createFixtureManualControl, isManualHeadAxis, manualAxisStepRequest, manualDeviceTarget, manualTargetKey, manualUpdate,
@@ -242,5 +243,16 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
         !fixture.fields[field] || authority.value?.owners.get(key) !== lease.owner) return null
     return { token: lease.token, owner: lease.owner, source: fixture.audio?.[field]?.source ?? 'manual' }
   }, fixtureSourceAction)
-  return { ...control, sources }
+  const raw = useRawFaders(control, {
+    token: target => {
+      const lease = leases.get(manualTargetKey(target))
+      return lease?.confirmed && lease.expires > performance.now() ? { token: lease.token, owner: lease.owner } : null
+    },
+    send: wire,
+    renewed: (target, ack) => {
+      const lease = leases.get(manualTargetKey(target))
+      if (lease?.owner === ack.owner) recordLease(target, lease.owner, lease.token, ack.leaseMs, true)
+    },
+  })
+  return { ...control, sources, raw }
 }

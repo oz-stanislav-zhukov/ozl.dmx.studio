@@ -16,7 +16,7 @@
     min-width: 0;
 
     &--mode .light-looks__row { grid-template-columns: 138px minmax(0, 1fr) 62px; }
-    &--mode .light-looks__groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); }
+    &--mode .light-looks__groups { columns: 310px; }
   }
 
   &__control {
@@ -50,13 +50,14 @@
   }
 
   &__groups {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
-    align-items: start;
-    gap: 8px;
+    // Columns, not a grid: cards differ in height and must not leave holes.
+    columns: 270px;
+    column-gap: 8px;
   }
 
   &__group {
+    break-inside: avoid;
+    margin-bottom: 8px;
     min-width: 0;
     padding: 9px 12px 10px;
     border-radius: 8px;

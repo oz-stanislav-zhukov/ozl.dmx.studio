@@ -39,7 +39,7 @@
       >
         <header class="settings-workbench__heading">
           <h3>{{ sections.find(section => section.id === active)?.label }}</h3>
-          <p>{{ active === 'ny27' ? ny27AdminCopy.description : t('workbench.' + active) }}</p>
+          <p v-if="active !== 'ny27'">{{ t('workbench.' + active) }}</p>
         </header>
         <template v-if="active === 'appearance'">
           <div class="settings-group">
@@ -168,10 +168,12 @@
         </template>
 
         <template v-if="open && active === 'ny27' && supportsNy27Key">
-          <Ny27AdminKeySettings />
-          <h4 class="settings-workbench__subheading">{{ t('settings.ny27Publish') }}</h4>
-          <NowPlayingControl compact />
-          <NowPlayingControl compact history />
+          <div class="settings-group">
+            <NowPlayingControl ref="nowPlaying" />
+            <NowPlayingControl ref="playHistory" history />
+            <Ny27AdminKeySettings />
+            <NowPlayingKeyControl @changed="nowPlaying?.refresh(); playHistory?.refresh()" />
+          </div>
         </template>
 
         <template v-if="active === 'about'">
@@ -207,6 +209,7 @@ import OutputsPanel from '../outputs/OutputsPanel.vue'
 import ShowProgram from '../audio/ShowProgram.vue'
 import Ny27AdminKeySettings from '../ny27/Ny27AdminKeySettings.vue'
 import NowPlayingControl from '../ny27/NowPlayingControl.vue'
+import NowPlayingKeyControl from '../ny27/NowPlayingKeyControl.vue'
 import { getNy27AdminControl, useNy27AdminSettingsCopy } from '../ny27/ny27AdminSettings'
 import { useAppearanceStore, STUDIO_THEMES, type LangId } from '../../stores/appearance'
 import { useShowStore } from '../../stores/show'
@@ -227,6 +230,8 @@ const show = useShowStore()
 
 const active = ref<SectionId>('appearance')
 const content = ref<HTMLElement>()
+const nowPlaying = ref<InstanceType<typeof NowPlayingControl>>()
+const playHistory = ref<InstanceType<typeof NowPlayingControl>>()
 const visitedConnection = ref(false)
 const connectionSettings = ref<InstanceType<typeof ConnectionSettings>>()
 const discardOpen = ref(false)

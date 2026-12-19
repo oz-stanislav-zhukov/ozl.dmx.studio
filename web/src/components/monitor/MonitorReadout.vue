@@ -1,53 +1,17 @@
 <template>
-  <section class="monitor-readout" :aria-label="t('label')" :data-link="report.link">
-    <dl class="monitor-readout__grid">
-      <div class="monitor-readout__cell" data-reading="audio" :data-tone="audioTone">
-        <dt><UIIcon name="soundwave" :size="13" />{{ t('audio') }}</dt>
+  <dl class="monitor-readout" :aria-label="t('label')" :data-link="report.link">
+    <div v-for="tile in tiles" :key="tile.id" class="monitor-readout__tile" :data-reading="tile.id" :data-tone="tile.tone">
+      <span class="monitor-readout__icon"><UIIcon :name="tile.icon" :size="16" /></span>
+      <div class="monitor-readout__text">
+        <dt>{{ tile.label }}</dt>
         <dd>
-          <strong>{{ audioTitle }}</strong>
-          <span v-if="audioNote">{{ audioNote }}</span>
+          <strong :class="{ 'is-selectable': tile.tone === 'error' }">{{ tile.title }}</strong>
+          <span v-if="tile.note">{{ tile.note }}</span>
         </dd>
       </div>
-      <div class="monitor-readout__cell" data-reading="bpm" :data-tone="tempoTone">
-        <dt><UIIcon name="speedometer2" :size="13" />{{ t('tempo') }}</dt>
-        <dd>
-          <strong>{{ tempoTitle }}</strong>
-          <span v-if="tempoNote">{{ tempoNote }}</span>
-        </dd>
-      </div>
-      <div class="monitor-readout__cell" data-reading="output" :data-tone="outputTone">
-        <dt><UIIcon name="plug" :size="13" />{{ t('output') }}</dt>
-        <dd>
-          <strong>{{ outputTitle }}</strong>
-          <span v-if="outputNote">{{ outputNote }}</span>
-        </dd>
-      </div>
-      <div class="monitor-readout__cell monitor-readout__cause" :data-reason="report.reason" :data-tone="causeTone">
-        <dt><UIIcon :name="causeIcon" :size="13" />{{ t(report.reason === 'trigger' ? 'lastDecision' : 'why') }}</dt>
-        <dd>
-          <strong>{{ causeTitle }}</strong>
-          <span v-if="causeNote">{{ causeNote }}</span>
-        </dd>
-      </div>
-    </dl>
-
-    <details v-if="report.link === 'live'" class="monitor-readout__details">
-      <summary class="studio-monitor__button">
-        <UIIcon name="chevron-down" :size="11" />{{ t('details') }}
-      </summary>
-      <dl class="monitor-readout__facts">
-        <div v-for="item in appliedFacts" :key="item.label">
-          <dt>{{ item.label }}</dt>
-          <dd>{{ item.value }}</dd>
-        </div>
-        <div v-if="helperError" class="monitor-readout__error">
-          <dt>{{ t('helperError') }}</dt>
-          <dd class="is-selectable">{{ helperError }}</dd>
-        </div>
-      </dl>
-      <!--p class="monitor-readout__notice">{{ t('notDelivered') }}</p-->
-    </details>
-  </section>
+      <i v-if="tile.level !== undefined" class="monitor-readout__level" :style="{ '--level': tile.level }" aria-hidden="true" />
+    </div>
+  </dl>
 </template>
 
 <script setup lang="ts">
@@ -59,7 +23,7 @@ import './MonitorReadout.scss'
 
 const props = defineProps<{ report: MonitorReadout }>()
 const { t, locale } = useMonitorReadoutI18n()
-const transport = { artnet: 'Art-Net', sacn: 'sACN', ftdi: 'USB DMX (FTDI)', udmx: 'uDMX' }
+const transport = { artnet: 'Art-Net', sacn: 'sACN', ftdi: 'USB DMX', udmx: 'uDMX' }
 const num = computed(() => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }))
 const linkValue = computed(() => t(props.report.link === 'loading' ? 'loading' : 'unknown'))
 const unitList = (items: readonly number[]) => {
@@ -75,8 +39,9 @@ const audioTitle = computed(() => {
 })
 const audioNote = computed(() => {
   const { input, link } = props.report
-  return link !== 'live' || ['off', 'beatOnly', 'live', 'loading', 'offline'].includes(input.state)
-    ? '' : t('input_' + input.state)
+  if (link !== 'live' || ['off', 'beatOnly', 'live', 'loading', 'offline'].includes(input.state)) return ''
+  if (input.state !== 'signal' && input.state !== 'samples') return t('input_' + input.state)
+  return input.db === null ? t('input_' + input.state) : t('db', { value: Math.round(input.db) })
 })
 const audioTone = computed(() => {
   const state = props.report.input.state
@@ -111,9 +76,8 @@ const outputNote = computed(() => {
   if (link !== 'live') return ''
   if (output.error) return t('outputFault')
   if (output.configured === 0) return t('noOutput')
-  if (output.running === true) return t('sending')
-  if (output.running === false) return t(output.frames.length ? 'preview' : 'noPreview')
-  return ''
+  if (output.running && output.frames.some(f => !f.complete)) return t('partial')
+  return output.protocols.map(p => transport[p]).join(', ')
 })
 const outputTone = computed(() => {
   const { output } = props.report
@@ -123,40 +87,36 @@ const outputTone = computed(() => {
 })
 
 const phase = computed(() => props.report.show.stage ? t('state_' + props.report.show.stage) : '')
-const helperError = computed(() => props.report.output.error ||
-  (props.report.reason === 'inputBusy' || props.report.reason === 'inputUnavailable' ? props.report.input.error : ''))
+// Nothing to fix: the tile simply tells what the show is doing.
+const calm = computed(() => props.report.reason === 'trigger' || (props.report.reason === 'unknown' && !!phase.value))
 const causeTitle = computed(() => {
   const { reason, trigger, output } = props.report
-  if (reason === 'trigger') return trigger ? t('trigger_' + trigger) : ''
+  if (calm.value) return phase.value || (trigger ? t('trigger_' + trigger) : '')
   if (reason === 'outputError') return output.error
   return t('reason_' + reason, { universes: unitList(output.unserved) })
 })
-const causeNote = computed(() => props.report.reason === 'trigger' ? phase.value : t('help_' + props.report.reason))
+const causeNote = computed(() => {
+  const { reason, trigger, input } = props.report
+  if (calm.value) return phase.value && trigger ? t('trigger_' + trigger) : ''
+  return (reason === 'inputBusy' || reason === 'inputUnavailable') && input.error ? input.error : t('help_' + reason)
+})
 const causeTone = computed(() => {
   const { reason } = props.report
   if (reason === 'outputError') return 'error'
   if (reason === 'trigger' || reason === 'preview' || reason === 'unknown' || reason === 'loading') return 'quiet'
   return 'watch'
 })
-const causeIcon = computed(() => props.report.reason === 'trigger' ? 'lightbulb' : causeTone.value === 'quiet' ? 'info-circle' : 'exclamation-circle')
+const causeIcon = computed(() => calm.value ? 'lightbulb' : causeTone.value === 'quiet' ? 'info-circle' : 'exclamation-circle')
 
-const appliedFacts = computed(() => {
-  const { input, output, mode } = props.report
-  const facts: { label: string; value: string }[] = []
-  if (mode) facts.push({ label: t('appliedMode'), value: t('mode_' + mode) })
-  if (phase.value) facts.push({ label: t('step'), value: phase.value })
-  if (props.report.trigger && props.report.reason !== 'trigger') {
-    facts.push({ label: t('lastDecision'), value: t('trigger_' + props.report.trigger) })
-  }
-  if (input.db !== null) facts.push({ label: t('appliedLevel'), value: t('db', { value: num.value.format(input.db) }) })
-  if (input.gate !== null) facts.push({ label: t('appliedGate'), value: t('db', { value: num.value.format(input.gate) }) })
-  const protocols = output.protocols.map(p => transport[p]).join(', ')
-  const routes = unitList(output.routes ?? [])
-  if (routes || protocols) facts.push({ label: t('routes'), value: [routes, protocols].filter(Boolean).join(' · ') })
-  if (output.frames.length) {
-    const universes = unitList(output.frames.map(f => f.universe))
-    facts.push({ label: t('frame'), value: [universes, t(output.frames.some(f => !f.complete) ? 'partial' : 'full')].join(' · ') })
-  }
-  return facts
+// -72..0 dB, the same scale as the analyzer.
+const level = computed(() => {
+  const { input, link } = props.report
+  return link !== 'live' || input.db === null ? undefined : Math.max(0, Math.min(1, 1 + input.db / 72))
 })
+const tiles = computed(() => [
+  { id: 'audio', icon: 'soundwave', label: t('audio'), title: audioTitle.value, note: audioNote.value, tone: audioTone.value, level: level.value },
+  { id: 'bpm', icon: 'speedometer2', label: t('tempo'), title: tempoTitle.value, note: tempoNote.value, tone: tempoTone.value },
+  { id: 'output', icon: 'plug', label: t('output'), title: outputTitle.value, note: outputNote.value, tone: outputTone.value },
+  { id: 'show', icon: causeIcon.value, label: t(calm.value ? 'show' : 'why'), title: causeTitle.value, note: causeNote.value, tone: causeTone.value },
+])
 </script>

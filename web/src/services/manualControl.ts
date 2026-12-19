@@ -46,6 +46,8 @@ export interface ManualFixtureState {
   target: ManualTarget
   owner: ManualOwner
   transitioning?: boolean
+  channelCaps?: number[] // top byte of every channel; present when direct faders are supported
+  channelsHeld?: number[]
   reviewedPanels?: PanelReport
   panelMotion?: boolean
   fields: Partial<Record<ManualParameter, ManualRange>>
