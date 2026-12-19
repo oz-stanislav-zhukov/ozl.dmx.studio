@@ -54,6 +54,7 @@ type Feature struct {
 	systemAt            time.Time
 	perf                *showEngine
 	overview            overviewHints // Engine track overview, read from Deck Media
+	deckCtl             deckControl   // Studio deck control (play, faders, seek)
 	FlashUntil          float64
 	Running             bool
 	Error               string
@@ -101,6 +102,7 @@ func New(env modkit.Env) (modkit.Feature, error) {
 	go f.audioLoop()
 	go f.systemLoop()
 	go f.overviewLoop()
+	go f.deckCtl.open(f.stop)
 	f.syncMIDIClock(false)
 	return f, nil
 }
@@ -639,7 +641,7 @@ func (f *Feature) statusLocked() map[string]any {
 		director["trigger"] = trigger
 	}
 	clock := f.clockStatusLocked(f.now())
-	return map[string]any{"config": config, "studioAutoV1": studioAutoStatus(f.Config, clock), "patchRevision": f.manual.revision, "fixturePositionRevision": f.fixturePositionRevisionLocked(), "fixtureManualV1": f.fixtureManualStatus(f.now()), "showDirector": director, "system": f.systemStatus(), "decks": decks, "decksAgeMs": age, "deckError": f.deckError, "profiles": f.profileSummary(), "capabilities": map[string]any{"customProfiles": 1, "audioReactive": 1, "lightingShow": 1, "deckTelemetry": 1, "systemMonitor": 1, "audioSpectrum": 1, "motorParking": 1, "showDirector": 1, "fixtureManual": 1, "fixturePosition": 1, "studioAuto": 1}, "audio": f.audio.snapshot(), "running": f.Running, "error": f.Error, "frames": frames,
+	return map[string]any{"config": config, "studioAutoV1": studioAutoStatus(f.Config, clock), "patchRevision": f.manual.revision, "fixturePositionRevision": f.fixturePositionRevisionLocked(), "fixtureManualV1": f.fixtureManualStatus(f.now()), "showDirector": director, "system": f.systemStatus(), "decks": decks, "decksAgeMs": age, "deckError": f.deckError, "profiles": f.profileSummary(), "capabilities": map[string]any{"customProfiles": 1, "audioReactive": 1, "lightingShow": 1, "deckTelemetry": 1, "systemMonitor": 1, "audioSpectrum": 1, "motorParking": 1, "showDirector": 1, "fixtureManual": 1, "fixturePosition": 1, "studioAuto": 1, "deckControl": 1}, "deckControlV1": f.deckCtl.status(), "audio": f.audio.snapshot(), "running": f.Running, "error": f.Error, "frames": frames,
 		"clock": clock}
 }
 
@@ -657,6 +659,8 @@ func (f *Feature) Action(req map[string]any) (any, error) {
 		return nil, err
 	}
 	switch action {
+	case "deck-control":
+		return f.deckControlAction(req)
 	case "fixture-manual-source":
 		return f.commitManualAudioSource(req, f.now())
 	case "fixture-manual":

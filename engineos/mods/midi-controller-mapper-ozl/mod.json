@@ -1,0 +1,15 @@
+{
+  "id": "midi-controller-mapper",
+  "version": "1.2.0",
+  "author": "EngineX Official",
+  "category": "midi",
+  "name": "Generic MIDI Controller Mapper",
+  "description": "Low-priority (nice 19) ALSA Sequencer helper and on-demand 60 Hz QML bridge (zero polling when disabled) mapping external USB MIDI controllers directly to internal Deck 3/4 in 4-deck mode without switching hardware layers. Includes CDJ-400 continuous velocity jog time-integration (64=stop), tempo slider soft takeover with ▲▼ indicators, and hot-unplug/storm auto-disable. CDJ-400 in standard USB MIDI mode does not accept external MIDI Note/CC LED feedback; status and ▲▼ indicators are shown on screen. Hardware validation pending.",
+  "official": true,
+  "homepage": "https://enginexdj.com/#mods",
+  "license": "GPL-3.0-or-later",
+  "qmlFiles": {
+    "Panel.qml": "EngineXMods/midi-controller-mapper/Panel.qml"
+  },
+  "script": "start.sh"
+}
