@@ -50,6 +50,7 @@ export interface ManualFixtureState {
   channelsHeld?: number[]
   channelsAuto?: number[] // the show can drive these one by one inside Manual
   channelsFollow?: number[]
+  forceable?: boolean // a lease this window does not hold can be taken back
   channelMix?: boolean // keys may play over Auto
   reviewedPanels?: PanelReport
   panelMotion?: boolean
@@ -163,10 +164,13 @@ export function manualDeviceTarget(fixture: ManualFixtureState, values: ManualVa
   return { from: span.value }
 }
 
+export const manualTaken = (fixture: ManualFixtureState) => fixture.owner === 'manual-other' || fixture.owner === 'manual-unknown'
+
 export function allowedManualOp(state: ManualSnapshot | null, fixture: ManualFixtureState, op: ManualOperation): boolean {
   if (state?.capability !== 1 || state.connected !== true || state.running !== true) return false
   if (op === 'auto') return fixture.autoHead?.eligible === true && fixture.transitioning !== true &&
     (fixture.owner === 'manual-self' || fixture.owner === 'music' && !fixture.autoHead.enabled)
+  if (op === 'takeover' && manualTaken(fixture)) return fixture.forceable === true && fixture.transitioning !== true
   if (op === 'takeover') return fixture.owner === 'music' && fixture.transitioning !== true && fixture.allowed.capture === true &&
     (!fixture.devicePosition || fixture.devicePosition.capture || fixture.directHead === true)
   return fixture.owner === 'manual-self' && (op === 'update' ? fixture.allowed.write : fixture.allowed.release) === true

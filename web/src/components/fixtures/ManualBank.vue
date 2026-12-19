@@ -10,7 +10,7 @@
           :aria-pressed="state.autoHead.enabled" :disabled="!allowed('auto')" :aria-label="copy.axes" @click="run('auto')"
         ><UIIcon name="arrows-move" :size="14" /></button>
         <div class="manual-bank__mode" role="group" :aria-busy="busy">
-          <button type="button" :aria-pressed="state.owner === 'music'" :disabled="busy || !allowed('release')" @click="run('release')">
+          <button type="button" :aria-pressed="state.owner === 'music'" :disabled="busy || !canAuto" @click="toAuto">
             <UIIcon name="music" :size="13" />{{ copy.auto }}
           </button>
           <button type="button" :aria-pressed="state.owner !== 'music'" :disabled="busy || !allowed('takeover')" @click="run('takeover')">
@@ -39,7 +39,7 @@ import UIIcon from '../../shared/ui/UIIcon.vue'
 import ManualFader from './ManualFader.vue'
 import { useManualConsoleStrings } from '../../i18n/manualConsole'
 import { useManualStrings } from '../../i18n/manualFixtures'
-import { allowedManualOp, manualTargetKey, useFixtureManualControl } from '../../services/manualControl'
+import { allowedManualOp, manualTaken, manualTargetKey, useFixtureManualControl } from '../../services/manualControl'
 import { rawFadersKey } from '../../services/rawFaders'
 import { midiKeysKey } from '../../services/midiKeys'
 import { scopedManualSourceKey } from '../../services/scopedManualSource'
@@ -58,7 +58,7 @@ const midi = inject(midiKeysKey, null)
 const state = computed(() => props.bank.state)
 const key = computed(() => state.value ? manualTargetKey(state.value.target) : '')
 const own = computed(() => state.value?.owner === 'manual-self')
-const taken = computed(() => state.value?.owner === 'manual-other' || state.value?.owner === 'manual-unknown')
+const taken = computed(() => !!state.value && manualTaken(state.value) && !state.value.forceable)
 const busy = computed(() => !!control?.pending.get(key.value))
 const ready = computed(() => props.connected && props.running && !!raw && !!state.value?.channelCaps && !taken.value)
 const problem = computed(() => {
@@ -80,6 +80,15 @@ function allowed(op: 'takeover' | 'release' | 'auto') {
 }
 function run(op: 'takeover' | 'release' | 'auto') {
   if (state.value && allowed(op)) void control?.run(state.value.target, op)
+}
+
+// A fixture whose lease got lost is taken back first, then handed to the show.
+const canAuto = computed(() => allowed('release') || !!state.value && manualTaken(state.value) && allowed('takeover'))
+async function toAuto() {
+  const target = state.value?.target
+  if (!target || !canAuto.value) return
+  if (!allowed('release') && !await control?.run(target, 'takeover')) return
+  await control?.run(target, 'release')
 }
 
 // A moved fader stays under the hand until the frame confirms it.

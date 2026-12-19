@@ -179,7 +179,7 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 	if op != "takeover" && op != "update" && op != "release" && op != "auto" && op != "raw" && op != "mix" {
 		return nil, modkit.Bad("unknown fixture manual operation")
 	}
-	wantsDeviceMotion := false
+	wantsDeviceMotion, force := false, false
 	var deviceFrom *int
 	for k := range req {
 		switch k {
@@ -202,6 +202,12 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 				return nil, modkit.Bad("device axis drive requires a fresh Manual takeover")
 			}
 			wantsDeviceMotion = true
+		case "force":
+			on, ok := req[k].(bool)
+			if op != "takeover" || !ok {
+				return nil, modkit.Bad("only takeover can be forced")
+			}
+			force = on
 		case "panelPosition":
 			if op != "update" || len(req) != 6 {
 				return nil, modkit.Bad("panel position requires an exclusive update")
@@ -259,7 +265,12 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 		m.release(now)
 	}
 	reply := map[string]any{"applied": true, "fixture": key, "patchRevision": revision, "mode": "manual"}
-	if op == "takeover" {
+	if op == "takeover" && force && m != nil && !m.releasing {
+		// The owner asked for a fixture whose lease was lost or sits in another
+		// window: same state and bytes, new key.
+		m.token, m.owner, m.until = manualNonce(), manualNonce(), now+fixtureLeaseSeconds
+		reply["leaseToken"] = m.token
+	} else if op == "takeover" {
 		if m != nil {
 			return nil, modkit.Bad("fixture is already controlled or returning to its scene")
 		}
@@ -416,5 +427,5 @@ func (f *Feature) fixtureManualStatus(now float64) map[string]any {
 		}
 		rows = append(rows, row)
 	}
-	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1, "channelAuto": 1, "channelMix": 1}
+	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1, "channelAuto": 1, "channelMix": 1, "manualForce": 1}
 }

@@ -6,7 +6,7 @@ import { useMixKeys } from './mixKeys'
 import { useRawFaders } from './rawFaders'
 import { useScopedManualSource } from './scopedManualSource'
 import {
-  allowedManualOp, createFixtureManualControl, isManualHeadAxis, manualAxisStepRequest, manualDeviceTarget, manualTargetKey, manualUpdate,
+  allowedManualOp, createFixtureManualControl, isManualHeadAxis, manualAxisStepRequest, manualDeviceTarget, manualTaken, manualTargetKey, manualUpdate,
   type ManualCommand, type ManualResult, type ManualTarget,
 } from './manualControl'
 import {
@@ -51,9 +51,13 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
   function forgetObsolete() {
     const state = authority.value
     for (const [key, lease] of leases) {
-      if (!show.connected || !state?.snapshot.running || state.revision !== lease.target.patchRevision ||
-          performance.now() >= lease.expires || (lease.confirmed && state.owners.get(key) !== lease.owner)) {
+      // A dropped link says nothing about the lease: the helper still holds it,
+      // and without this key our own fixture would look taken by someone else.
+      if (performance.now() >= lease.expires || show.connected && (!state?.snapshot.running ||
+          state.revision !== lease.target.patchRevision || lease.confirmed && state.owners.get(key) !== lease.owner)) {
         leases.delete(key)
+      } else if (show.connected && !lease.confirmed && !work.has(key) && state?.owners.get(key) === lease.owner) {
+        leases.set(key, { ...lease, confirmed: true })
       }
     }
   }
@@ -82,7 +86,7 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
     finally { requests.delete(controller) }
   }
 
-  function confirmAfterAck(command: ManualCommand, owner?: string): Promise<ManualResult> {
+  function confirmAfterAck(command: ManualCommand, owner?: string, before?: string): Promise<ManualResult> {
     const previous = show.status
     return new Promise(resolve => {
       const key = manualTargetKey(command.target)
@@ -117,7 +121,7 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
               lane.value !== command.panel.target)) return
           }
           finish(success)
-        } else if (actualOwner) {
+        } else if (actualOwner && actualOwner !== before) {
           finish(fail('conflict'))
         }
       }
@@ -152,7 +156,9 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
       patchRevision: command.target.patchRevision, fixture: fixtureTriplet(command.target),
     }
     if (useLease) body.leaseToken = lease!.token
-    if (command.op === 'takeover' && fixture.devicePosition?.capture && !fixture.directHead) body.axisDrive = 'fixture'
+    const before = manualTaken(fixture) ? authority.value?.owners.get(key) : undefined
+    if (command.op === 'takeover' && manualTaken(fixture)) body.force = true
+    else if (command.op === 'takeover' && fixture.devicePosition?.capture && !fixture.directHead) body.axisDrive = 'fixture'
     if (values) body.values = values
     if (panel) body.panelPosition = panel
     if (axisStep) body.axisStep = axisStep
@@ -173,8 +179,11 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
         if (!token) return fail('failed')
         recordLease(command.target, ack.owner, token, ack.leaseMs, command.op === 'update')
       }
-      const result = await confirmAfterAck(command, ack.mode === 'manual' ? ack.owner : lease?.owner)
-      if (!result.ok || command.op === 'release' || command.op === 'auto') leases.delete(key)
+      const result = await confirmAfterAck(command, ack.mode === 'manual' ? ack.owner : lease?.owner, before)
+      if (!result.ok) {
+        // Unanswered is not refused: the next status decides about the lease.
+        if (result.error !== 'offline' && result.error !== 'failed') leases.delete(key)
+      } else if (command.op === 'release' || command.op === 'auto') leases.delete(key)
       else {
         const latest = leases.get(key)
         if (latest) leases.set(key, { ...latest, confirmed: true })
@@ -182,7 +191,7 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
       return result
     } catch (error) {
       const reason = fixtureManualError(error, show.connected)
-      if (reason === 'expired' || reason === 'conflict' || reason === 'offline') leases.delete(key)
+      if (reason === 'expired' || reason === 'conflict') leases.delete(key)
       show.refreshAfterFixtureAction()
       return fail(reason)
     }

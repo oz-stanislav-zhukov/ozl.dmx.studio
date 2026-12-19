@@ -1,5 +1,5 @@
 import { onScopeDispose, type InjectionKey } from 'vue'
-import { allowedManualOp, manualTargetKey, type FixtureManualControl, type ManualTarget } from './manualControl'
+import { allowedManualOp, manualTaken, manualTargetKey, type FixtureManualControl, type ManualTarget } from './manualControl'
 import { readFixtureManualAck, type FixtureManualAck, type FixtureManualWireCommand } from './fixtureManualWire'
 
 // Direct faders. Moving one takes its fixture into Manual and then sends the
@@ -45,7 +45,7 @@ export function useRawFaders(control: FixtureManualControl, access: Access) {
     const fixture = control.fixtures.value.find(f => manualTargetKey(f.target) === key)
     const state = control.snapshot.value
     if (!fixture || !state?.connected || !state.running || document.hidden ||
-        fixture.owner === 'manual-other' || performance.now() - queue.since > WAIT_MS) return drop(key)
+        manualTaken(fixture) && !fixture.forceable || performance.now() - queue.since > WAIT_MS) return drop(key)
     const lease = access.token(queue.target)
     if (fixture.owner !== 'manual-self' || !lease) {
       if (allowedManualOp(state, fixture, 'takeover') && !control.pending.has(key)) {

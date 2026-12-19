@@ -18,6 +18,7 @@ export type FixtureManualWireCommand = {
   channels?: Record<string, number | null | 'auto'>
   axisStep?: ManualAxisStep
   axisDrive?: 'fixture'
+  force?: true
   deviceTarget?: { from: number }
   panelPosition?: PanelEdit
 }
@@ -161,6 +162,7 @@ export function readFixtureManualStatus(raw: unknown, connected: boolean,
         channelCaps: report?.rawChannels === 1 && Array.isArray(row.channelCaps) && row.channelCaps.every(v => integer(v, 0, 255))
           ? row.channelCaps : undefined,
         channelsHeld: ownedHere && Array.isArray(row.channelsHeld) ? row.channelsHeld.filter(v => integer(v, 1, 512)) : undefined,
+        forceable: live && report?.manualForce === 1,
         channelMix: report?.channelMix === 1,
         channelsAuto: report?.channelAuto === 1 && Array.isArray(row.channelsAuto) ? row.channelsAuto.filter(v => integer(v, 1, 512)) : undefined,
         channelsFollow: ownedHere && Array.isArray(row.channelsFollow) ? row.channelsFollow.filter(v => integer(v, 1, 512)) : undefined,
