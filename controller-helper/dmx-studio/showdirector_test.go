@@ -192,7 +192,7 @@ func TestPhraseOpticsStayInDrop(t *testing.T) {
 	f := showFeature(t)
 	f.Running = true
 	c := map[string]any{"showAccent": 1., "showLasers": true, "showYellowStrobe": true, "showYellowSpeed": 201.}
-	fr := showFrame{music: true, fresh: true, director: directorOutput{LaserGate: true, LEDFlashGate: true}}
+	fr := showFrame{music: true, fresh: true, director: directorOutput{LaserGate: true, YellowGate: true}}
 	out := map[string]int{}
 	for _, section := range []string{"break", "groove", "build", "drop"} {
 		fr.cue.section, fr.director.Stage = section, section
@@ -213,5 +213,41 @@ func TestPhraseOpticsStayInDrop(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestYellowKickIndependentOfOtherOptics(t *testing.T) {
+	f := showFeature(t)
+	f.Running = true
+	c := map[string]any{"showAccent": 1., "showYellowStrobe": true, "showYellowSpeed": 201.}
+	var d showDirector
+	out := map[string]int{}
+	count := 0
+	for i := 0; i < 60; i++ {
+		now := float64(i) / frameRate
+		hit := 0.
+		if i == 15 || i == 29 {
+			hit = 1
+		}
+		dir := d.update(directorInput{BPM: 128, Beats: now * 128 / 60, Seconds: now, Level: .66, Bass: .56, Mid: .61, Hit: hit, Fresh: true, Playing: true, Overview: true})
+		fr := showFrame{music: true, fresh: true, director: dir, cue: scoreCue{section: dir.Stage}}
+		f.programAccents(&fr, c, out)
+		if out["yellowStrobe"] != 0 {
+			if i < 29 || i > 34 || out["yellowStrobe"] != 201 {
+				t.Fatal(i, out)
+			}
+			count++
+		}
+		if i == 30 {
+			c["showYellowStrobe"] = false
+			f.programAccents(&fr, c, out)
+			if out["yellowStrobe"] != 0 {
+				t.Fatal("disabled yellow")
+			}
+			c["showYellowStrobe"] = true
+		}
+	}
+	if count != 6 {
+		t.Fatal("expected six yellow frames", count)
 	}
 }

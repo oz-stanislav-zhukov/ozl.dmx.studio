@@ -9,11 +9,11 @@ type directorInput struct {
 	Fresh, Playing                                   bool
 }
 type directorOutput struct {
-	Stage                          string
-	MotionPeriod, ColorMix, Accent float64
-	LEDPattern, LaserSide          int
-	BassRun, Kick                  bool
-	LaserGate, LEDFlashGate        bool
+	Stage                               string
+	MotionPeriod, ColorMix, Accent      float64
+	LEDPattern, LaserSide               int
+	BassRun, Kick                       bool
+	LaserGate, LEDFlashGate, YellowGate bool
 }
 type showDirector struct {
 	runHits                                                                               int
@@ -22,7 +22,7 @@ type showDirector struct {
 	lastSec, lastBeat, fast, slow, riseSince, quietSince, stageBeat, dropUntil, coolUntil float64
 	lastKick, bassBed                                                                     float64
 	dipSince                                                                              float64
-	lastLaser, lastFlash, laserUntil, flashUntil                                          float64
+	lastLaser, lastFlash, laserUntil, flashUntil, yellowUntil                             float64
 	period, color, accent                                                                 float64
 	stage                                                                                 string
 }
@@ -152,10 +152,19 @@ func (d *showDirector) update(in directorInput) directorOutput {
 		if (d.stage == "drop" || d.stage == "build") && in.Seconds-d.lastFlash >= .4 {
 			d.lastFlash = in.Seconds
 			d.flashUntil = in.Seconds + .08
+			if d.stage == "drop" && kick {
+				// The yellow channel selects a hardware strobe speed. Give the
+				// fixture time to pulse without extending the RGB or laser gates.
+				d.yellowUntil = in.Seconds + math.Min(.22, 24/bpm)
+			}
 		}
+	}
+	if d.stage != "drop" {
+		d.yellowUntil = 0
 	}
 	out := directorOutput{BassRun: run, Kick: kick, Stage: d.stage, MotionPeriod: math.Max(8, math.Min(32, d.period)), ColorMix: unit(d.color), Accent: unit(d.accent), LEDPattern: positiveIndex(int(math.Floor(in.Beats/16)), 4), LaserSide: positiveIndex(int(math.Floor(in.Beats/4)), 2)}
 	if audible {
+		out.YellowGate = d.stage == "drop" && in.Seconds < d.yellowUntil
 		out.LaserGate = d.stage == "drop" && in.Seconds < d.laserUntil
 		out.LEDFlashGate = (d.stage == "build" || d.stage == "drop") && in.Seconds < d.flashUntil
 	} else {

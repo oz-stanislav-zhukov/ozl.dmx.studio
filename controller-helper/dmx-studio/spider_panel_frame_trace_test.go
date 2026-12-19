@@ -239,6 +239,18 @@ func TestEnergeticBassFinalBytes(t *testing.T) {
 			t.Fatal("vocal", i, frame[:33])
 		}
 	}
+	yellow := 0
+	for _, frame := range frames {
+		if frame[31] == 201 {
+			yellow++
+		} else if frame[31] != 0 {
+			t.Fatal("wrong A032 speed", frame[31])
+		}
+	}
+	if yellow < 65 || yellow > 110 {
+		t.Fatal("yellow duty", yellow)
+	}
+	t.Log("A032 yellow frames", yellow)
 	lo, hi, _ := minMax(frames, 0)
 	dark, bright, _ := minMax(frames, 4)
 	t.Logf("Spider pan %d..%d LED %d..%d BEK peak/rest frames %d/%d laser R/G %d/%d", lo, hi, dark, bright, peaks, rests, red, green)

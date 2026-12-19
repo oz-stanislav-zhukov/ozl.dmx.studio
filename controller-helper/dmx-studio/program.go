@@ -123,7 +123,7 @@ func (f *Feature) programAccents(fr *showFrame, c map[string]any, out map[string
 			out["laserGreen1"], out["laserGreen2"] = 255, 255
 		}
 	}
-	if armed, _ := c["showYellowStrobe"].(bool); armed && live && fr.director.LEDFlashGate {
+	if armed, _ := c["showYellowStrobe"].(bool); armed && live && fr.director.YellowGate {
 		out["yellowStrobe"] = int(num(c["showYellowSpeed"]))
 	}
 }
