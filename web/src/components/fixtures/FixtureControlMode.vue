@@ -24,6 +24,8 @@
       </button>
     </div>
     <div v-if="fixture.autoHead" class="fixture-control-mode__head">
+      <!-- Wrapper: a disabled button gets no hover, so the tooltip sits on the span. -->
+      <span v-tippy="headHint" class="fixture-control-mode__head-wrap">
       <button
         type="button" class="fixture-control-mode__choice" data-op="head-auto"
         :aria-pressed="headAutoActive"
@@ -33,7 +35,10 @@
       >
         <UIIcon name="arrows-move" :size="13" />{{ copy.headAuto }}
       </button>
-      <small :id="headDescription" class="fixture-control-mode__head-scope">{{ headScope }} · {{ headHint }}</small>
+      </span>
+      <!-- The hint changes with state; inline it made the row jump. It lives in the tooltip. -->
+      <small class="fixture-control-mode__head-scope">{{ headScope }}</small>
+      <span :id="headDescription" class="sr-only">{{ headScope }} · {{ headHint }}</span>
     </div>
     <p class="fixture-control-mode__state" role="status" :data-owner="confirmed ? fixture.owner : undefined">
       <UIIcon :name="pending || fixture.transitioning ? 'hourglass-split' : confirmed ? 'check-circle' : 'plug'" :size="13" />

@@ -39,16 +39,7 @@
               :aria-pressed="mode === 'full'" @click="mode = 'full'"
             >{{ t('full') }}</button>
           </div>
-          <!--ul class="monitor-channels__legend" :aria-label="t('channels')">
-            <li><b>0</b>{{ t('zero') }}</li>
-            <li><b class="monitor-channels__legend-value">1–255</b>{{ t('nonzero') }}</li>
-            <li><b class="monitor-channels__legend-missing">{{ t('noValue') }}</b>{{ t('missing') }}</li>
-          </ul-->
         </div>
-        <!--p class="monitor-channels__note" data-testid="monitor-frame-note">
-          <UIIcon name="info-circle" :size="13" />
-          <span>{{ sourceNote }}<span v-if="frame.received > 0 && frame.received < DMX_SIZE"> {{ t('partialFrame') }}</span></span>
-        </p-->
 
         <div v-if="mode === 'patched' && groups.length" class="monitor-channels__groups">
           <div v-for="group in groups" :key="group.fixture.index" class="monitor-channels__group">
@@ -78,7 +69,7 @@ import UIIcon from '../../shared/ui/UIIcon.vue'
 import UISelect from '../../shared/ui/UISelect.vue'
 import MonitorSlotGrid from './MonitorSlotGrid.vue'
 import { useMonitorI18n } from './monitorStrings'
-import { assignedCells, DMX_SIZE, fixtureRange, universeCells, type MonitorFixture, type MonitorFrame } from './monitorData'
+import { assignedCells, fixtureRange, universeCells, type MonitorFixture, type MonitorFrame } from './monitorData'
 
 const props = defineProps<{
   frame: MonitorFrame
@@ -98,11 +89,6 @@ const universeOptions = computed(() => props.universes.map(id => ({ value: Strin
 const groups = computed(() => props.fixtures.map(fixture => ({ fixture, cells: assignedCells(fixture, props.frame) })))
 const assigned = computed(() => props.fixtures.reduce((count, f) => count + (f.end === null ? 0 : f.end - f.address + 1), 0))
 const fullCells = computed(() => universeCells(props.fixtures, props.frame))
-const sourceNote = computed(() => {
-  if (!props.connected) return t('offlineFrame')
-  if (!props.frame.received) return t('noFrame')
-  return t(props.running ? 'helperFrame' : 'previewFrame')
-})
 
 function switchUniverse(value: string) {
   const id = props.universes.find(candidate => String(candidate) === value)

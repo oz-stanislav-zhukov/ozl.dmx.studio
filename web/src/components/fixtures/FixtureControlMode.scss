@@ -42,7 +42,10 @@
     gap: 3px 6px;
   }
 
+  &__head-wrap { display: inline-flex; }
+
   &__head-scope {
+    white-space: nowrap;
     color: var(--color-text-secondary);
     font-size: 11px;
     line-height: 1.2;

@@ -45,7 +45,7 @@
           <dd class="is-selectable">{{ helperError }}</dd>
         </div>
       </dl>
-      <p class="monitor-readout__notice">{{ t('notDelivered') }}</p>
+      <!--p class="monitor-readout__notice">{{ t('notDelivered') }}</p-->
     </details>
   </section>
 </template>

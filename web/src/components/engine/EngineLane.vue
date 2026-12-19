@@ -105,7 +105,10 @@ const marks = computed(() => {
 const paths = computed(() => {
   const d = props.deck
   const env = props.nativeWave
-  if (!env) return null
+  // No fresh deck data (link stalled, e.g. while the console analyses a
+  // track): show nothing rather than blowing the whole-track overview up to
+  // lane size; the deck card above still has the small overview.
+  if (!env || !d.live) return null
   if (!zoomed.value) return wholeOverview.value ? shape(env, 0, env.duration) : null
   const time = pos.value! / 1000, width = span * d.msPerBeat! / 1000
   // Prefer the detailed wave decoded from the track; the coarse overview
