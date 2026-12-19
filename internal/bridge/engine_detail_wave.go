@@ -139,7 +139,7 @@ type countingReader struct {
 	key       string
 	phase     string
 	lastShown float64
-	start     time.Time
+	pace      *downloadPace
 }
 
 func (c *countingReader) Read(p []byte) (int, error) {
@@ -148,12 +148,9 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	}
 	n, err := c.r.Read(p)
 	c.n += int64(n)
-	if c.start.IsZero() {
-		c.start = time.Now()
-	}
-	// Leave room on the link for deck status: never faster than the cap.
-	if ahead := time.Duration(float64(c.n)/detailDownloadRate*float64(time.Second)) - time.Since(c.start); ahead > 0 {
-		time.Sleep(ahead)
+	// Leave room on the link for deck status.
+	if c.pace != nil && n > 0 {
+		time.Sleep(c.pace.wait(n, time.Now()))
 	}
 	if c.total > 0 {
 		if pct := 100 * float64(c.n) / float64(c.total); pct-c.lastShown >= 1 || err != nil {
@@ -202,7 +199,18 @@ func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation
 	ctx, cancel := context.WithTimeout(parent, 15*time.Minute) // 256 MB at the rate cap is ~9 min
 	defer cancel()
 	deck := strconv.Itoa(spec.deck)
-	target := strings.TrimSuffix(at.base, "/") + helperMediaPrefix + deck + "/" + spec.generation + "/audio"
+	base := at.base
+	// The first megabytes fill the SSH window at once whatever the pace, so
+	// the file gets its own link and titles, covers and faders keep theirs.
+	if media.audioLink != nil {
+		if own, closeLink, err := media.audioLink(); err == nil {
+			defer closeLink()
+			if mediaLoopback(own) {
+				base = own
+			}
+		}
+	}
+	target := strings.TrimSuffix(base, "/") + helperMediaPrefix + deck + "/" + spec.generation + "/audio"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, err
@@ -220,7 +228,7 @@ func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation
 		return nil, errors.New("audio unavailable")
 	}
 	setDetailProgress(key, "download", 0)
-	data, err := io.ReadAll(&countingReader{r: io.LimitReader(resp.Body, maxAudioBytes+1), total: resp.ContentLength, key: key, phase: "download"})
+	data, err := io.ReadAll(&countingReader{pace: newDownloadPace(media.lastReadTime, resp.ContentLength), r: io.LimitReader(resp.Body, maxAudioBytes+1), total: resp.ContentLength, key: key, phase: "download"})
 	if err != nil || len(data) == 0 || len(data) > maxAudioBytes {
 		return nil, errors.New("audio size")
 	}

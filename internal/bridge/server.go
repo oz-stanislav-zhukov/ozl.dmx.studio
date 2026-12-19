@@ -16,6 +16,8 @@ type Config struct {
 	Assets                                                               http.Handler
 	ConsoleURL                                                           string
 	MediaEndpoint                                                        func() (string, string, uint64)
+	// AudioLink opens a separate link for one track download (optional).
+	AudioLink func() (base string, closeLink func(), err error)
 	Connection                                                           interface {
 		http.Handler
 		Info() map[string]any
@@ -27,6 +29,7 @@ type Config struct {
 func New(c Config) http.Handler {
 	mux := http.NewServeMux()
 	media := newMediaRelay(c.Client, c.MediaEndpoint)
+	media.audioLink = c.AudioLink
 	mediaHandler := engineMediaHandler(media)
 	presentationScope := newPresentationScope()
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

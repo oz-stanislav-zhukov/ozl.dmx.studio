@@ -19,10 +19,12 @@ const (
 	// Track identity (title/artist/cover/color) is published by the console
 	// about every 1.3 s, so its age routinely reaches ~1.45 s. A new track is a
 	// new generation and replaces the card at once; only the hold is longer.
-	mediaTrackTTL = 10000 * time.Millisecond // mobile internet: RTT up to ~5 s
-	mediaPollOK      = 350 * time.Millisecond
-	mediaPollFail    = 3 * time.Second
-	mediaPollRetry   = 200 * time.Millisecond
+	mediaTrackTTL  = 10000 * time.Millisecond // mobile internet: RTT up to ~5 s
+	mediaPollOK    = 350 * time.Millisecond
+	mediaPollFail  = 3 * time.Second
+	mediaPollRetry = 200 * time.Millisecond
+	// One slow reply while a track downloads is not a lost companion.
+	mediaReadTimeout = 2500 * time.Millisecond
 )
 
 // A revision is tied to the current SSH session and cannot survive a reconnect.
@@ -61,6 +63,8 @@ type mediaRelay struct {
 	next, received time.Time
 	cached         []mediaTrack
 	mixer          *deckMixerFrame
+	audioLink      func() (string, func(), error)
+	readTime       time.Duration // last status read; paces the track download
 }
 
 func newMediaRelay(c *http.Client, endpoint mediaEndpoint) *mediaRelay {
@@ -128,15 +132,18 @@ func (m *mediaRelay) refresh(at mediaLocation) {
 		return
 	}
 	m.pending = false
+	m.readTime = received.Sub(started)
 	if !ok {
-		// Missing companion identity is not permission to display the old
-		// track. Retry isolated read errors promptly but back off when down.
+		// A late or failed read says nothing about the deck, so the last rows
+		// stay and simply age out (mediaTrackTTL). Dropping them here blanked
+		// title, cover and faders during every track download. A successful
+		// read always replaces them; a new session revision clears them.
 		wait := mediaPollFail
 		if m.failures < 2 {
 			m.failures++
 			wait = mediaPollRetry
 		}
-		m.cached, m.mixer, m.next = nil, nil, received.Add(wait)
+		m.next = received.Add(wait)
 		return
 	}
 	m.failures = 0
@@ -144,6 +151,12 @@ func (m *mediaRelay) refresh(at mediaLocation) {
 		*decks[i].AgeMS += float64(received.Sub(started).Milliseconds())
 	}
 	m.cached, m.mixer, m.received, m.next = decks, agedDeckMixer(mixer, received.Sub(started)), received, received.Add(mediaPollOK)
+}
+
+func (m *mediaRelay) lastReadTime() time.Duration {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.readTime
 }
 
 func (m *mediaRelay) readTracks(at mediaLocation) ([]mediaTrack, bool) {
@@ -156,7 +169,7 @@ func (m *mediaRelay) readTracksContext(parent context.Context, at mediaLocation)
 }
 
 func (m *mediaRelay) readMediaAndMixer(parent context.Context, at mediaLocation) ([]mediaTrack, *deckMixerFrame, bool) {
-	ctx, stop := context.WithTimeout(parent, 500*time.Millisecond)
+	ctx, stop := context.WithTimeout(parent, mediaReadTimeout)
 	defer stop()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(at.base, "/")+"/status", nil)
 	if err != nil {
@@ -178,8 +191,8 @@ func (m *mediaRelay) readMediaAndMixer(parent context.Context, at mediaLocation)
 		return nil, nil, false
 	}
 	var envelope struct {
-		Media *mediaSummary    `json:"deckMediaV1"`
-		Mixer json.RawMessage  `json:"deckMixerV1"`
+		Media *mediaSummary   `json:"deckMediaV1"`
+		Mixer json.RawMessage `json:"deckMixerV1"`
 	}
 	if json.Unmarshal(data, &envelope) != nil || envelope.Media == nil || len(envelope.Media.Tracks) > 16 {
 		return nil, nil, false

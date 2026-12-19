@@ -6,7 +6,10 @@ import type { HelperStatus } from './types'
 const ttl = 1500
 // A single late/missing status (tens of ms) must not flash the card or the
 // "Snapshot" badge. The badge appears only once data is this old.
-const staleGrace = 700
+const staleGrace = 2500
+// A busy link (track download, phone internet) delays status by seconds. The
+// last reading stays on screen, frozen, for this long instead of blanking.
+const clockHold = 6000
 // Track identity is slow by nature: badge only when it stopped refreshing.
 const mediaStaleGrace = 6000
 const mediaFreshAt = (observedAt: number, now: number) => now >= observedAt && now - observedAt < MEDIA_FRESH_MS
@@ -44,6 +47,7 @@ const emptyDeck = (id: number): EngineDeck => ({
   id, live: false, source: '', sourceId: '', master: false, lead: false, cue: false,
   playing: null, bpm: null, positionMs: null, pitch: null, msPerBeat: null, phase: null, clockOnly: false,
 })
+const heldAt = (observedAt: number, now: number) => now >= observedAt && now - observedAt < clockHold
 const freshAt = (observedAt: number, now: number) => now >= observedAt && now - observedAt < ttl
 const staleAt = (observedAt: number, now: number) => now - observedAt > staleGrace
 
@@ -96,6 +100,7 @@ export class EnginePresentationCache {
   private tracks = new Map<number, Track>()
   private retired = new Map<number, string[]>()
   private lastIdentity = new Map<number, { id: string; at: number | null }>()
+  private lastShown: { view: EnginePresentation; at: number } | undefined
   private lastMixer: { readings: EngineMixerReadings; observedAt: number } | undefined
 
   private reset(epoch: string | null) {
@@ -104,9 +109,22 @@ export class EnginePresentationCache {
     this.retired.clear()
     this.lastIdentity.clear()
     this.lastMixer = undefined
+    this.lastShown = undefined
   }
 
   read(status: HelperStatus | null, connected: boolean, elapsed: number, rtt: number, now: number): EnginePresentation {
+    // A short silence of the link: the same frozen card, marked as a snapshot
+    // once it is old. Nothing is extrapolated and control stays locked.
+    const last = this.lastShown
+    if (!connected && last && status && finite(elapsed) && elapsed >= 0 && finite(now) && heldAt(last.at, now)) {
+      return { ...last.view, stale: staleAt(last.at, now) ? new Set(ids) : last.view.stale, mixerStale: staleAt(last.at, now) }
+    }
+    const view = this.resolve(status, connected, elapsed, rtt, now)
+    if (connected && status && finite(elapsed) && finite(now)) this.lastShown = { view, at: now - Math.max(0, elapsed) }
+    return view
+  }
+
+  private resolve(status: HelperStatus | null, connected: boolean, elapsed: number, rtt: number, now: number): EnginePresentation {
     const age = elapsed + rtt
     const stale = new Set<number>()
     const media: Record<number, EngineMedia> = {}
@@ -141,7 +159,7 @@ export class EnginePresentationCache {
         media[id] = kept.media
         if (mediaStaleAt(kept.seenAt, now)) stale.add(id)
         if (sampled) return sampled.view
-        if (kept.clock && freshAt(kept.clock.observedAt, now)) {
+        if (kept.clock && heldAt(kept.clock.observedAt, now)) {
           if (staleAt(kept.clock.observedAt, now)) stale.add(id)
           return kept.clock.view
         }
@@ -189,7 +207,7 @@ export class EnginePresentationCache {
         this.lastIdentity.set(id, { id: identity, at: sampled.at })
         return safe
       }
-      if (track.clock && freshAt(track.clock.observedAt, now)) {
+      if (track.clock && heldAt(track.clock.observedAt, now)) {
         if (staleAt(track.clock.observedAt, now)) stale.add(id)
         return track.clock.view // a snapshot: do not extrapolate through the gap
       }
@@ -202,12 +220,12 @@ export class EnginePresentationCache {
     if (mixer.ch1 !== null || mixer.ch2 !== null || mixer.crossfader !== null || mixer.crossfaderEnabled !== null) {
       const reported = rawMixer?.ageMs
       if (finite(reported)) this.lastMixer = { readings: mixer, observedAt: now - reported - age }
-    } else if (epoch && rawMixer === null && object(doc?.engine)?.deckMixer === undefined &&
-        this.lastMixer && freshAt(this.lastMixer.observedAt, now)) {
+    } else if (epoch && (object(doc?.engine)?.deckMixer === undefined || rawMixer?.source === 'nh10-planck') &&
+        this.lastMixer && heldAt(this.lastMixer.observedAt, now)) {
       // Mixer belongs to the endpoint, not a track. Show only the last
       // physical positions during a very short same-endpoint interruption.
       mixer = { ...this.lastMixer.readings, crossfaderEnabled: null }
-      mixerStale = true
+      mixerStale = staleAt(this.lastMixer.observedAt, now)
     } else {
       this.lastMixer = undefined
     }

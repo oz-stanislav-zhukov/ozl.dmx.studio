@@ -77,7 +77,8 @@ func TestPresentationSeparatesCompanionIdentityFromClockAndTransportEpoch(t *tes
 	}
 
 	mode.Store(1)
-	gap := waitPresentation(t, h, 0, time.Second)
+	time.Sleep(2 * mediaPollOK)
+	gap := waitPresentation(t, h, 1, time.Second) // the last row ages instead of blanking
 	if gap.Visible.Epoch != old.Visible.Epoch || gap.DeckMedia != nil {
 		t.Fatal("temporary companion failure invented a new epoch or stale clock generation")
 	}

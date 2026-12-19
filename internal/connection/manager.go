@@ -27,6 +27,7 @@ type Manager struct {
 	active                 *Config
 	session                *tunnel.Session
 	mediaSession           *tunnel.Session
+	audioSession           *tunnel.Session // one track download at a time
 	mediaPort              int
 	mediaRevision          uint64
 	connected, closed      bool
@@ -200,11 +201,14 @@ func (m *Manager) Reconnect() error {
 func (m *Manager) Close() {
 	m.mu.Lock()
 	m.closed = true
-	s, media := m.session, m.mediaSession
-	m.mediaSession = nil
+	s, media, audio := m.session, m.mediaSession, m.audioSession
+	m.mediaSession, m.audioSession = nil, nil
 	m.mediaRevision++
 	m.connected = false
 	m.mu.Unlock()
+	if audio != nil {
+		audio.Close()
+	}
 	if media != nil {
 		media.Close()
 	}

@@ -31,7 +31,7 @@
           :loading="initialLoading || loadingArtwork(deck.id)" :musical-key="media[deck.id]?.key" :title="media[deck.id]?.title"
         />
         <button
-          v-if="controlLive && deck.live" type="button" class="eos__cover-play"
+          v-if="deckLive(deck)" type="button" class="eos__cover-play"
           :class="{ 'eos__cover-play--busy': deckBusy.has('play:' + deck.id) }"
           :aria-label="t('engine.playPause', { n: deck.id })" v-ui-interaction
           @click="sendDeck('play', deck.id)"
@@ -74,7 +74,7 @@
         </div>
         <EngineDeckOverview
           :wave="waveOf(deck.id)?.wave" :position-ms="previewOf(deck) ?? (deck.live ? deck.positionMs : null)"
-          :interactive="controlLive && deck.live" @seek="(ms, done) => seek(deck.id, ms, done)"
+          :interactive="deckLive(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
         />
       </div>
       <div class="eos__xfader">
@@ -99,7 +99,7 @@
 
     <section class="eos__waves">
       <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" :detail-progress="waveOf(deck.id)?.detailProgress"
-        :interactive="controlLive && deck.live" :preview-ms="previewOf(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
+        :interactive="deckLive(deck)" :preview-ms="previewOf(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
       />
     </section>
 
@@ -107,7 +107,7 @@
       <div class="eos__mix-head">
         <span class="eos__mix-title">{{ t('engine.masterMix') }}</span>
       </div>
-      <div v-if="audio" class="eos__mix-bars">
+      <div v-if="audio || audioSeen" class="eos__mix-bars">
         <div v-for="row in mixRows" :key="row.key" class="eos__mix-row">
           <span class="eos__mix-label">{{ t(row.label) }}</span>
           <span
@@ -175,7 +175,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useShowStore } from '../../stores/show'
 import { positionText, type EngineDeck } from '../../services/engineTelemetry'
@@ -194,6 +194,9 @@ import { deckBusy, deckControlError, deckControlUnlocked, deckFadersEnabled, sen
 const show = useShowStore()
 const { t } = useI18n()
 const audio = computed(() => show.connected && show.audioView?.available && show.audioView.state !== 'stale' ? show.audioView : null)
+// Keep the meter rows in place (empty, no values) through a short link gap.
+const audioSeen = ref(false)
+watch(audio, value => { if (value) audioSeen.value = true }, { immediate: true })
 
 const system = computed(() => engineSystem(show.status?.system, show.connected, show.statusElapsedMs))
 function reading(id: string, icon: string, value: number | null, label: string) {
@@ -258,6 +261,8 @@ function waveOf(id: number) {
 // the tab unlocked; faders additionally need the opt-in setting.
 const controlReady = computed(() => show.connected && !!show.status?.capabilities?.deckControl && !!show.status?.deckControlV1?.available)
 const controlLive = computed(() => controlReady.value && deckControlUnlocked.value)
+// A held snapshot is for reading only.
+const deckLive = (deck: EngineDeck) => controlLive.value && deck.live && !presentation.value.stale.has(deck.id)
 const fadersLive = computed(() => controlLive.value && deckFadersEnabled.value)
 const controlProblem = computed(() => deckControlError.value || show.status?.deckControlV1?.seekError || '')
 const lockLabel = computed(() => {

@@ -25,7 +25,7 @@ func presentationEpoch(scope string, at mediaLocation) string {
 // This second view is for Studio only. The existing deckMediaV1 remains
 // clock-correlated for other consumers. The optional companion can positively
 // identify a deck's current native generation when the separate clock
-// briefly stalls. Never carry a generation through a failed companion read.
+// briefly stalls. Rows carry their real age and expire after mediaTrackTTL.
 func mergeDeckPresentation(body []byte, scope string, at mediaLocation, tracks []mediaTrack) []byte {
 	var root map[string]json.RawMessage
 	if len(body) > statusResponseLimit || json.Unmarshal(body, &root) != nil || root == nil {

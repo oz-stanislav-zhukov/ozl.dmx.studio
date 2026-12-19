@@ -238,6 +238,36 @@ func TestMergeMediaRequiresActualFreshMatchingDeck(t *testing.T) {
 	}
 }
 
+func TestSlowOrFailedReadKeepsDeckCard(t *testing.T) {
+	dmx := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { jsonFixture(w, clockFixture) }))
+	defer dmx.Close()
+	var broken atomic.Bool
+	var failed atomic.Int32
+	companion := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if broken.Load() {
+			failed.Add(1)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		time.Sleep(700 * time.Millisecond) // slower than the old 500 ms limit
+		jsonFixture(w, reportFixture)
+	}))
+	defer companion.Close()
+	c := testConfig(dmx)
+	c.MediaEndpoint = func() (string, string, uint64) { return companion.URL, "127.0.0.1:17846", 1 }
+	h := New(c)
+	waitMedia(t, h, "a_R2")
+	broken.Store(true)
+	for until := time.Now().Add(3 * time.Second); failed.Load() < 2; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatal("companion was not retried")
+		}
+		if !strings.Contains(requestMedia(h, "GET", "/api/status", nil).Body.String(), "a_R2") {
+			t.Fatal("a failed read blanked the deck card")
+		}
+	}
+}
+
 func TestMediaCacheDoesNotSurviveConnectionRevision(t *testing.T) {
 	doneCover := pngFixture(t)
 	dmx := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { jsonFixture(w, clockFixture) }))

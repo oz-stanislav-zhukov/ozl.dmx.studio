@@ -20,13 +20,13 @@ test('same independent native generation preserves bounded confirmed fields with
   const first = c.read(status(), true, 0, 0, 500)
   const blank = media(1, 'g1', { title: null, key: '', waveform: undefined, artwork: undefined, deckColor: '' })
   const snapshot = status([deck(1, { stale: true }), deck(2, { at: 40, positionMs: 5000 })], [blank, media(2)])
-  const gap = c.read(snapshot, true, 0, 0, 1300) // clock held 800 ms: snapshot
+  const gap = c.read(snapshot, true, 0, 0, 3100) // clock held 2.6 s: snapshot
   assert.deepEqual(gap.media[1], first.media[1])
   assert.equal(gap.decks[0].positionMs, first.decks[0].positionMs)
   assert(gap.stale.has(1))
   assert.equal(gap.stale.has(2), false)
   assert.equal(gap.decks[1].positionMs, 5000)
-  const repeat = c.read(snapshot, true, 20, 0, 1600)
+  const repeat = c.read(snapshot, true, 20, 0, 3400)
   assert.equal(repeat.decks[0].positionMs, first.decks[0].positionMs)
   const expired = c.read(snapshot, true, 0, 0, 10501) // track identity hold is 10 s (mobile RTT)
   assert.equal(expired.media[1].title, null)
@@ -73,7 +73,7 @@ test('legacy clock defaults and duplicate/wrong-source media cannot introduce a 
 
   const valid = c.read(status(), true, 0, 0, 600)
   const fallback = c.read(status([deck(1, { at: 39, currentBpm: 0, playing: false }), deck(2)]), true, 0, 0, 1400)
-  assert(fallback.stale.has(1))
+  assert.equal(fallback.stale.has(1), false, 'a short gap does not flash the badge')
   assert.equal(fallback.decks[0].bpm, valid.decks[0].bpm)
   assert.equal(fallback.decks[0].playing, false)
 })
@@ -83,7 +83,7 @@ test('endpoint epoch clears timing, cached artwork flags and mixer fallback even
   c.read(status(), true, 0, 0, 500)
   const oldMissingMix = c.read(status(undefined, undefined, { engine: undefined }), true, 0, 0, 550)
   assert.equal(oldMissingMix.mixer.ch1, .62)
-  assert(oldMissingMix.mixerStale)
+  assert.equal(oldMissingMix.mixerStale, false)
   assert.equal(oldMissingMix.mixer.crossfaderEnabled, null)
   const switched = c.read(status([deck(1, { stale: true })], [], {
     deckPresentationV1: { epoch: 'b'.repeat(32) + ':2', decks: [media(1, 'g1', { title: null, artwork: undefined })] }, engine: undefined,
@@ -92,7 +92,10 @@ test('endpoint epoch clears timing, cached artwork flags and mixer fallback even
   assert.equal(switched.media[1].artwork, false)
   assert.equal(switched.decks[0].live, false)
   assert.equal(switched.mixer.ch1, null)
-  const disconnected = c.read(status(), false, 0, 0, 650)
+  const blink = c.read(status(), false, 1600, 0, 2200)
+  assert.equal(blink.media[1].generation, 'g1', 'a short link silence keeps the card')
+  assert.equal(c.read(status(), false, 3600, 0, 4200).stale.has(1), true)
+  const disconnected = c.read(status(), false, 6100, 0, 6700)
   assert.deepEqual(disconnected.media, {})
   assert.equal(disconnected.mixer.crossfader, null)
 })
@@ -102,7 +105,7 @@ test('stale transport, forged producer and failed link never refresh a previous 
   c.read(status(), true, 0, 0, 1000)
   const noMix = { engine: { deckMixer: { source: 'audio', ch1: 1, ageMs: 0 } } }
   assert.equal(c.read(status(undefined, undefined, noMix), true, 0, 0, 1300).mixer.ch1, null)
-  const late = c.read(status(), true, 800, 800, 2100)
+  const late = c.read(status(), true, 3200, 800, 4500)
   assert(late.stale.has(1), 'a late transport may only show the held card as a snapshot')
   assert.equal(c.read(status(), true, 10600, 10600, 11400).media[1], undefined, 'too-late transport never refreshes the hold (last fresh at 1300)')
   assert.equal(c.read(status(), true, -1, 0, 1900).decks[0].live, false)
@@ -143,4 +146,18 @@ test('a different track during the gap replaces the held card immediately', () =
   const swapped = c.read(status([deck(1, { at: 50 }), deck(2)], [media(1, 'new', { title: 'Other' }), media(2)]), true, 0, 0, 580)
   assert.equal(swapped.media[1].title, 'Other')
   assert.equal(swapped.media[1].generation, 'new')
+})
+
+test('owner report: a busy link during a track download never blanks the deck', () => {
+  const c = new EnginePresentationCache()
+  const first = c.read(status(), true, 0, 100, 1000)
+  const slow = c.read(status(), true, 900, 1234, 3000) // RTT 1234 ms as on the screenshot
+  const gap = c.read(status(), false, 1700, 1234, 3800)
+  for (const view of [slow, gap]) {
+    assert.equal(view.media[1].title, 'Track 1')
+    assert.equal(view.media[1].deckColor, first.media[1].deckColor)
+    assert.equal(view.decks[0].live, true)
+    assert.equal(view.decks[0].bpm, 120)
+    assert.equal(view.mixer.crossfader, .5)
+  }
 })
