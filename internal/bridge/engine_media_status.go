@@ -191,8 +191,9 @@ func (m *mediaRelay) readMediaAndMixer(parent context.Context, at mediaLocation)
 		return nil, nil, false
 	}
 	var envelope struct {
-		Media *mediaSummary   `json:"deckMediaV1"`
-		Mixer json.RawMessage `json:"deckMixerV1"`
+		Media  *mediaSummary   `json:"deckMediaV1"`
+		Mixer  json.RawMessage `json:"deckMixerV1"`
+		Lights json.RawMessage `json:"deckLightsV1"`
 	}
 	if json.Unmarshal(data, &envelope) != nil || envelope.Media == nil || len(envelope.Media.Tracks) > 16 {
 		return nil, nil, false
@@ -220,7 +221,16 @@ func (m *mediaRelay) readMediaAndMixer(parent context.Context, at mediaLocation)
 			clear = append(clear, entry)
 		}
 	}
-	return clear, decodeDeckMixer(envelope.Mixer), true
+	mix := decodeDeckMixer(envelope.Mixer)
+	if mix != nil {
+		// Shares the mixer timestamp. Older companions supply only the faders.
+		mix.Lights = nil
+		var lights deckLights
+		if len(envelope.Lights) > 0 && len(envelope.Lights) <= 256 && json.Unmarshal(envelope.Lights, &lights) == nil {
+			mix.Lights = &lights
+		}
+	}
+	return clear, mix, true
 }
 
 func limitedMediaText(s string, max int) string {

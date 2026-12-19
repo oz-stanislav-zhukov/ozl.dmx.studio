@@ -17,7 +17,7 @@ func TestMixerShowsWithNoTrackWithoutChangingClockAPI(t *testing.T) {
 		if r.Method != "GET" || r.URL.Path != "/status" || r.Host != "127.0.0.1:17846" || r.URL.RawQuery != "" {
 			t.Errorf("unexpected probe request: %s %s", r.Method, r.URL.Path)
 		}
-		jsonFixture(w, mixerReport)
+		jsonFixture(w, strings.TrimSuffix(mixerReport, "}")+`,"deckLightsV1":{"slip1":true,"slip2":false,"warningSeconds":0,"phaseMs":42,"periodMs":1000}}`)
 	})
 	for until := time.Now().Add(2 * time.Second); time.Now().Before(until); time.Sleep(25 * time.Millisecond) {
 		resp := requestMedia(h, "GET", "/api/status", nil)
@@ -32,6 +32,9 @@ func TestMixerShowsWithNoTrackWithoutChangingClockAPI(t *testing.T) {
 		m := got.Engine.DeckMixer
 		if m == nil {
 			continue
+		}
+		if l := m.Lights; l == nil || l.Slip1 == nil || !*l.Slip1 || l.Slip2 == nil || *l.Slip2 || l.WarningSeconds == nil || *l.WarningSeconds != 0 || l.PhaseMS != 42 || l.PeriodMS != 1000 {
+			t.Fatal("missing or incorrect deck lights")
 		}
 		if m.CH1 == nil || *m.CH1 != 0 || m.CH2 == nil || *m.CH2 != .35 || m.Cross == nil || *m.Cross != 1 || m.Enabled == nil || *m.Enabled ||
 			m.AgeMS == nil || *m.AgeMS < 5 || m.Source != "nh10-planck" || got.DecksAgeMS != 20 || got.Running {

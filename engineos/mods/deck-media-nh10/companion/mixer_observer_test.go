@@ -89,3 +89,25 @@ func TestMixerReadDoesNotRequireLoadedTrackOrReuseUnobservedFaders(t *testing.T)
 		t.Fatal("all-null source must clear")
 	}
 }
+
+func TestMixerDeckLightsNegotiation(t *testing.T) {
+	s := newStore(nil)
+	body := `{"version":1,"observedAt":` + strconv.FormatInt(time.Now().UnixMilli(), 10) + `,"ch1":0.1,"lights":{"slip1":true,"slip2":false,"warningSeconds":0,"phaseMs":123,"periodMs":960}}`
+	r := localRequest("POST", publishAddress, "/snapshot-mixer", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.publisher(publishAddress).ServeHTTP(w, r)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"deckLightsV1":true`) {
+		t.Fatal(w.Body.String())
+	}
+	out := httptest.NewRecorder()
+	s.reader(readAddress).ServeHTTP(out, localRequest("GET", readAddress, "/status", nil))
+	for _, field := range []string{`"deckLightsV1"`, `"slip1":true`, `"slip2":false`, `"warningSeconds":0`, `"periodMs":960`} {
+		if !strings.Contains(out.Body.String(), field) {
+			t.Fatal(out.Body.String())
+		}
+	}
+	if strings.Contains(out.Body.String(), `"lights":`) {
+		t.Fatal("unexpected field on legacy mixer wire")
+	}
+}

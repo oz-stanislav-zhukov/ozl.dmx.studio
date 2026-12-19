@@ -8,13 +8,22 @@ import (
 	"time"
 )
 
+type deckLights struct {
+	Slip1          *bool    `json:"slip1,omitempty"`
+	Slip2          *bool    `json:"slip2,omitempty"`
+	WarningSeconds *float64 `json:"warningSeconds,omitempty"`
+	PeriodMS       int      `json:"periodMs,omitempty"`
+	PhaseMS        int      `json:"phaseMs"`
+}
+
 type deckMixerFrame struct {
-	Source  string   `json:"source"`
-	AgeMS   *float64 `json:"ageMs"`
-	CH1     *float64 `json:"ch1"`
-	CH2     *float64 `json:"ch2"`
-	Cross   *float64 `json:"crossfader"`
-	Enabled *bool    `json:"crossfaderEnabled"`
+	Lights  *deckLights `json:"lights,omitempty"`
+	Source  string      `json:"source"`
+	AgeMS   *float64    `json:"ageMs"`
+	CH1     *float64    `json:"ch1"`
+	CH2     *float64    `json:"ch2"`
+	Cross   *float64    `json:"crossfader"`
+	Enabled *bool       `json:"crossfaderEnabled"`
 }
 
 func validMixerPosition(v *float64) bool {

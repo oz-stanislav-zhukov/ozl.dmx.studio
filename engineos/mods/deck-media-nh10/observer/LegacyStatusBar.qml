@@ -40,6 +40,25 @@ AbstractStatusBar {
 
         property var mixerRequest: null
         property bool mixerReported: false
+        property bool deckLightsSupported: false
+
+        // Timestamp the native flash edges locally. Polling a boolean at the
+        // slower desktop status rate can miss every other edge.
+        readonly property bool buttonFlash: {
+            if (!ready || !deckLightsSupported) return false
+            try { return lookup("/Engine/Master/GlobalButtonFlashState").state === true }
+            catch (e) { return false }
+        }
+        property double flashStart: 0
+        property int flashPeriod: 0
+        onButtonFlashChanged: {
+            if (buttonFlash) {
+                const now = Date.now()
+                const period = now - flashStart
+                flashPeriod = period >= 400 && period <= 3000 ? period : 0
+                flashStart = now
+            }
+        }
         readonly property Timer mixerPulse: Timer {
             interval: 350
             repeat: true
@@ -89,6 +108,30 @@ AbstractStatusBar {
             } catch (e) { return null }
         }
 
+        function slipMode(deck) {
+            try {
+                const remote = PlanckGUI.views.performanceViewController.deckController.isRemoteDeck
+                if (remote && remote[deck - 1] === true) return null
+                const bit = translator(deck, "SlipMode").state
+                return typeof bit === "boolean" ? bit : null
+            } catch (e) { return null }
+        }
+
+        function deckLights(now) {
+            const lights = {slip1: slipMode(1), slip2: slipMode(2)}
+            try {
+                const setting = lookup("/Client/Preferences/Profile/Application/TrackEndWarningTime")
+                const sec = parseInt(setting.string, 10) || setting.unnormalized
+                if (typeof sec === "number" && sec >= 0 && sec <= 90) lights.warningSeconds = sec
+            } catch (e) {}
+            const age = now - flashStart
+            if (flashPeriod && age >= 0 && age < flashPeriod * 2) {
+                lights.periodMs = flashPeriod
+                lights.phaseMs = age % flashPeriod
+            }
+            return lights
+        }
+
         function physicalMixerFrame() {
             const values = {version: 1, observedAt: Date.now(), ch1: null, ch2: null,
                 crossfader: null, crossfaderEnabled: null}
@@ -105,6 +148,7 @@ AbstractStatusBar {
                 const mode = lookup("/Engine/Mixer/EnableXfader").state
                 if (typeof mode === "boolean") values.crossfaderEnabled = mode
             } catch (e) {} // Position is not conditional on the optional mode field.
+            if (deckLightsSupported) values.lights = deckLights(values.observedAt)
             return values
         }
 
@@ -130,7 +174,11 @@ AbstractStatusBar {
                     if (xhr.readyState !== XMLHttpRequest.DONE || mixerRequest !== xhr) return
                     mixerRequest = null
                     mixerTimeout.stop()
-                    if (xhr.status === 200) mixerReported = any
+                    if (xhr.status === 200) {
+                        mixerReported = any
+                        try { deckLightsSupported = JSON.parse(xhr.responseText).deckLightsV1 === true }
+                        catch (e) { deckLightsSupported = false }
+                    } else if (xhr.status === 400) deckLightsSupported = false
                 }
                 mixerTimeout.restart()
                 xhr.send(JSON.stringify(sample))
@@ -148,6 +196,7 @@ AbstractStatusBar {
         function deactivate() {
             cancelMixerRequest()
             mixerReported = false
+            deckLightsSupported = false
             if (requestLimit1) requestLimit1.stop()
             if (requestLimit2) requestLimit2.stop()
             cancelRequest(1)

@@ -18,7 +18,16 @@ type mixerValues struct {
 	Enabled *bool    `json:"crossfaderEnabled"`
 }
 
+type deckLights struct {
+	Slip1          *bool    `json:"slip1,omitempty"`
+	Slip2          *bool    `json:"slip2,omitempty"`
+	WarningSeconds *float64 `json:"warningSeconds,omitempty"`
+	PeriodMS       int      `json:"periodMs,omitempty"`
+	PhaseMS        int      `json:"phaseMs"`
+}
+
 type mixerSample struct {
+	Lights *deckLights `json:"lights,omitempty"`
 	mixerValues
 	Version    int   `json:"version"`
 	ObservedAt int64 `json:"observedAt"`
@@ -30,6 +39,7 @@ type mixerState struct {
 }
 
 type mixerStatus struct {
+	Lights *deckLights `json:"-"`
 	mixerValues
 	Source string `json:"source"`
 	AgeMS  int64  `json:"ageMs"`
@@ -71,7 +81,7 @@ func (s *store) mixerRead(now time.Time) *mixerStatus {
 	if age < 0 || age >= mixerFresh || receiptAge < 0 || receiptAge >= mixerFresh {
 		return nil
 	}
-	return &mixerStatus{mixerValues: s.mixer.mixerValues, Source: "nh10-planck", AgeMS: age.Milliseconds()}
+	return &mixerStatus{Lights: s.mixer.Lights, mixerValues: s.mixer.mixerValues, Source: "nh10-planck", AgeMS: age.Milliseconds()}
 }
 
 // Called only from the same loopback/Host/Origin-guarded private publisher as
@@ -88,5 +98,5 @@ func (s *store) publishMixer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid mixer snapshot", http.StatusBadRequest)
 		return
 	}
-	jsonReply(w, map[string]any{"version": 1})
+	jsonReply(w, map[string]any{"version": 1, "deckLightsV1": true})
 }

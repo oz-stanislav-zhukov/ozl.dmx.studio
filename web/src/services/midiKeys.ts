@@ -32,6 +32,26 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
   const pressed = shallowReactive(new Map<string, number>())
   const learning = ref('')
   const inputs = ref(0)
+  // Monitor the physical keys before learning, bindings or sustain change the DMX event.
+  const notes = shallowReactive(new Map<string, { note: number; velocity: number }>())
+  const keyboard = ref('')
+  const firstNote = ref(48)
+  function observe(event: MIDIMessageEvent, status: number, note: number, velocity: number) {
+    const kind = status & 0xf0
+    const port = event.currentTarget as MIDIInput | null
+    const channel = (port?.id ?? '') + ':' + (status & 15) + ':'
+    const id = channel + note
+    if (kind === 0x90 && velocity > 0) {
+      if (note < firstNote.value || note > firstNote.value + 24) {
+        firstNote.value = Math.min(103, Math.max(0, Math.floor((note - (note < firstNote.value ? 0 : 13)) / 12) * 12))
+      }
+      notes.set(id, { note, velocity })
+      if (port?.name) keyboard.value = port.name
+    } else if (kind === 0x80 || kind === 0x90) notes.delete(id)
+    else if (kind === 0xb0 && (note === 120 || note === 123)) {
+      for (const key of notes.keys()) if (key.startsWith(channel)) notes.delete(key)
+    }
+  }
   const slots = new Map<string, Slot>()
   const rest = new Map<string, { value: RawValue; until: number }>()
   const down = new Set<number>()
@@ -106,6 +126,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
 
   function message(event: MIDIMessageEvent) {
     const [status = 0, a = 0, b = 0] = event.data ?? []
+    observe(event, status, a, b)
     const kind = status & 0xf0
     if (kind === 0x90 && b > 0) {
       if (learning.value) {
@@ -134,12 +155,18 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
   function attach() {
     if (!access || disposed) return
     let count = 0
+    let name = ''
     for (const input of access.inputs.values()) {
       if (input.state !== 'connected') continue
       count++
+      if (!name || /LPK.?25/i.test(input.name ?? '')) name = input.name ?? ''
       input.onmidimessage = message
     }
-    if (count < inputs.value) releaseAll()
+    keyboard.value = name
+    if (count < inputs.value) {
+      notes.clear()
+      releaseAll()
+    }
     inputs.value = count
   }
   async function connect() {
@@ -166,7 +193,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
       listeners.add(other)
       return () => { listeners.delete(other) }
     },
-    connect, pressed, learning, ready: computed(() => inputs.value > 0), id,
+    notes, keyboard, firstNote, connect, pressed, learning, ready: computed(() => inputs.value > 0), id,
     note: (slot: string) => keys.get(slot),
     learn(slot: string) { learning.value = learning.value === slot ? '' : slot },
     unbind(slot: string) {

@@ -459,3 +459,17 @@
 .eos__lane--scrub { cursor: grab; touch-action: none; user-select: none; }
 .eos__lane--scrub:active { cursor: grabbing; }
 .eos__deck-lock--error { color: #e0a14a; }
+
+.eos__meta-slip[data-slip="true"] {
+  background: #35ed75;
+  color: #05150c;
+  border-color: #35ed75;
+  font-weight: 700;
+}
+.eos__meta-slip[data-slip="unknown"] { opacity: .55; border-style: dashed; }
+.eos__end-flash { fill: #ff241c; animation: eos-end 1s linear infinite; }
+@keyframes eos-end {
+  0%, 78%, 100% { opacity: 0; }
+  28%, 50% { opacity: .7; }
+}
+[data-ui-motion='reduced'] .eos__end-flash { animation: none; opacity: .46; }

@@ -96,6 +96,9 @@ func (s *store) reader(address string) http.Handler {
 			out := map[string]any{"deckMediaV1": map[string]any{"decks": s.status(now)}}
 			if mix := s.mixerRead(now); mix != nil {
 				out["deckMixerV1"] = mix
+				if mix.Lights != nil {
+					out["deckLightsV1"] = mix.Lights
+				}
 			}
 			jsonReply(w, out)
 			return

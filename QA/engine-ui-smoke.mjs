@@ -67,7 +67,7 @@ try{
    const box=e=>{if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}}
    const select=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
    return {root:box(select('.eos')),rail:box(select('.eos__status')),clock:select('.eos__status-clock')?.textContent,
-     btn:all('.eos__status-btn').map(e=>({pressed:e.getAttribute('aria-pressed'),controls:e.getAttribute('aria-controls'),rect:box(e)})),
+     btn:all('.eos__status-btn[aria-controls]').map(e=>({pressed:e.getAttribute('aria-pressed'),controls:e.getAttribute('aria-controls'),rect:box(e)})),
      readings:all('.eos__status-reading').map(e=>({id:e.dataset.stat,value:e.querySelector('span').textContent,icon:e.querySelector('i').className,iconX:e.querySelector('i').getBoundingClientRect().x,valueX:e.querySelector('span').getBoundingClientRect().x,y:e.getBoundingClientRect().y})),
      timeY:select('.eos__status-clock').getBoundingClientRect().y,
      mix:box(select('.eos__mix')),fx:box(select('.eos__fx')),waves:box(select('.eos__waves')),
@@ -78,8 +78,8 @@ try{
  assert(init.decks.length===2 && init.lanes.every(v=>v.w>=200 && v.h>=50) && (allowEmpty || init.center>=1))
  assert.equal(init.rail.w,56);assert(init.rail.x>=init.waves.right && init.rail.bottom>=init.mix.bottom)
  assert.equal(init.mix.x,init.waves.x);assert.equal(init.mix.right,init.waves.right)
- assert.equal(init.btn.length,1);assert.deepEqual(init.btn.map(b=>b.pressed),['true'])
- assert.deepEqual(init.btn.map(b=>b.controls),['eos-mix'])
+ assert.equal(init.btn.length,2);assert.deepEqual(init.btn.map(b=>b.pressed),['true','false'])
+ assert.deepEqual(init.btn.map(b=>b.controls),['eos-mix','eos-midi'])
  assert(init.btn.every(b=>b.rect.w===30&&b.rect.h===30));assert(init.clock)
  assert(!init.fx);console.log('LIVE RIGHT RAIL',JSON.stringify(init))
  assert.deepEqual(init.readings.map(x=>x.id),['battery','cpu','ram'])
