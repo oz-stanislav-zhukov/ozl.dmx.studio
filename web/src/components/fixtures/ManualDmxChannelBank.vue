@@ -34,14 +34,16 @@
           @input="readSlider(row, $event)"
           @blur="cancel(row)"
         />
-        <input
-          type="number" class="ui-input manual-channel-bank__setpoint"
-          :min="row.range.min" :max="row.range.max" step="1" :value="typed(row)"
-          :disabled="!canMove(row)" :aria-label="copy.setpoint + ': ' + accessible(row)"
-          :title="copy.byteHint(row.range.min, row.range.max)"
-          @input="readNumber(row, $event)" @keydown.enter.prevent="finishNumber(row, $event)"
-          @keydown.esc.prevent="cancel(row, $event.target)" @blur="cancel(row, $event.target)"
-        />
+        <span class="ui-input-field manual-channel-bank__setpoint-field">
+          <input
+            type="number" class="ui-input manual-channel-bank__setpoint"
+            :min="row.range.min" :max="row.range.max" step="1" :value="typed(row)"
+            :disabled="!canMove(row)" :aria-label="copy.setpoint + ': ' + accessible(row)"
+            :title="copy.byteHint(row.range.min, row.range.max)"
+            @input="readNumber(row, $event)" @keydown.enter.prevent="finishNumber(row, $event)"
+            @keydown.esc.prevent="cancel(row, $event.target)" @blur="cancel(row, $event.target)"
+          />
+        </span>
       </template>
       <span
         v-else class="manual-channel-bank__locked"

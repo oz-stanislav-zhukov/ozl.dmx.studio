@@ -190,3 +190,6 @@
     &__locked { font-size: 10px; }
   }
 }
+
+// The shared input look (border, colors) only applies inside .ui-input-field.
+.manual-channel-bank__setpoint-field { width: 100%; min-width: 0; }
