@@ -28,8 +28,9 @@ const (
 	maxAudioBytes    = 256 << 20
 	detailCacheSize  = 4
 	// Owner 2026-12-19: an unthrottled track download filled the link to the
-	// console and starved deck status (titles vanished). 512 KiB/s = 4 Mbit/s.
-	detailDownloadRate = 512 << 10
+	// console and starved deck status (titles vanished). 1 MiB/s = 8 Mbit/s
+	// (owner asked for faster after 512 KiB/s).
+	detailDownloadRate = 1 << 20
 	detailRetryAfter   = 20 * time.Second
 )
 
