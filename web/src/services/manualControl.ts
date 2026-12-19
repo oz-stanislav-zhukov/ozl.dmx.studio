@@ -52,6 +52,9 @@ export interface ManualFixtureState {
   channelsFollow?: number[]
   forceable?: boolean // a lease this window does not hold can be taken back
   channelMix?: boolean // keys may play over Auto
+  takeoverChannels?: boolean // Manual can start with the faders already set
+  looks?: string[] // light looks that can be held on this fixture
+  look?: string // the one held now, empty follows the music
   reviewedPanels?: PanelReport
   panelMotion?: boolean
   fields: Partial<Record<ManualParameter, ManualRange>>

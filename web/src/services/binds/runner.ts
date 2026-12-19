@@ -1,7 +1,9 @@
 import { monitorFrames } from '../../components/monitor/monitorData'
 import type { useShowStore } from '../../stores/show'
 import { allowedManualOp, manualTargetKey, type FixtureManualControl, type ManualFixtureState, type ManualTarget } from '../manualControl'
-import { isManualAudioField, type ManualAudioField, type ManualSourceChoice } from '../manualChannelAudio'
+import { type ManualAudioField, type ManualSourceChoice } from '../manualChannelAudio'
+import type { HeldLooks } from '../heldLooks'
+import { channelField, lightChannels, type ManualEntry } from '../manualEntry'
 import type { MixKeys } from '../mixKeys'
 import type { RawFaders, RawValue } from '../rawFaders'
 import type { useScopedManualSource } from '../scopedManualSource'
@@ -23,6 +25,8 @@ type Parts = {
   raw: RawFaders
   mix: MixKeys
   sources: ReturnType<typeof useScopedManualSource>
+  looks: HeldLooks
+  entry: ManualEntry
   find: (id: string) => Bind | undefined
   stop: (id: string) => Promise<void> | null // null: that bind is not on
 }
@@ -48,8 +52,10 @@ export function pause(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-export function createRunner({ show, control, raw, mix, sources, find, stop }: Parts) {
+export function createRunner({ show, control, raw, mix, sources, looks, entry, find, stop }: Parts) {
   const sent = new Map<string, { value: number; at: number }>()
+  // Looks switched on by a scenario, and the faders they took over in Manual.
+  const heldLooks = new Map<string, { target: ManualTarget; owner: Run['overlays']; back: Map<number, RawValue> }>()
 
   function look(place: string): ManualFixtureState {
     if (!show.connected) throw new BindFailure('offline')
@@ -97,20 +103,15 @@ export function createRunner({ show, control, raw, mix, sources, find, stop }: P
   async function setChannel(run: Run, place: string, channel: number, wish: ChannelWish) {
     let fixture = look(place)
     const fromShow = fixture.owner === 'music'
-    const source = show.status?.config.customProfiles?.[fixture.target.profile]?.channels?.[channel - 1]?.source
-    const field = isManualAudioField(source) ? source : null
+    const field = channelField(show, fixture.target, channel)
     const follows = fromShow || fixture.channelsFollow?.includes(channel) === true
     giveBack(run, place, channel)
     if (wish === 'auto' && fromShow) return
-    await ensure(run, place, 'manual')
+    await entry.keepShow(fixture.target, () => ensure(run, place, 'manual'))
     fixture = look(place)
-    if (fromShow) {
-      // Only this channel was asked for: the rest stays with the show.
-      for (const other of fixture.channelsAuto ?? []) if (other !== channel) raw.set(fixture.target, other, 'auto')
-    }
-    if (field) return setSource(run, place, channel, field, wish === 'auto' || wish === 'toggle' ? 'manual' : wish)
-    if (!fixture.channelsAuto?.includes(channel)) throw new BindFailure('missing')
     const auto = wish === 'toggle' ? !follows : wish === 'auto'
+    if (!auto && field) return setSource(run, place, channel, field, wish === 'auto' || wish === 'toggle' ? 'manual' : wish)
+    if (!fixture.channelsAuto?.includes(channel)) throw new BindFailure('missing')
     const value: RawValue = auto ? 'auto' : null
     raw.set(fixture.target, channel, value)
     await until(run, () => look(place).channelsFollow?.includes(channel) === auto)
@@ -121,7 +122,8 @@ export function createRunner({ show, control, raw, mix, sources, find, stop }: P
       if (fixture.owner !== 'manual-self') throw new BindFailure('failed')
       if (sources.pending.has(sources.slot(fixture.target, field)) || show.busy) return false
       if ((fixture.audio?.[field]?.source ?? 'manual') === choice) {
-        if (choice !== 'manual') raw.set(fixture.target, channel, null) // let go of the fader
+        // Let go of the fader, or take the channel from the show.
+        if (choice !== 'manual' || fixture.channelsFollow?.includes(channel)) raw.set(fixture.target, channel, null)
         return true
       }
       await sources.choose(fixture.target, field, choice)
@@ -171,6 +173,30 @@ export function createRunner({ show, control, raw, mix, sources, find, stop }: P
     }
   }
 
+  async function setLook(run: Run, place: string, name: string) {
+    const fixture = look(place)
+    if (!name) return dropLook(place, fixture.target)
+    if (!fixture.looks?.includes(name)) throw new BindFailure('missing')
+    if (!await looks.set(fixture.target, name)) throw new BindFailure('failed')
+    const back = heldLooks.get(place)?.back ?? new Map<number, RawValue>()
+    heldLooks.set(place, { target: fixture.target, owner: run.overlays, back })
+    if (fixture.owner !== 'manual-self') return
+    // The look can only play where the show has the light.
+    for (const channel of lightChannels(show, fixture)) {
+      if (fixture.channelsFollow?.includes(channel)) continue
+      back.set(channel, fixture.channelsHeld?.includes(channel) ? current(fixture, channel) : null)
+      raw.set(fixture.target, channel, 'auto')
+    }
+  }
+  async function dropLook(place: string, target: ManualTarget) {
+    const held = heldLooks.get(place)
+    heldLooks.delete(place)
+    const done = await looks.set(target, null)
+    const fixture = control.fixtures.value.find(f => fixturePlace(f.target) === place)
+    if (held && fixture?.owner === 'manual-self') for (const [channel, value] of held.back) raw.set(fixture.target, channel, value)
+    if (!done) throw new BindFailure('failed')
+  }
+
   function inLane(run: Run, place: string, work: () => Promise<void>) {
     const before = run.lanes.get(place) ?? Promise.resolve()
     run.lanes.set(place, before.then(() => run.signal.aborted ? undefined : work()).catch(run.fail))
@@ -196,6 +222,8 @@ export function createRunner({ show, control, raw, mix, sources, find, stop }: P
         })
       } else if (step.kind === 'channel') {
         inLane(run, step.fixture, () => setChannel(run, step.fixture, step.channel, step.value))
+      } else if (step.kind === 'look') {
+        inLane(run, step.fixture, () => setLook(run, step.fixture, step.look))
       } else if (step.kind === 'wait') await pause(step.ms, run.signal)
       else if (step.kind === 'fader') {
         const to = step.velocity ? Math.round(step.to * run.velocity) : step.to
@@ -215,9 +243,14 @@ export function createRunner({ show, control, raw, mix, sources, find, stop }: P
   async function settle(run: Run) {
     await Promise.all([...run.tasks.splice(0), ...run.lanes.values()])
   }
-  return { play, settle, release: (run: Pick<Run, 'overlays'>) => {
+  return { play, settle, release: (run: Pick<Run, 'overlays'>, keepLooks = false) => {
     for (const { target, channel } of run.overlays.values()) mix.set(target, channel, null)
     run.overlays.clear()
+    if (keepLooks) return
+    for (const [place, held] of heldLooks) {
+      // Stop has dropped it already; then there is nobody to tell.
+      if (held.owner === run.overlays) void dropLook(place, held.target).catch(() => {})
+    }
   } }
 }
 export const aborted = (error: unknown) => error instanceof Aborted

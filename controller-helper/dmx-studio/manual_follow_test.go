@@ -39,7 +39,7 @@ func TestManualChannelsCanFollowTheShow(t *testing.T) {
 	}
 	run(12, nil)
 	patch, _ := objects(f.Config["patch"])
-	if got := f.autoChannels(patch[1]); !slices.Equal(got, []int{1, 3, 5, 6, 13, 14, 15, 16}) {
+	if got := f.autoChannels(patch[1]); !slices.Equal(got, []int{1, 3, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16}) {
 		t.Fatal("BEK channels of the show", got)
 	}
 	result, err := f.fixtureManualAction(manualRequest(f, "takeover", headManual, "", nil), now)

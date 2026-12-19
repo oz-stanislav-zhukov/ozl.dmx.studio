@@ -116,6 +116,7 @@ func (f *Feature) renderBekRotation(fr *showFrame, fx map[string]any, frame []by
 	if fr == nil || !fr.music || !f.usesBekRotation(fx) {
 		return
 	}
+	fr = f.lookFrame(fr, fx)
 	key := manualTarget(fx)
 	addr := key.Address - 1
 	p := f.perf.pos[showKey(fx)]

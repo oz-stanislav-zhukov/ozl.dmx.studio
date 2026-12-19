@@ -9,7 +9,7 @@ const ru = {
   devices: { mode: 'Когда включать', spider: 'Паук', bek: 'BEKBOES' } as Record<string, string>,
   groups: {
     'mode.calm': 'Спокойно, если', 'mode.build': 'Нарастание, если', 'mode.drop': 'Дроп, если', 'mode.band': 'Частоты',
-    'spider.calm': 'Спокойно: перелив', 'spider.wave': 'Спокойно: волна', 'spider.groove': 'Грув',
+    'spider.calm': 'Спокойно: волна 1', 'spider.wave': 'Спокойно: волна 2', 'spider.groove': 'Грув',
     'spider.drive': 'Драйв: строб', 'spider.move': 'Ноги', 'spider.light': 'Общая яркость',
     'bek.color': 'Цвет', 'bek.pan': 'Повороты', 'bek.head': 'Вращение головы', 'bek.panel': 'Вращение полуголов',
     'bek.spin': 'Смена вращения', 'bek.light': 'Общая яркость',
@@ -45,7 +45,7 @@ const en: typeof ru = {
   devices: { mode: 'When to switch', spider: 'Spider', bek: 'BEKBOES' },
   groups: {
     'mode.calm': 'Calm when', 'mode.build': 'Build when', 'mode.drop': 'Drop when', 'mode.band': 'Frequencies',
-    'spider.calm': 'Calm: swell', 'spider.wave': 'Calm: wave', 'spider.groove': 'Groove',
+    'spider.calm': 'Calm: wave 1', 'spider.wave': 'Calm: wave 2', 'spider.groove': 'Groove',
     'spider.drive': 'Drive: strobe', 'spider.move': 'Legs', 'spider.light': 'Overall level',
     'bek.color': 'Colour', 'bek.pan': 'Turns', 'bek.head': 'Head rotation', 'bek.panel': 'Half-head rotation',
     'bek.spin': 'Rotation changes', 'bek.light': 'Overall level',

@@ -8,6 +8,7 @@ export type ChannelWish = 'auto' | 'toggle' | ManualSourceChoice
 export type BindStep =
   | { kind: 'mode'; fixture: string; value: 'auto' | 'manual' | 'toggle' }
   | { kind: 'channel'; fixture: string; channel: number; value: ChannelWish }
+  | { kind: 'look'; fixture: string; look: string } // empty look: back to the music
   | { kind: 'fader'; fixture: string; channel: number; from: number | null; to: number; ms: number; velocity: boolean; together: boolean }
   | { kind: 'preset'; fixture: string; values: number[]; ms: number; together: boolean }
   | { kind: 'wait'; ms: number }
@@ -46,6 +47,7 @@ function readStep(raw: unknown): BindItem | null {
   if (!text(s.fixture, 240)) return null
   const fixture = s.fixture
   if (s.kind === 'mode') return { id, kind: 'mode', fixture, value: s.value === 'manual' || s.value === 'toggle' ? s.value : 'auto' }
+  if (s.kind === 'look') return { id, kind: 'look', fixture, look: text(s.look, 40) ? s.look : '' }
   if (s.kind === 'preset') {
     return Array.isArray(s.values) && s.values.length <= 512 && s.values.every(v => whole(v, 0, 255))
       ? { id, kind: 'preset', fixture, values: s.values, ms, together } : null
@@ -90,7 +92,9 @@ export function mirrorSteps(steps: readonly BindItem[]): BindItem[] {
   for (const step of steps) {
     const id = newId()
     if (step.kind === 'mode') out.push({ ...step, id, value: step.value === 'auto' ? 'manual' : step.value === 'manual' ? 'auto' : 'toggle' })
-    else if (step.kind === 'channel') {
+    else if (step.kind === 'look') {
+      if (step.look) out.push({ ...step, id, look: '' })
+    } else if (step.kind === 'channel') {
       out.push({ ...step, id, value: step.value === 'auto' ? 'manual' : step.value === 'manual' ? 'auto' : step.value === 'toggle' ? 'toggle' : 'manual' })
     } else if (step.kind === 'fader') out.push({ ...step, id, from: null, to: step.from ?? 0, velocity: false })
     else if (step.kind === 'play') out.push({ ...step, id, part: step.part === 'on' ? 'off' : 'on' })

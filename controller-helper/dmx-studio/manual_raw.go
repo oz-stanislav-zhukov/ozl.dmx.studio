@@ -155,13 +155,13 @@ func (m *fixtureManualLease) following() []int {
 	return out
 }
 
-// Channels without an audio source of their own that the applied show does
-// drive: motors, and the optics the owner armed in the show settings.
+// What the applied show drives and one channel can be left to: ordinary light,
+// motors, and the optics the owner armed in the show settings.
 func (f *Feature) autoChannels(fx map[string]any) []int {
 	out := []int{}
 	switch pyStr(fx["profile"]) {
 	case spiderShowProfile:
-		out = append(out, 1, 2)
+		out = append(out, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12)
 	case panelProfile:
 		if fx["motionEnabled"] == true {
 			if f.usesBekRotation(fx) {
@@ -170,6 +170,7 @@ func (f *Feature) autoChannels(fx map[string]any) []int {
 				out = append(out, 1, 2, 5, 6)
 			}
 		}
+		out = append(out, 7, 9, 10, 11, 12)
 		if f.Config["showProgram"] == "music" {
 			if f.Config["showLasers"] == true {
 				out = append(out, 13, 14, 15, 16)

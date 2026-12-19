@@ -5,6 +5,7 @@
       <UISelect v-if="'fixture' in step" v-model="fixture" :options="fixtureOptions" :aria-label="copy.steps.mode" />
       <UISelect v-if="'channel' in step" v-model="channel" :options="channelOptions" :aria-label="copy.steps.channel" />
       <UISelect v-if="step.kind === 'mode' || step.kind === 'channel'" v-model="value" :options="valueOptions" :aria-label="copy.hints[step.kind]" />
+      <UISelect v-if="step.kind === 'look'" v-model="lightLook" :options="lookOptions" :aria-label="copy.steps.look" />
       <template v-if="step.kind === 'play'">
         <UISelect v-model="other" :options="bindOptions" :aria-label="copy.steps.play" />
         <UISelect v-model="part" :options="partOptions" :aria-label="copy.hints.play" />
@@ -42,7 +43,7 @@ import { computed } from 'vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import UISelect from '../../shared/ui/UISelect.vue'
 import BindNumber from './BindNumber.vue'
-import { useBindStrings } from '../../i18n/binds'
+import { lookName, useBindStrings } from '../../i18n/binds'
 import { useManualConsoleStrings } from '../../i18n/manualConsole'
 import { fixturePlace, MAX_MS, type Bind, type BindItem } from '../../services/binds/model'
 import { manualAudioSources } from '../../services/manualChannelAudio'
@@ -58,7 +59,7 @@ const desk = useManualConsoleStrings()
 
 type Patch = Partial<{
   fixture: string; channel: number; value: string; from: number | null; to: number; ms: number
-  velocity: boolean; together: boolean; values: number[]; bind: string; part: string
+  velocity: boolean; together: boolean; values: number[]; look: string; bind: string; part: string
 }>
 const put = (patch: Patch) => emit('change', { ...props.step, ...patch } as BindItem)
 
@@ -79,6 +80,7 @@ const fixture = computed({
     if (!bank || next === place.value) return
     if (props.step.kind === 'preset') put({ fixture: next, values: props.read(bank) })
     else if (props.step.kind === 'channel') put({ fixture: next, channel: switchable(bank)[0]?.channel ?? 1, value: 'manual' })
+    else if (props.step.kind === 'look') put({ fixture: next, look: bank.state?.looks?.[0] ?? '' })
     else if (props.step.kind === 'fader') put({ fixture: next, channel: 1 })
     else put({ fixture: next })
   },
@@ -90,8 +92,18 @@ const channel = computed({
 const value = computed({ get: (): string => 'value' in props.step ? props.step.value : '', set: next => put({ value: next }) })
 const valueOptions = computed<Option[]>(() => {
   const strip = props.step.kind === 'channel' ? view.value?.strips.find(s => s.channel === Number(channel.value)) : undefined
-  if (strip?.field) return (['manual', ...manualAudioSources] as const).map(id => ({ value: id, label: desk.value.sources[id] }))
+  if (strip?.field) {
+    const own = (['manual', ...manualAudioSources] as const).map(id => ({ value: id as string, label: desk.value.sources[id] }))
+    return view.value?.state?.channelsAuto?.includes(strip.channel)
+      ? [{ value: 'auto', label: copy.value.auto }, ...own, { value: 'toggle', label: copy.value.toggle }] : own
+  }
   return [{ value: 'auto', label: copy.value.auto }, { value: 'manual', label: copy.value.manual }, { value: 'toggle', label: copy.value.toggle }]
+})
+const lightLook = computed({ get: () => props.step.kind === 'look' ? props.step.look : '', set: next => put({ look: next }) })
+const lookOptions = computed<Option[]>(() => {
+  const profile = view.value?.fixture.profile ?? ''
+  const options = (view.value?.state?.looks ?? []).map(id => ({ value: id, label: lookName(copy.value, profile, id) }))
+  return known([...options, { value: '', label: copy.value.byMusic }], lightLook.value, copy.value.noLook)
 })
 const other = computed({ get: () => props.step.kind === 'play' ? props.step.bind : '', set: next => put({ bind: next }) })
 const bindOptions = computed(() =>

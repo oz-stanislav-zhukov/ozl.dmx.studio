@@ -3,6 +3,8 @@ import type { useShowStore } from '../stores/show'
 import { validPanelEdit } from './reviewedPanel'
 import { fixtureManualAction, fixtureSourceAction } from './api'
 import { useMixKeys } from './mixKeys'
+import { useHeldLooks } from './heldLooks'
+import { createManualEntry } from './manualEntry'
 import { useRawFaders } from './rawFaders'
 import { useScopedManualSource } from './scopedManualSource'
 import {
@@ -133,6 +135,9 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
     })
   }
 
+  const looks = useHeldLooks(wire)
+  const entry = createManualEntry(show, looks.of)
+
   async function request(command: ManualCommand): Promise<ManualResult> {
     if (disposed || document.hidden || !show.connected) return fail('offline')
     if (show.busy) return fail('busy')
@@ -159,6 +164,10 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
     const before = manualTaken(fixture) ? authority.value?.owners.get(key) : undefined
     if (command.op === 'takeover' && manualTaken(fixture)) body.force = true
     else if (command.op === 'takeover' && fixture.devicePosition?.capture && !fixture.directHead) body.axisDrive = 'fixture'
+    if (command.op === 'takeover' && !manualTaken(fixture)) {
+      const channels = entry.channels(fixture)
+      if (channels) body.channels = channels
+    }
     if (values) body.values = values
     if (panel) body.panelPosition = panel
     if (axisStep) body.axisStep = axisStep
@@ -264,5 +273,5 @@ export function useStudioFixtureManual(show: ReturnType<typeof useShowStore>) {
       if (lease?.owner === ack.owner) recordLease(target, lease.owner, lease.token, ack.leaseMs, true)
     },
   })
-  return { ...control, sources, raw, mix: useMixKeys(wire) }
+  return { ...control, sources, raw, mix: useMixKeys(wire), looks, entry }
 }

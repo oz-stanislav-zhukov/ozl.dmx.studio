@@ -91,6 +91,8 @@ import { lightLooksCopy } from './i18n/lightLooks'
 import { useStudioFixtureManual } from './services/studioFixtureManual'
 import { midiKeysKey, useMidiKeys } from './services/midiKeys'
 import { bindsKey, useBinds } from './services/binds/useBinds'
+import { heldLooksKey } from './services/heldLooks'
+import { manualEntryKey } from './services/manualEntry'
 import { rawFadersKey } from './services/rawFaders'
 import { scopedManualSourceKey } from './services/scopedManualSource'
 import { useAppearanceStore, type LangId } from './stores/appearance'
@@ -105,9 +107,11 @@ const manual = useStudioFixtureManual(show)
 provide(fixtureManualKey, manual)
 provide(scopedManualSourceKey, manual.sources)
 provide(rawFadersKey, manual.raw)
+provide(heldLooksKey, manual.looks)
+provide(manualEntryKey, manual.entry)
 const midi = useMidiKeys(show, manual, manual.raw, manual.mix)
 provide(midiKeysKey, midi)
-provide(bindsKey, useBinds({ show, control: manual, raw: manual.raw, mix: manual.mix, sources: manual.sources, midi }))
+provide(bindsKey, useBinds({ show, control: manual, raw: manual.raw, mix: manual.mix, sources: manual.sources, looks: manual.looks, entry: manual.entry, midi }))
 
 const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'looks', 'monitor', 'manualfixtures', 'ny27']
 

@@ -10,12 +10,13 @@ type UnknownRow = Record<string, unknown>
 type Triplet = Omit<ManualTarget, 'patchRevision'>
 export type FixtureManualWireCommand = {
   action: 'fixture-manual'
-  op: ManualCommand['op'] | 'raw' | 'mix'
+  op: ManualCommand['op'] | 'raw' | 'mix' | 'look'
   patchRevision: string
   fixture: Triplet
   leaseToken?: string
   values?: ManualValues
   channels?: Record<string, number | null | 'auto'>
+  look?: string | null
   axisStep?: ManualAxisStep
   axisDrive?: 'fixture'
   force?: true
@@ -164,6 +165,9 @@ export function readFixtureManualStatus(raw: unknown, connected: boolean,
         channelsHeld: ownedHere && Array.isArray(row.channelsHeld) ? row.channelsHeld.filter(v => integer(v, 1, 512)) : undefined,
         forceable: live && report?.manualForce === 1,
         channelMix: report?.channelMix === 1,
+        takeoverChannels: report?.takeoverChannels === 1,
+        looks: report?.lookHold === 1 && Array.isArray(row.looks) ? row.looks.filter(v => typeof v === 'string') : undefined,
+        look: report?.lookHold === 1 && typeof row.look === 'string' ? row.look : undefined,
         channelsAuto: report?.channelAuto === 1 && Array.isArray(row.channelsAuto) ? row.channelsAuto.filter(v => integer(v, 1, 512)) : undefined,
         channelsFollow: ownedHere && Array.isArray(row.channelsFollow) ? row.channelsFollow.filter(v => integer(v, 1, 512)) : undefined,
         target, fields, transitioning, panelMotion, devicePosition, directHead,

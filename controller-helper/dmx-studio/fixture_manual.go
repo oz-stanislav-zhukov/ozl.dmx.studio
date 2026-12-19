@@ -65,6 +65,7 @@ type fixtureManualState struct {
 	autoHeads map[manualFixture]*directHeadAuto
 	heldHeads map[manualFixture][2]int
 	mix       map[manualFixture]map[int]mixByte // keys played over Auto
+	looks     map[manualFixture]*lookHold       // light looks held by the owner
 }
 
 func manualNonce() string {
@@ -83,6 +84,7 @@ func (m *fixtureManualState) clear(revisionChange bool) {
 	m.autoHeads = nil
 	m.heldHeads = nil
 	m.mix = nil
+	m.looks = nil
 }
 
 func manualTarget(fx map[string]any) manualFixture {
@@ -176,7 +178,7 @@ func (m *fixtureManualLease) release(now float64) {
 
 func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, error) {
 	op, _ := req["op"].(string)
-	if op != "takeover" && op != "update" && op != "release" && op != "auto" && op != "raw" && op != "mix" {
+	if op != "takeover" && op != "update" && op != "release" && op != "auto" && op != "raw" && op != "mix" && op != "look" {
 		return nil, modkit.Bad("unknown fixture manual operation")
 	}
 	wantsDeviceMotion, force := false, false
@@ -185,7 +187,7 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 		switch k {
 		case "action", "op", "patchRevision", "fixture":
 		case "leaseToken":
-			if op == "takeover" || op == "mix" {
+			if op == "takeover" || op == "mix" || op == "look" {
 				return nil, modkit.Bad("takeover must not include a lease token")
 			}
 		case "values":
@@ -193,8 +195,8 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 				return nil, modkit.Bad("only update accepts fixture values")
 			}
 		case "channels":
-			if op != "raw" && op != "mix" {
-				return nil, modkit.Bad("only raw accepts fixture channels")
+			if op != "raw" && op != "mix" && op != "takeover" {
+				return nil, modkit.Bad("this operation does not accept fixture channels")
 			}
 		case "axisDrive":
 			mode, ok := req[k].(string)
@@ -202,6 +204,10 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 				return nil, modkit.Bad("device axis drive requires a fresh Manual takeover")
 			}
 			wantsDeviceMotion = true
+		case "look":
+			if op != "look" {
+				return nil, modkit.Bad("only look chooses a light look")
+			}
 		case "force":
 			on, ok := req[k].(bool)
 			if op != "takeover" || !ok {
@@ -254,6 +260,16 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 		if err := f.requestDirectAuto(req, spec, signature, now); err != nil { return nil, err }
 		return map[string]any{"applied": true, "fixture": key, "patchRevision": revision, "mode": "music"}, nil
 	}
+	if op == "look" {
+		look, given := req["look"]
+		if !given {
+			return nil, modkit.Bad("look must be a name or null")
+		}
+		if err := f.holdLook(key, applied, look); err != nil {
+			return nil, err
+		}
+		return map[string]any{"applied": true, "fixture": key, "patchRevision": revision, "look": look}, nil
+	}
 	if op == "mix" {
 		if err := f.mixChannels(key, req["channels"], now); err != nil {
 			return nil, err
@@ -303,6 +319,12 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 				if _, exists := m.motorByte[field]; exists && (!m.deviceMotion || !deviceAxis(field)) {
 					m.velocity[field] = math.Max(-manualMotorRate, math.Min(manualMotorRate, speed))
 				}
+			}
+		}
+		// Where the faders stand from the very first frame of Manual.
+		if channels, given := req["channels"]; given {
+			if err := f.setRawChannels(applied, spec, m, channels); err != nil {
+				return nil, err
 			}
 		}
 		if f.manual.leases == nil {
@@ -410,6 +432,10 @@ func (f *Feature) fixtureManualStatus(now float64) map[string]any {
 		}
 		row["channelCaps"], row["channelsHeld"] = f.rawChannelCaps(key), m.rawHeld()
 		row["channelsAuto"], row["channelsFollow"] = f.autoChannels(fx), m.following()
+		row["looks"], row["look"] = f.availableLooks(fx), ""
+		if h := f.heldLook(fx); h != nil {
+			row["look"] = h.name
+		}
 		if a := f.autoHeadStatus(spec, signature, now); len(a) != 0 { row["autoHead"] = a }
 		if p := f.panelStatus(fx, now); len(p) != 0 { row["panelAxes"] = p }
 		row["motionPolicy"] = f.studioMotionReport(fx, spec, mode)
@@ -427,5 +453,5 @@ func (f *Feature) fixtureManualStatus(now float64) map[string]any {
 		}
 		rows = append(rows, row)
 	}
-	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1, "channelAuto": 1, "channelMix": 1, "manualForce": 1}
+	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1, "channelAuto": 1, "channelMix": 1, "manualForce": 1, "takeoverChannels": 1, "lookHold": 1}
 }

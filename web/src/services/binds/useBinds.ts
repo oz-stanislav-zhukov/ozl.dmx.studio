@@ -2,6 +2,8 @@ import { onScopeDispose, reactive, ref, shallowReactive, watch, type InjectionKe
 import { openStack } from '../../shared/ui/modalStack'
 import type { useShowStore } from '../../stores/show'
 import type { FixtureManualControl } from '../manualControl'
+import type { HeldLooks } from '../heldLooks'
+import type { ManualEntry } from '../manualEntry'
 import type { MidiKeys } from '../midiKeys'
 import type { MixKeys } from '../mixKeys'
 import type { RawFaders } from '../rawFaders'
@@ -11,7 +13,7 @@ import { aborted, BindFailure, createRunner, pause, type BindError, type Run } f
 
 type Parts = {
   show: ReturnType<typeof useShowStore>; control: FixtureManualControl; raw: RawFaders; mix: MixKeys
-  sources: ReturnType<typeof useScopedManualSource>; midi: MidiKeys
+  sources: ReturnType<typeof useScopedManualSource>; looks: HeldLooks; entry: ManualEntry; midi: MidiKeys
 }
 const LOOP_GAP_MS = 50
 const typing = (target: EventTarget | null) => target instanceof HTMLElement &&
@@ -53,7 +55,7 @@ export function useBinds(parts: Parts) {
       runs.delete(bind.id)
       if (part === 'off' || bind.mode === 'once') {
         active.delete(bind.id)
-        runner.release(run)
+        runner.release(run, part === 'on') // a look set once stays until another scenario changes it
       }
     }
     const done = work()

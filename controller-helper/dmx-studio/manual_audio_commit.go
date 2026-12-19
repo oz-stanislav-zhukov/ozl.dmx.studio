@@ -67,6 +67,7 @@ func (f *Feature) commitManualAudioSource(req map[string]any, now float64) (any,
 		return nil, modkit.Bad("this channel source changed; refresh before choosing again")
 	}
 	delete(lease.raw, ch.index-(a-1))
+	delete(lease.follow, ch.index-(a-1))
 	if source != current {
 		next := slices.Clone(bindings)
 		switch {

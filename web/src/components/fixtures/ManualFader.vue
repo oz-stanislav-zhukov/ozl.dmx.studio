@@ -21,9 +21,10 @@
     <div class="fader__setup">
       <button
         v-if="strip.field" v-tippy="{ content: sourceHint, theme: 'ozl', placement: 'bottom' }"
-        type="button" class="fader__tool" :data-on="source !== 'manual' || undefined" :disabled="locked"
+        type="button" class="fader__tool" :class="{ 'fader__tool--auto': auto }"
+        :data-on="auto || source !== 'manual' || undefined" :disabled="locked"
         :aria-label="strip.name + '. ' + sourceHint" aria-haspopup="menu" @click.stop="openMenu($event, menu)"
-      ><UIIcon :name="sourceIcons[source]" :size="13" /></button>
+      ><template v-if="auto">A</template><UIIcon v-else :name="sourceIcons[source]" :size="13" /></button>
       <button
         v-else-if="auto !== undefined" v-tippy="{ content: auto ? copy.autoOn : copy.autoOff, theme: 'ozl', placement: 'bottom' }"
         type="button" class="fader__tool fader__tool--auto" :aria-pressed="auto" :data-on="auto || undefined" :disabled="locked"
@@ -61,7 +62,7 @@ const copy = useManualConsoleStrings()
 const sourceIcons: Record<ManualSourceChoice, string> = {
   manual: 'sliders2-vertical', level: 'volume-up', bass: 'speaker', mid: 'mic', high: 'music-note', hit: 'lightning-charge',
 }
-const sourceHint = computed(() => copy.value.source.replace('{value}', copy.value.sources[props.source]))
+const sourceHint = computed(() => props.auto ? copy.value.autoOn : copy.value.source.replace('{value}', copy.value.sources[props.source]))
 const field = (event: Event) => event.target as HTMLInputElement
 
 function move(next: number): number {
@@ -92,9 +93,12 @@ function finishTyping() {
 }
 
 const menu = ref<InstanceType<typeof UIContextMenu> | null>(null)
-const items = computed(() => (['manual', ...manualAudioSources] as const).map(id => ({
-  label: copy.value.sources[id], icon: id === props.source ? 'check' : sourceIcons[id], action: () => emit('source', id),
-})))
+const items = computed(() => [
+  ...(props.auto === undefined ? [] : [{ label: copy.value.auto, icon: props.auto ? 'check' : 'stars', action: () => emit('auto', true) }]),
+  ...(['manual', ...manualAudioSources] as const).map(id => ({
+    label: copy.value.sources[id], icon: !props.auto && id === props.source ? 'check' : sourceIcons[id], action: () => emit('source', id),
+  })),
+])
 const keyMenu = ref<InstanceType<typeof UIContextMenu> | null>(null)
 const keyHint = computed(() => props.waiting ? copy.value.keyWait
   : props.note === undefined ? copy.value.key : copy.value.keyBound.replace('{note}', noteName(props.note)))

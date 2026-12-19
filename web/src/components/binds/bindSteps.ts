@@ -2,9 +2,9 @@ import { fixturePlace, newId, type Bind, type BindItem, type BindStep } from '..
 import type { ManualBankView } from '../fixtures/manualStrips'
 
 export type FrameReader = (bank: ManualBankView) => number[]
-export const stepKinds = ['mode', 'channel', 'fader', 'preset', 'wait', 'play'] as const
+export const stepKinds = ['mode', 'look', 'channel', 'fader', 'preset', 'wait', 'play'] as const
 export const stepIcons: Record<BindStep['kind'], string> = {
-  mode: 'lamp', channel: 'toggles', fader: 'sliders2-vertical', preset: 'bookmark', wait: 'hourglass-split', play: 'play',
+  mode: 'lamp', look: 'stars', channel: 'toggles', fader: 'sliders2-vertical', preset: 'bookmark', wait: 'hourglass-split', play: 'play',
 }
 // Channels that have something to switch: a sound source or the show's motion.
 export const switchable = (bank: ManualBankView) =>
@@ -18,10 +18,12 @@ export function freshStep(kind: BindStep['kind'], banks: ManualBankView[], binds
     const other = binds.find(b => b.id !== own)
     return other ? { id, kind, bind: other.id, part: 'on', together: false } : null
   }
-  const bank = banks.find(b => fixturePlace(b.fixture) === like) ?? banks[0]
+  const fit = kind === 'look' ? banks.filter(b => b.state?.looks?.length) : banks
+  const bank = fit.find(b => fixturePlace(b.fixture) === like) ?? fit[0]
   if (!bank) return null
   const fixture = fixturePlace(bank.fixture)
   if (kind === 'mode') return { id, kind, fixture, value: 'auto' }
+  if (kind === 'look') return { id, kind, fixture, look: bank.state?.looks?.[0] ?? '' }
   if (kind === 'preset') return { id, kind, fixture, values: read(bank), ms: 0, together: false }
   if (kind === 'fader') return { id, kind, fixture, channel: 1, from: null, to: 255, ms: 1000, velocity: false, together: false }
   const strip = switchable(bank)[0]

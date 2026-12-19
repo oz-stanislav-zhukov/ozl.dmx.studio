@@ -66,6 +66,7 @@ type showFrame struct {
 	look            phraseLook
 	spiderDrive     spiderDriveCue
 	bpm             float64 // deck tempo, else configured; for beat-length holds
+	section         string  // held look of one fixture, empty follows the music
 	trackRank       float64 // loudness rank of the playhead in its track (Engine overview), -1 unknown
 }
 
@@ -222,6 +223,7 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 	}
 	fr.ledPunch = f.studioLEDPunchFrame(fr, c, totalBeats, now)
 	f.perf.looks, f.perf.senses = fr.looks(), f.senses(fr, rank)
+	f.nameHeldLooks(patch)
 	return fr
 }
 
@@ -463,7 +465,8 @@ func (f *Feature) showValues(fr *showFrame, c map[string]any, fx map[string]any,
 	f.programAccents(fr, c, out)
 	if fr.music {
 		armed, _ := c["showLEDStrobe"].(bool)
-		fr.scoreLight(c, out, family, bank, armed && f.Running)
+		f.lookFrame(fr, fx).scoreLight(c, out, family, bank, armed && f.Running)
 	}
+	f.renderHeldWave(fr, c, fx, out)
 	return out
 }
