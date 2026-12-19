@@ -104,9 +104,13 @@ func (r *liveResponse) color(bank int) [3]float64 {
 	return scoreBlendRGB(studioHuePalettes[r.previous][bank], studioHuePalettes[r.hue][bank], smooth01(r.mix))
 }
 
-// Each axis has its own travel estimate. DMX has no position feedback.
-// The fast path sends the complete destination once, never intermediate
-// bytes. Allow the next real accent to redirect a stroke before arrival.
+// Estimated BEK travel in seconds for a direct coarse DMX command.
+// 40 counts take 200 ms, 152 take 452 ms. No position feedback is available.
+func bekTravelSeconds(from, to float64) float64 {
+	return .110 + .00225*math.Abs(math.Round(to)-math.Round(from))
+}
+
+// Each axis owns its deadline. Only Spider can redirect on an early attack.
 type liveAxis struct {
 	started, soft                  bool
 	target, position, left, travel float64
@@ -125,6 +129,14 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 	}
 	dt := math.Min(fr.dt, .1)
 	a.left -= dt
+	bek := id%6 >= 2
+	// A section change or a kick must not reverse a BEK axis mid-travel.
+	if bek && a.left > 1e-9 {
+		return a.target
+	}
+	if bek {
+		a.left = 0
+	}
 	if a.soft != soft {
 		a.left = 0
 		a.soft = soft
@@ -161,27 +173,16 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 			}
 		}
 		a.target = center + sign*reach*spread
-		if soft {
+		if bek {
+			a.target = math.Round(a.target)
+			a.travel = bekTravelSeconds(current, a.target)
+			if soft {
+				a.travel = math.Max(a.travel, .52+.48*variation)
+			}
+		} else if soft {
 			a.travel = 1.35 + 1.6*variation
-			if id%6 >= 2 {
-				// BEK handles travel internally, including vocal passages.
-				a.travel = .52 + .48*variation
-			}
 		} else {
-			// Overlap estimated physical travel. Treble favours quicker panel
-			// articulation, low-end weight favours longer head throws.
-			rate := 125 + 90*r.air
-			if fr.style == "energetic" {
-				rate = 185 + 65*r.air
-			}
-			if id%6 < 2 {
-				rate = 205 + 75*r.bass
-			} else if id%6 < 4 {
-				rate = 85 + 50*r.air
-				if fr.style == "energetic" {
-					rate = 260 + 90*r.air
-				}
-			}
+			rate := 205 + 75*r.bass
 			a.travel = math.Max(.22, math.Abs(a.target-current)/rate*(.87+.20*variation))
 		}
 		a.left = a.travel

@@ -271,3 +271,33 @@ func TestBekDirectCommand145To142(t *testing.T) {
 		}
 	}
 }
+
+func TestBekDistanceDeadlines(t *testing.T) {
+	for _, tc := range [][3]float64{{0, 152, .452}, {152, 4, .443}, {4, 5, .11225}, {0, 40, .2}, {255, 0, .68375}} {
+		if math.Abs(bekTravelSeconds(tc[0], tc[1])-tc[2]) > 1e-9 {
+			t.Fatal(tc)
+		}
+	}
+	frames := renderFrameTrace(t)
+	for _, slot := range []int{15, 16, 19, 20} {
+		last := frames[0][slot]
+		deadline := 0.
+		changes := 0
+		for i, frame := range frames {
+			next := frame[slot]
+			if last == next {
+				continue
+			}
+			now := float64(i) / frameRate
+			if now+1e-9 < deadline {
+				t.Fatalf("A%03d %d -> %d at %.3f before %.3f", slot+1, last, next, now, deadline)
+			}
+			deadline = now + bekTravelSeconds(float64(last), float64(next))
+			last = next
+			changes++
+		}
+		if changes < 40 {
+			t.Fatalf("A%03d stalled: %d changes", slot+1, changes)
+		}
+	}
+}
