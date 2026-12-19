@@ -24,14 +24,17 @@ function readRows(provider) {
     const artist = label(vk ? '.audio_row__performers,.audio_row__artist,[class*="AudioRow__artist"],[class*="AudioRow_artist"]'
       : '[data-test="track-artists"],a[href*="/artist/"]')
     if (!title || !artist) continue
-    const time = row.innerText.match(/\b\d{1,3}:\d{2}\b/)?.[0] || ''
+    const time = row.innerText.match(/\d{1,3}:\d{2}(?!\d)/)?.[0] || ''
     const version = vk && label('.audio_row__title .audio_row__subtitle,.audio_row__version')
-    const id = vk ? row.getAttribute('data-full-id') : row.querySelector('a[href*="/track/"]')?.href.match(/\/track\/(\d+)/)?.[1]
+    let id = vk ? (row.getAttribute('data-full-id') || row.querySelector('[data-full-id]')?.getAttribute('data-full-id')) : row.querySelector('a[href*="/track/"]')?.href.match(/\/track\/(\d+)/)?.[1]
     let file=row.querySelector('a[download]')?.href
-    if(vk && !file && id) {
+    if(vk && !file) {
       try {
         const item=JSON.parse(row.getAttribute('data-audio'))
-        if(Array.isArray(item) && item[1]+'_'+item[0]===id) file=item[2]
+        if(Array.isArray(item)) {
+          id ||= item[1]+'_'+item[0]
+          if(item[1]+'_'+item[0]===id) file=item[2]
+        }
       } catch { /* metadata-only result */ }
     }
     hits.push({file,title:version && !title.includes(version) ? title+' '+version : title, artist, time, id})
@@ -47,7 +50,8 @@ function readRows(provider) {
         const lines=row.innerText.split('\n').map(v=>v.trim()).filter(v=>v && !/^\d+$/.test(v))
         if (lines.length<3) continue
         if (lines.length===3 && lines[2]===el.textContent.trim())
-          hits.push({title:lines[0].slice(0,240),artist:lines[1].slice(0,240),time:lines[2]})
+          hits.push({title:lines[0].slice(0,240),artist:lines[1].slice(0,240),time:lines[2],
+            id:vk?row.closest('[data-full-id]')?.getAttribute('data-full-id'):undefined})
         break
       }
       if (hits.length>=40) break
@@ -55,6 +59,29 @@ function readRows(provider) {
   }
   return {hits, login: !!document.querySelector('input[type=password],input[type=tel],#index_login,.VkIdForm') ||
     /^(login|id)\./.test(location.hostname)}
+}
+
+// Let VK start the selected record in a muted, isolated view. Only use
+// ordinary media URLs reported for this exact record, never a similar title.
+async function selectedMedia(id) {
+  const row=document.querySelector('[data-full-id="'+id+'"]')
+  const player=window.getAudioPlayer?.()
+  if(!row || !player) return ''
+  const button=row.querySelector('._audio_row__play_btn,.audio_row__play_btn,button[aria-label*="Воспроизвести"]')
+  performance.clearResourceTimings()
+  const target=button||row
+  target.click()
+  for(let step=0;step<40;step++) {
+    await new Promise(r=>setTimeout(r,200))
+    const item=player.getCurrentAudio?.()
+    if(!Array.isArray(item) || item[1]+'_'+item[0]!==id) continue
+    if(typeof item[2]==='string' && /^https:.*\.(?:m3u8|mp3)(?:\?|$)/i.test(item[2])) return item[2]
+    if(step<4) continue
+    const urls=[...new Set(performance.getEntriesByType('resource').map(r=>r.name)
+      .filter(s=>/^https:.*\.m3u8(?:\?|$)/i.test(s)))]
+    if(urls.length===1) return urls[0]
+  }
+  return ''
 }
 
 const norm = v => String(v).toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
@@ -77,7 +104,7 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
     current.get(id)?.abort()
     current.delete(id)
   }
-  async function web(id,q,signal) {
+  async function web(id,q,signal,selected) {
     const view = new WebContentsView({webPreferences:{session:profile(id),sandbox:true,contextIsolation:true,nodeIntegration:false}})
     view.setBounds({x:0,y:0,width:1120,height:780})
     const wc = view.webContents
@@ -104,11 +131,14 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
       for (let i=0;i<24;i++) {
         if (signal.aborted || !allowed(id,wc.getURL())) break
         const {hits,login} = await wc.executeJavaScript('('+readRows.toString()+')("'+id+'")')
-        if (hits.length) {
+        if (selected && hits.some(h=>h.id===selected)) {
+          return await wc.executeJavaScript('('+selectedMedia.toString()+')('+JSON.stringify(selected)+')',true)
+        }
+        if (!selected && hits.length) {
           const rows = hits.filter(h=>typeof h.artist==='string' && typeof h.title==='string').map(h=>drops.register({
             title:h.title.slice(0,240),artist:h.artist.slice(0,240),time:String(h.time).slice(0,7),source:id,
             link:typeof h.id==='string' && (id==='vk'?/^-?\d+_\d+$/:/^\d+$/).test(h.id) ? h.id : ''
-          },h.file))
+          },h.file,record=>web('vk',q,AbortSignal.timeout(25000),record)))
           return {rows:rank(rows,q)}
         }
         if (login) return {error:'login'}

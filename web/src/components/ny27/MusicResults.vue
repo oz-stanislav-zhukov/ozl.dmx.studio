@@ -116,8 +116,13 @@ function open(hit:Hit) {
 function label(hit:Hit) {
   const job = jobs.get(key(hit))
   if (!job) return hit.fileRequired ? copy.value.file : copy.value.send
+  if(job.reason==='ffmpeg'||job.reason==='protected'||job.reason==='incomplete')
+    return copy.value[job.reason]+' · '+copy.value.file
+  if(job.reason==='size'||job.reason==='format') return copy.value[job.reason]+' · '+copy.value.retry
+  if(job.reason==='playlist'||job.reason==='host')
+    return copy.value.stream+' · '+copy.value.file
   if(job.reason==='file'||job.reason==='analysisFailed') return copy.value[job.reason]
-  if(job.reason==='size'||job.reason==='format'||job.reason==='expired'||job.reason==='drive')
+  if(job.reason==='expired'||job.reason==='drive')
     return copy.value[job.reason]+' · '+copy.value.retry
   const status = copy.value[job.state as keyof typeof copy.value] || copy.value.unknown
   return status + (job.progress>0 && job.progress<1 ? ' · '+Math.round(job.progress*100)+'%' : '')

@@ -2,6 +2,7 @@
 const { randomUUID } = require('node:crypto')
 const { open } = require('node:fs/promises')
 const { extname } = require('node:path')
+const {manifest,collect}=require('./music-hls.cjs')
 const maxSize=128*1024*1024
 const playlist='NY27 Requests'
 
@@ -53,15 +54,17 @@ async function chooseFile(parent,row) {
 
 function transfers({session,consoleURL,request,parent,pick=chooseFile,load=download}) {
   const entries=new Map()
-  function register(row,url) {
+  function register(row,url,resolve) {
     const ticket=randomUUID()
-    const link=direct(url,row.source)
-    entries.set(ticket,{row,link})
+    const vk=row.source==='vk'
+    const link=direct(url,row.source) || (vk && manifest(url))
+    const lookup=vk && row.link && resolve
+    entries.set(ticket,{row,link,lookup})
     if(entries.size>500) for(const [id,e] of entries) {
       if(entries.size<=500) break
       if(!e.busy && (!e.saved || ['done','saved','error'].includes(e.status?.state)) && !e.posting) entries.delete(id)
     }
-    return {...row,ticket,fileRequired:!link}
+    return {...row,ticket,fileRequired:!link && !lookup}
   }
   async function drives(base) {
     const list=await request(base,'drives',AbortSignal.timeout(5000))
@@ -84,14 +87,27 @@ function transfers({session,consoleURL,request,parent,pick=chooseFile,load=downl
     if(!target) throw Error('drive')
     e.origin=base.origin
     let data
-    if(e.link) {
+    if(e.link || e.lookup) {
       e.status={state:'downloading',progress:0}
       try {
-        data=await load(e.link,p=>{e.status.progress=p})
+        if(!e.link){
+          const raw=await e.lookup(e.row.link)
+          e.link=direct(raw,'vk') || manifest(raw)
+        }
+        if(!e.link) throw Error('file')
+        const progress=p=>{e.status.progress=p}
+        data=manifest(e.link) && e.row.source==='vk'
+          ?await collect(e.link,e.row.time,progress)
+          :await load(e.link,progress)
         format(data)
-      } catch {
-        e.link=''
-        throw Error('file')
+      } catch(err) {
+        if(['ffmpeg','protected','file','format','incomplete','playlist','host','size'].includes(err.message)){
+          e.link=''
+          e.lookup=null
+          throw Error(err.message)
+        }
+        if(e.lookup) e.link=''
+        throw Error('download')
       }
     } else {
       e.status={state:'choosing',progress:0}
