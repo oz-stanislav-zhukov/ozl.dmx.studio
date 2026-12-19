@@ -26,7 +26,7 @@ const ru = {
     'short-password': 'Пароль от 8 символов', invite: 'Код приглашения не подходит', 'login-taken': 'Такой логин занят', 'invalid-login': 'Логин: от 2 символов, латиница и цифры',
     'invalid-avatar': 'Картинка не подошла', 'rate-limited': 'Слишком много попыток, подожди 10 минут', 'signed-out': 'Это устройство отключено, войди снова',
     storage: 'Система не даёт защищённое хранилище для ключей', damaged: 'Версия не открылась', format: 'Версия сохранена более новой Studio, обнови приложение',
-    'wrong-passphrase': 'Пароль не подошёл', 'no-snapshot': 'Этой версии уже нет', failed: 'Не получилось',
+    'wrong-passphrase': 'Пароль не подошёл', 'nick-taken': 'Такой псевдоним у открытого профиля уже есть', 'invalid-handle': 'Для публичного профиля псевдоним нужен латиницей, без пробелов, от 2 символов', 'no-snapshot': 'Этой версии уже нет', failed: 'Не получилось',
   } as Record<string, string>,
 }
 const en: typeof ru = {
@@ -54,7 +54,7 @@ const en: typeof ru = {
     'short-password': 'Password needs 8 characters', invite: 'The invite code does not work', 'login-taken': 'This login is taken', 'invalid-login': 'Login: 2 or more latin letters and digits',
     'invalid-avatar': 'This picture does not work', 'rate-limited': 'Too many attempts, wait 10 minutes', 'signed-out': 'This device was disconnected, sign in again',
     storage: 'The system offers no protected storage for keys', damaged: 'The version could not be opened', format: 'Saved by a newer Studio, update the app',
-    'wrong-passphrase': 'Wrong password', 'no-snapshot': 'This version is gone', failed: 'Did not work',
+    'wrong-passphrase': 'Wrong password', 'nick-taken': 'Another public profile has this nickname', 'invalid-handle': 'A public profile needs a nickname in latin letters, no spaces, 2 or more', 'no-snapshot': 'This version is gone', failed: 'Did not work',
   },
 }
 export function useAccountStrings() {

@@ -3,6 +3,8 @@ import { createAccounts } from './accounts.js'
 import { openDB } from './db.js'
 import { createLimits, remote } from './limits.js'
 import { createParts } from './parts.js'
+import { createPeople } from './people.js'
+import { createPlays } from './plays.js'
 import { createSnapshots } from './snapshots.js'
 import { Refusal, SNAPSHOT } from './validate.js'
 
@@ -28,6 +30,7 @@ export function createApp({ directory, now = Date.now }) {
   const db = openDB(directory)
   const accounts = createAccounts(db, now), snapshots = createSnapshots(db, now)
   const take = createLimits(now), parts = createParts(now)
+  const plays = createPlays(db, now), people = createPeople(db, plays)
 
   // A guess costs the address and the login it is aimed at.
   function guess(req, body) {
@@ -46,21 +49,29 @@ export function createApp({ directory, now = Date.now }) {
     'PATCH /me': (session, body) => accounts.edit(session, body),
     'POST /password': (session, body) => { take('pw:' + session.account, 10, 10 * MINUTE); return accounts.password(session, body) },
     'POST /logout': session => accounts.drop(session, session.device),
+    'POST /plays': (session, body) => { take('play:' + session.account, 900, HOUR); return plays.add(session, body) },
+    'GET /plays': (session, before) => plays.list(session.account, before),
+    'GET /activity': session => ({ stats: plays.stats(session.account), ...plays.list(session.account) }),
     'POST /snapshots': (session, body) => { take('put:' + session.account, 60, HOUR); return snapshots.put(session, body) },
   }
 
   async function answer(req) {
-    const path = (req.url ?? '').split('?')[0]
+    const [path, query = ''] = (req.url ?? '').split('?'), before = new URLSearchParams(query).get('before') ?? undefined
     if (!path.startsWith(PREFIX + '/')) throw new Refusal(404, 'not-found')
     const route = path.slice(PREFIX.length), key = req.method + ' ' + route
     if (key === 'GET /health') return { status: 'ok' }
     if (Object.hasOwn(open, key)) return open[key](await readBody(req, 8192), req)
+    const page = /^\/people\/([a-z0-9_.-]{2,32})(\/plays)?$/i.exec(route)
+    if (page && req.method === 'GET') {
+      take('people:' + remote(req), 240, MINUTE)
+      return page[2] ? people.plays(page[1], before) : people.profile(page[1])
+    }
     const session = accounts.session(/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? '')?.[1])
     const item = /^\/(snapshots|devices)\/([0-9a-f-]{36})$/.exec(route)
     if (item && req.method === 'GET' && item[1] === 'snapshots') return snapshots.get(session, item[2])
     if (item && req.method === 'DELETE' && item[1] === 'devices') return accounts.drop(session, item[2])
     if (!Object.hasOwn(own, key)) throw new Refusal(404, 'not-found')
-    if (req.method === 'GET') return own[key](session)
+    if (req.method === 'GET') return own[key](session, before)
     const body = await readBody(req, SNAPSHOT + 1024)
     return own[key](session, key !== 'POST /parts' && body.parts !== undefined ? parts.join(session, body.parts) : body)
   }

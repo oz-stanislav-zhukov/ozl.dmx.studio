@@ -14,6 +14,16 @@ export function login(value) {
   if (!/^[a-z0-9][a-z0-9_.-]{1,31}$/.test(text)) throw bad('login')
   return text
 }
+// An open page lives at /@nickname, so the nickname has to fit an address.
+export function handle(value) {
+  const text = value.toLowerCase()
+  if (!/^[a-z0-9][a-z0-9_.-]{1,31}$/.test(text)) throw bad('handle')
+  return text
+}
+export function flag(value, field) {
+  if (typeof value !== 'boolean') throw bad(field)
+  return value
+}
 export function bytes(value, length, field) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) throw bad(field)
   const raw = Buffer.from(value, 'base64url')

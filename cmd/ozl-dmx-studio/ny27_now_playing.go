@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 
+	"ozl.dmx.studio/internal/deckplays"
 	"ozl.dmx.studio/internal/ny27nowplaying"
 )
 
@@ -48,6 +49,10 @@ type nowPlayingControlReply struct {
 // Ignore malformed or oversized records; they neither write a setting nor
 // interfere with DMX. Closing the pipe still shuts down the local bridge.
 func serveNY27DesktopPipe(r io.Reader, w io.Writer, controller *ny27nowplaying.Controller, history ...*ny27nowplaying.HistoryController) {
+	serveDesktopPipe(r, w, nil, controller, history...)
+}
+
+func serveDesktopPipe(r io.Reader, w io.Writer, plays *deckplays.Recorder, controller *ny27nowplaying.Controller, history ...*ny27nowplaying.HistoryController) {
 	buf := bufio.NewReaderSize(r, 512)
 	oversized := false
 	for {
@@ -61,6 +66,12 @@ func serveNY27DesktopPipe(r io.Reader, w io.Writer, controller *ny27nowplaying.C
 		}
 		if oversized {
 			oversized = false
+			continue
+		}
+		if reply := playsPipeReply(string(line), plays); reply != "" {
+			if _, err = io.WriteString(w, reply); err != nil {
+				return
+			}
 			continue
 		}
 		prefix := nowPlayingPipePrefix

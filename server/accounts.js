@@ -5,7 +5,8 @@ import { Refusal } from './validate.js'
 
 const DEVICES = 12
 
-const profile = row => ({ login: row.login, nick: row.nick, name: row.name, avatar: row.avatar, created: row.created })
+const profile = row => ({ login: row.login, nick: row.nick, name: row.name, avatar: row.avatar, created: row.created,
+  open: row.handle !== null, record: row.record === 1 })
 
 export function createAccounts(db, now) {
   const byLogin = db.prepare('SELECT * FROM accounts WHERE login = ?')
@@ -91,7 +92,12 @@ export function createAccounts(db, now) {
       const nick = body.nick === undefined ? row.nick : check.line(body.nick, 40, 'nick')
       const name = body.name === undefined ? row.name : check.line(body.name, 60, 'name')
       const avatar = body.avatar === undefined ? row.avatar : check.avatar(body.avatar)
-      db.prepare('UPDATE accounts SET nick = ?, name = ?, avatar = ? WHERE id = ?').run(nick, name, avatar, row.id)
+      const open = body.open === undefined ? row.handle !== null : check.flag(body.open, 'open')
+      const record = body.record === undefined ? row.record : Number(check.flag(body.record, 'record'))
+      const handle = open ? check.handle(nick) : null
+      if (open && db.prepare('SELECT 1 FROM accounts WHERE handle = ? AND id <> ?').get(handle, row.id)) throw new Refusal(409, 'nick-taken')
+      db.prepare('UPDATE accounts SET nick = ?, name = ?, avatar = ?, handle = ?, record = ? WHERE id = ?')
+        .run(nick, name, avatar, handle, record, row.id)
       return { profile: profile(byId.get(row.id)) }
     },
 

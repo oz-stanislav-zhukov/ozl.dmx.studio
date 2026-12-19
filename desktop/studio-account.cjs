@@ -33,6 +33,13 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
       throw error
     }
   }
+  // The recording switch is also needed while the server cannot be reached.
+  async function keepProfile(profile) {
+    profileCache = profile
+    const record = profile.record !== false
+    if (session && (session.record ?? true) !== record) { session = { ...session, record }; await store.save(session) }
+    return profile
+  }
   async function remember(base) { session = { ...session, base }; await store.save(session) }
   async function fetchDocument(id) {
     const row = await call('GET', '/snapshots/' + id)
@@ -49,7 +56,7 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   async function overview() {
     const local = { signedIn: true, login: session.login, undo: await store.undo.info(), sshLocked: await ssh.waiting(), base: session.base }
     const me = await call('GET', '/me')
-    profileCache = me.profile
+    await keepProfile(me.profile)
     return { ...local, ...me }
   }
   const loginName = value => word(value, 1, 64, 'invalid-login').trim().toLowerCase()
@@ -94,7 +101,9 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
       await call('POST', '/password', { oldAuth: own.auth, ...await newCredentials(password, dataKey()) })
       return {}
     },
-    async profile(body) { return { profile: profileCache = (await call('PATCH', '/me', body)).profile } },
+    async profile(body) { return { profile: await keepProfile((await call('PATCH', '/me', body)).profile) } },
+    async activity() { await current(); return call('GET', '/activity') },
+    async plays({ before }) { await current(); return call('GET', '/plays?before=' + encodeURIComponent(word(before, 3, 40, 'failed'))) },
     async dropDevice({ id }) { await call('DELETE', '/devices/' + word(id, 36, 36, 'device')); return {} },
     async logout() {
       await call('POST', '/logout', {}).catch(error => { if (error.code !== 'signed-out') throw error })
@@ -142,9 +151,11 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     },
   }
 
-  return async function handle(op, data) {
+  const reading = new Set(['state', 'activity', 'plays'])
+
+  async function handle(op, data) {
     if (!Object.hasOwn(ops, op) || !data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, code: 'unavailable' }
-    if (op !== 'state') {
+    if (!reading.has(op)) {
       if (busy) return { ok: false, code: 'busy' }
       busy = true
     }
@@ -152,8 +163,22 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
       return { ok: true, ...await ops[op](data) }
     } catch (error) {
       return { ok: false, code: typeof error.code === 'string' && /^[a-z0-9-]{2,40}$/.test(error.code) ? error.code : 'failed' }
-    } finally { if (op !== 'state') busy = false }
+    } finally { if (!reading.has(op)) busy = false }
   }
+  // For the delivery of plays in the main process, never for the window.
+  handle.recording = async () => {
+    session ??= await store.load()
+    return session && session.record !== false ? session.login : null
+  }
+  handle.sendPlays = async (login, plays) => {
+    if ((await current()).login !== login) throw fail('signed-out')
+    try { await call('POST', '/plays', { plays }) } catch (error) {
+      // Switched off on another computer: these rows are not wanted.
+      if (error.code !== 'recording-off') throw error
+      if (session) { session = { ...session, record: false }; await store.save(session) }
+    }
+  }
+  return handle
 }
 
 function registerStudioAccountIpc(ipc, contents, origin, handle, closing = () => false) {

@@ -53,6 +53,8 @@ test('cross-origin navigation and unapproved system links are rejected', () => {
   assert.equal(sameOrigin(origin + '/api/status', origin), true)
   assert.equal(sameOrigin(origin + '1/', origin), false)
   assert.equal(approvedExternal('https://github.com/Cd1s/EngineX-OS/releases'), true)
+  assert.equal(approvedExternal('https://ny27.ozliginus.com/@oz_dj'), true)
+  assert.equal(approvedExternal('https://ny27.ozliginus.com/@oz/../admin'), false)
   for (const url of ['https://enginedj.com.evil.invalid/', 'https://enginedj.com:8888',
     'https://user:pass@enginedj.com/', 'file:///etc/hosts', 'https://github.com/elsewhere/project']) {
     assert.equal(approvedExternal(url), false)

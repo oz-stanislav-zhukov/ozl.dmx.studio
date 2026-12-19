@@ -5,6 +5,7 @@ const path = require('node:path')
 const readline = require('node:readline')
 const { spawn } = require('node:child_process')
 const { createNowPlayingRPC, createHistoryRPC } = require('./ny27-now-playing.cjs')
+const { createPlaysRPC } = require('./studio-account-plays.cjs')
 
 const localDefaults = Object.freeze({
   webAddress: '127.0.0.1:17836',
@@ -91,11 +92,13 @@ function startBridge(exe, config, profiles, nowPlaying) {
   const lines = readline.createInterface({ input: child.stdout, crlfDelay: Infinity })
   const nowPlayingControl = createNowPlayingRPC(child.stdin, lines)
   const historyControl = createHistoryRPC(child.stdin, lines)
+  const plays = createPlaysRPC(child.stdin, lines)
   let exited = false
   const done = new Promise(resolve => {
     child.once('close', (code, signal) => {
       nowPlayingControl.close()
       historyControl.close()
+      plays.close()
       exited = true
       resolve({ code, signal })
     })
@@ -114,13 +117,14 @@ function startBridge(exe, config, profiles, nowPlaying) {
   })
   let stopping
   return {
-    ready, done, nowPlaying: nowPlayingControl, history: historyControl,
+    ready, done, nowPlaying: nowPlayingControl, history: historyControl, plays,
     close() {
       if (!stopping) {
         // EOF also occurs when Electron crashes. The Go service shuts down HTTP,
         // then reaps only the tunnel processes that it created.
         nowPlayingControl.close()
         historyControl.close()
+        plays.close()
         if (!exited) child.stdin.end()
         stopping = done
       }

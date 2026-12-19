@@ -29,7 +29,24 @@ export function openDB(directory) {
       created INTEGER NOT NULL, device TEXT NOT NULL, size INTEGER NOT NULL, data TEXT NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS snapshots_account ON snapshots (account, seq);
+    CREATE TABLE IF NOT EXISTS plays (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, set_id TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL, song TEXT NOT NULL,
+      started INTEGER NOT NULL, ended INTEGER NOT NULL, played INTEGER NOT NULL, updated INTEGER NOT NULL, closed INTEGER NOT NULL,
+      UNIQUE (account, id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS plays_time ON plays (account, started DESC, seq DESC);
+    CREATE TABLE IF NOT EXISTS sets (
+      account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, id TEXT NOT NULL,
+      started INTEGER NOT NULL, ended INTEGER NOT NULL, played INTEGER NOT NULL, offset INTEGER NOT NULL,
+      PRIMARY KEY (account, id)
+    ) STRICT;
   `)
+  // Columns added after the first release. handle is the nickname of an open page.
+  const columns = new Set(db.prepare('PRAGMA table_info(accounts)').all().map(row => row.name))
+  if (!columns.has('record')) db.exec('ALTER TABLE accounts ADD COLUMN record INTEGER NOT NULL DEFAULT 1')
+  if (!columns.has('handle')) db.exec('ALTER TABLE accounts ADD COLUMN handle TEXT')
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS accounts_handle ON accounts (handle)')
   return db
 }
 

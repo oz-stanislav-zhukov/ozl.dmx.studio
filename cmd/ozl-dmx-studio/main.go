@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"ozl.dmx.studio/internal/bridge"
 	"ozl.dmx.studio/internal/connection"
+	"ozl.dmx.studio/internal/deckplays"
 	"ozl.dmx.studio/internal/ny27nowplaying"
 	"ozl.dmx.studio/internal/webassets"
 	"path/filepath"
@@ -21,7 +22,7 @@ import (
 	"time"
 )
 
-const version = "0.6.58"
+const version = "0.6.59"
 
 func main() {
 	if err := run(); err != nil {
@@ -103,11 +104,14 @@ func run() error {
 	if *desktopLifetime {
 		read := bridge.NewNowPlayingSource(client, manager.Endpoint, manager.MediaEndpoint)
 		controller := ny27nowplaying.NewController(filepath.Dir(configPath), publisher, read)
-		history := ny27nowplaying.NewHistoryController(filepath.Dir(configPath), publisher, bridge.NewPlaybackHistorySource(client, manager.Endpoint, manager.MediaEndpoint))
+		playback := deckplays.Share(bridge.NewPlaybackHistorySource(client, manager.Endpoint, manager.MediaEndpoint))
+		history := ny27nowplaying.NewHistoryController(filepath.Dir(configPath), publisher, ny27nowplaying.HistorySource(playback))
+		plays := deckplays.New()
+		go plays.Run(ctx, playback)
 		go controller.Run(ctx)
 		go history.Run(ctx)
 		go func() {
-			serveNY27DesktopPipe(os.Stdin, os.Stdout, controller, history)
+			serveDesktopPipe(os.Stdin, os.Stdout, plays, controller, history)
 			stop()
 		}()
 	}

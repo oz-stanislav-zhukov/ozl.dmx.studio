@@ -12,7 +12,7 @@
       <label><span>{{ copy.nick }}</span><UIInput v-model="nick" maxlength="40" autocomplete="off" /></label>
       <label><span>{{ copy.name }}</span><UIInput v-model="name" maxlength="60" autocomplete="off" /></label>
       <div class="account-profile__foot">
-        <span class="account__note">@{{ account?.login }}</span>
+        <span class="account__note">{{ copy.login }}: {{ account?.login }}</span>
         <UIButton v-if="edited" type="submit" variant="primary" :busy="busy">{{ copy.save }}</UIButton>
       </div>
       <p v-if="wrong" class="account__error" role="alert">{{ wrong }}</p>

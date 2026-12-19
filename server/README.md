@@ -9,6 +9,11 @@ computer (AES-256-GCM; the key is wrapped by a scrypt key from the password and
 by a recovery code). The server stores ciphertext, a login proof, the profile
 (login, nickname, name, avatar) and device names.
 
+The account also keeps a play history in plain form: title, artist, start and
+how long a track really played (30 seconds or more), grouped into sets.
+`GET /people/:nickname` shows it with the nickname, name and avatar, but only
+while the owner keeps the page open. The sign-in name is never shown.
+
 - Run: `STUDIO_DATA_DIR=/abs/path STUDIO_PORT=4180 node index.js`
 - One-time registration code: `STUDIO_DATA_DIR=/abs/path node invite.js [days]`
 - Tests: `node --test test/*.test.js`

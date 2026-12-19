@@ -20,6 +20,7 @@ const { createAccountRemote } = require('./studio-account-remote.cjs')
 const { createAccountSsh } = require('./studio-account-ssh.cjs')
 const { createAccountStore } = require('./studio-account-store.cjs')
 const { createDocument } = require('./studio-account-document.cjs')
+const { createPlayDelivery } = require('./studio-account-plays.cjs')
 
 // Only the Go bridge receives this explicit opt-in, never a renderer or admin window.
 let nowPlayingLaunch = consumeNowPlayingEnv()
@@ -278,12 +279,15 @@ async function start() {
     })
   }
   const accountSsh = createAccountSsh(data)
-  const removeAccountIpc = registerStudioAccountIpc(ipcMain, contents, origin, createStudioAccount({
+  const account = createStudioAccount({
     store: createAccountStore(data, safeStorage), remote: createAccountRemote(), ssh: accountSsh,
     document: createDocument({ version: info.version, readConnection: () => readSettings(config),
       connectionKeys: deviceKeys, keys: accountKeys, ssh: accountSsh }),
-  }), () => closing)
-  w.once('closed', removeAccountIpc)
+  })
+  const removeAccountIpc = registerStudioAccountIpc(ipcMain, contents, origin, account, () => closing)
+  const playDelivery = createPlayDelivery({ profile: data, rpc: bridge.plays, account })
+  playDelivery.start()
+  w.once('closed', () => { removeAccountIpc(); playDelivery.close() })
   contents.setWindowOpenHandler(({ url, referrer, postBody }) => {
     if (sameOrigin(contents.getURL(), origin) && (!referrer?.url || sameOrigin(referrer.url, origin))) {
       if (isNy27AdminLink(url)) {

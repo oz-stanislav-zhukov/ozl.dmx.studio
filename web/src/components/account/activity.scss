@@ -1,0 +1,95 @@
+@use '../../styles/button-feedback' as motion;
+
+@mixin strength {
+  --cell: color-mix(in srgb, var(--color-text) 8%, transparent);
+  &[data-strength='1'] { --cell: color-mix(in srgb, var(--color-accent) 30%, var(--color-dialog-bg)); }
+  &[data-strength='2'] { --cell: color-mix(in srgb, var(--color-accent) 52%, var(--color-dialog-bg)); }
+  &[data-strength='3'] { --cell: color-mix(in srgb, var(--color-accent) 76%, var(--color-dialog-bg)); }
+  &[data-strength='4'] { --cell: var(--color-accent); }
+  border-radius: 2px;
+  background: var(--cell);
+}
+
+.account-activity {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-variant-numeric: tabular-nums;
+
+  h4, h5, dl, dd, ol { margin: 0; }
+  &__wait { height: 150px; border-radius: 8px; background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+  &__tiles {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px 12px;
+    div { display: flex; flex-direction: column; gap: 2px; }
+    dd { color: var(--color-text-strong); font-size: 17px; font-weight: 650; white-space: nowrap; }
+    dt { color: var(--color-text-secondary); font-size: 11px; line-height: 1.35; }
+    small { display: block; font-size: inherit; }
+  }
+  &__tops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  &__recent {
+    summary {
+      display: flex; align-items: center; gap: 7px; width: fit-content; margin: 0 0 4px -8px; padding: 6px 8px; border-radius: 7px;
+      font-size: 13px; font-weight: 600; list-style: none; cursor: pointer;
+      @include motion.surface();
+      .ui-icon { transition: .2s; }
+    }
+    &[open] summary .ui-icon { transform: rotate(90deg); }
+    li {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 12px; min-height: 38px; font-size: 13px;
+      > :last-child { text-align: right; }
+    }
+  }
+  &__live { color: var(--color-accent); font-size: 12px; font-weight: 600; }
+}
+
+.activity-top {
+  h5 { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+  ol { display: grid; gap: 8px; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; font-size: 13px; }
+  i { grid-column: 1 / -1; height: 3px; min-width: 3px; border-radius: 2px; background: var(--color-accent); }
+  &__name {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    small { display: block; overflow: hidden; color: var(--color-text-secondary); font-size: 11px; text-overflow: ellipsis; }
+  }
+}
+
+.activity-graph {
+  display: grid;
+  gap: 8px;
+  &__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 28px; }
+  &__modes {
+    display: flex; gap: 2px;
+    button {
+      padding: 5px 9px; border: 0; border-radius: 7px; color: var(--color-text-secondary); font-size: 12px; cursor: pointer;
+      @include motion.surface();
+      &[aria-pressed='true'] { --button-surface: var(--ui-control-selected-bg); color: var(--ui-control-selected-text); font-weight: 600; }
+    }
+  }
+  // Both views share 53 week columns, so the months stay in place.
+  &__days { display: grid; grid: repeat(7, 1fr) / auto-flow calc((100% - 52 * 2px) / 53); gap: 2px; i { aspect-ratio: 1; @include strength; &:hover { outline: 1px solid var(--color-text); } } }
+  &__weeks {
+    display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); gap: 2px; height: 86px;
+    span { display: flex; align-items: flex-end; &:hover i { background: var(--color-text-strong); } }
+    i { width: 100%; border-radius: 2px 2px 0 0; background: var(--color-accent); }
+  }
+  &__months {
+    display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); gap: 2px; height: 14px; margin-top: 4px; color: var(--color-text-secondary); font-size: 10px;
+    span { grid-row: 1; width: 0; white-space: nowrap; }
+  }
+  &__scale { display: flex; align-items: center; justify-content: flex-end; gap: 3px; color: var(--color-text-secondary); font-size: 11px; i { width: 10px; height: 10px; margin-inline: 1px; @include strength; } }
+}
+
+.account-public {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: 13px;
+  &__open, &__link { display: flex; align-items: center; gap: 4px; }
+  &__link { width: 100%; a { color: var(--color-text-strong); overflow-wrap: anywhere; } }
+  button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; color: var(--color-text-secondary); cursor: pointer; @include motion.surface(); }
+}
+
+@media (max-width: 720px) {
+  .account-activity__tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+  .account-activity__tops { grid-template-columns: minmax(0, 1fr); }
+}

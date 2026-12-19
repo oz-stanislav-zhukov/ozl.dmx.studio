@@ -113,3 +113,18 @@ test('large settings and an avatar travel in pieces the site accepts', async t =
   assert.equal((await pc.call('profile', { nick: 'Оз', avatar: 'data:image/jpeg;base64,' + picture })).profile.nick, 'Оз')
   assert.ok(largest > 4000 && largest < 12_000, String(largest))
 })
+
+test('activity reaches the account and the recording switch stops it', async t => {
+  const { computer, invite } = await world(t)
+  const pc = computer('PC'), now = Date.now(), id = require('node:crypto').randomUUID
+  assert.equal(await pc.call.recording(), null)
+  await pc.call('register', { login: 'oz', password: 'long enough', invite: invite() })
+  assert.equal(await pc.call.recording(), 'oz')
+  const row = { id: id(), set: id(), title: 'One', artist: 'A', startedAt: now - 60_000, endedAt: now, playedMs: 60_000, setMs: 60_000, offset: 300, closed: true }
+  await pc.call.sendPlays('oz', [row])
+  assert.deepEqual([(await pc.call('activity', {})).stats.plays, (await pc.call('activity', {})).plays[0].title], [1, 'One'])
+  await assert.rejects(pc.call.sendPlays('friend', [row]))
+  assert.equal((await pc.call('profile', { record: false, open: true })).profile.open, true)
+  assert.equal(await pc.call.recording(), null)
+  await pc.call.sendPlays('oz', [row])
+})

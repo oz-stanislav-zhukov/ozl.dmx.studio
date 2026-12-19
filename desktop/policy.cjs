@@ -14,6 +14,8 @@ function approvedExternal(raw) {
     const u = new URL(raw)
     return u.protocol === 'https:' && !u.port && !u.username && !u.password && (
       u.hostname === 'enginedj.com' ||
+      // Only public DJ pages; the site's admin has its own window.
+      (u.hostname === 'ny27.ozliginus.com' && /^\/@[a-z0-9][a-z0-9_.-]{1,31}$/.test(u.pathname) && !u.search && !u.hash) ||
       (u.hostname === 'github.com' &&
         (u.pathname === '/Cd1s/EngineX-OS' || u.pathname.startsWith('/Cd1s/EngineX-OS/')))
     )

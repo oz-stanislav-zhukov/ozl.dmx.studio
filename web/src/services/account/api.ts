@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue'
 import type { ShowConfig } from '../types'
 import type { ConnectionConfig } from '../connection'
+import type { Activity, PlayPage } from './activity'
 
-export interface AccountProfile { login: string; nick: string; name: string; avatar: string; created: number }
+export interface AccountProfile { login: string; nick: string; name: string; avatar: string; created: number; open?: boolean; record?: boolean }
 export interface Version { id: string; created: number; device: string; size: number }
 export interface Device { id: string; name: string; created: number; seen: number; current: boolean }
 export interface AccountState {
@@ -21,7 +22,9 @@ interface Calls {
   login: [{ login: string; password: string }, object]
   recover: [{ login: string; recovery: string; password: string }, object]
   password: [{ old: string; password: string }, object]
-  profile: [Partial<Pick<AccountProfile, 'nick' | 'name' | 'avatar'>>, { profile: AccountProfile }]
+  profile: [Partial<Pick<AccountProfile, 'nick' | 'name' | 'avatar' | 'open' | 'record'>>, { profile: AccountProfile }]
+  activity: [object, Activity]
+  plays: [{ before: string }, PlayPage]
   dropDevice: [{ id: string }, object]
   logout: [object, object]
   upload: [Mine & { force?: boolean }, { conflict?: Version; snapshots?: Version[] }]
