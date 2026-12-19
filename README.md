@@ -1,67 +1,105 @@
 # ozl.dmx.studio
 
-A web-based lighting and show control studio for **EngineX OS** (Numark), delivered as a single Windows executable. The application embeds a Vue 3 interface, a Go bridge, and an SSH tunnel to the existing DMX module on the player. Node.js is required only for development; the interface runs in a regular browser, with no Electron or WebView window.
+Настольная студия для управления DMX-светом во время DJ-сета на **Numark с EngineX OS**. Студия показывает обе деки, анализирует мастер-микс и управляет светом в такт музыке. Во время автошоу можно взять под контроль отдельный канал, сыграть световой акцент на MIDI-клавиатуре и вернуть канал автоматике.
 
-> **Tested hardware:** this software was developed and tested against the **Numark MixStream Pro Go** running EngineX OS. It has **not been tested on any other controller or platform**. Use at your own risk on untested devices.
+Интерфейс работает на компьютере. Хелпер на Numark получает звук и данные дек, рассчитывает значения каналов и передаёт их приборам. На пульте также хранится применённая конфигурация шоу.
 
-## Requirements
+**Проверенная установка** — Numark Mixstream Pro Go, LED Mini Spider 15CH и BEKBOES DW-8BLL 18CH. Для других моделей сверяйте режим прибора и назначение каждого канала с его документацией.
 
-- Windows with the OpenSSH client installed
-- A Numark player running EngineX OS, reachable over SSH (Tailscale or LAN)
-- The DMX helper installed on the player (custom build with lighting show support)
+[Первый запуск](#первый-запуск) · [Автошоу](#автошоу) · [Ручное управление](#ручное-управление) · [Приборы](#приборы) · [Сборка](#сборка)
 
-## Getting started
+## Что есть в студии
 
-Close any console window of a previous panel version, then run `START.cmd` or `ozl.dmx.studio-v0.6.3.exe`. The browser opens at `http://127.0.0.1:17835`. Keep the console window open while the application runs. If the SSH connection drops, restart the application. Connection settings are stored in `connection.json` next to the executable; a backup copy is kept automatically.
+| Раздел | Что можно делать |
+| --- | --- |
+| Обзор | Следить за деками, мастер-миксом, состоянием выхода и значениями DMX по приборам. |
+| Engine OS | Смотреть BPM, долю, позицию, волны треков и положение фейдеров. После разблокировки управления можно запускать и приостанавливать деку, переходить к позиции на волне. |
+| Музыкальное шоу | Выбрать источник ритма, настроить распознавание спокойных участков, нарастаний и дропов, отрегулировать свет и движение каждого прибора. |
+| Приборы | Назначить профили и адреса, управлять каналами фейдерами, выбрать источник сигнала или привязать MIDI-клавишу. |
+| Монитор | Проверить спектр, историю громкости, частотные полосы, удары и DMX-кадр. Следить за температурой, нагрузкой и памятью Numark. |
+| NY27 | Работать с заявками на треки, собирать плейлист и публиковать текущий трек через отдельно настроенную интеграцию. |
 
-## Engine OS (v0.6.3)
+## Первый запуск
 
-Open **Engine OS** in the left rail. Its original deck cards, stacked lanes, and right rail are unchanged. The button in the right rail shows or hides the bottom master mix with the helper's measured levels. The native FX strip is omitted; battery status is not exposed.
+Для готовой Windows-сборки нужны клиент OpenSSH, доступ к Numark по SSH-ключу и установленный на пульте совместимый [DMX-хелпер](controller-helper/). Node.js и Go нужны только для сборки из исходников.
 
-The decks follow real transport, played BPM, pitch, position and beat phase over the existing SSH connection. An offline or stale deck displays no data instead of paused. On the tested Mixstream the clock feed does not supply track titles or waveforms. The lanes show a real beat grid by default. For a waveform, click the deck's title row and choose the same audio track from the PC. The file stays in the browser. It is marked **PC file · manual** and must be replaced or cleared when the track changes, as the clock does not verify its identity. The tab never controls playback, FX or DMX.
+1. Запустите `ozl.dmx.studio-Windows-x64.exe`. Из корня собранного проекта его открывает [START.cmd](START.cmd).
+2. В **Настройки → Подключение** укажите адрес Numark, пользователя и порт SSH. В общей сети подойдёт локальный IP пульта, из другой сети — адрес Tailscale или имя MagicDNS. Поле «Веб-адрес» относится к локальному интерфейсу на ПК.
+3. Нажмите **Проверить соединение**. Проверьте строки SSH и хелпера. Сохраните настройки и нажмите **Переподключить**. Перед переподключением сохраните нужные правки шоу.
+4. В **Настройки → Выходы** проверьте выход DMX и юниверс. В **Приборы** сверьте профили, режимы и начальные адреса с настройками самих приборов.
+5. Включите трек. При остановленном DMX уже можно проверить BPM, мастер-микс и реакцию индикатора удара. Начните с небольшой яркости и выключенных лазеров и стробов.
+6. Нажмите **Применить** (`Ctrl+S`), чтобы записать шоу на пульт. **Запустить выход** включает передачу DMX отдельно.
 
-QA: `node --test QA/engine-telemetry.test.mjs QA/engine-wave.test.mjs`; `go test ./cmd/... ./internal/...`. With the bridge listening and stopped DMX, `node QA/engine-ui-smoke.mjs http://127.0.0.1:17835` exercises the preserved right rail and master mix toggle, live telemetry and (if there is a play position) the browser waveform in an isolated Edge profile.
+**Blackout** гасит свет и останавливает передачу DMX. При потере связи команда может не дойти до пульта. Проверьте состояние приборов на месте. Перед сменой адресов или профилей остановите выход.
 
-## Fixture patch
+### Если нет связи
 
-| Fixture | Mode | Address |
-|---|---|---|
-| LED Mini Spider | 15CH | A001 |
-| BEKBOES DW-8BLL | 18CH | A016 |
+- **Host key verification failed** — SSH проверяет ключ для каждого адреса отдельно. При первом подключении выполните в терминале `ssh -p 22 root@<адрес-пульта>`, подставив свои порт, пользователя и адрес. Подтверждайте ключ только после сверки отпечатка с доверенным ключом Numark.
+- **Таймаут SSH** — проверьте доступность адреса и порта с этого компьютера. Для частного IPv4 проверка Tailscale пропускается.
+- **SSH работает, хелпер недоступен** — проверьте, запущен ли мод DMX Studio на Numark и совпадает ли удалённый порт хелпера. По умолчанию это `17834`.
 
-The BEKBOES profile is based on the owner's own measurements, not on the official manual. The Spider occupies channels 1-15, the BEKBOES channels 16-33. Auto-rotation, lasers, strobe and macros are disabled in the current profiles; reset is disabled on the Spider as well. Older user profiles are kept in the configuration for history but are not used in the patch.
+На Windows настройки подключения обычно хранятся в `%APPDATA%\ozl.dmx.studio\connection.json`. Точный путь показан в разделе подключения. Шоу и профили можно экспортировать и импортировать через меню **Файл**. Перед экспериментами сохраните экспорт рабочего шоу.
 
-## Music and lighting
+## Автошоу
 
-The Sound section offers four modes: **Hybrid** combines the real Engine master audio tap with deck tempo, **Audio** follows the sound, **Beat** follows the rhythm, and **Off** returns manual control. The Balanced style changes scenes every 16 beats: movement, BEKBOES palettes and the eight LED groups of the Spider. Energetic, Ambient and Manual styles are also available. Low and high frequency bands drive the LED envelopes; beats add a small white accent. Motor movement is kept separate from audio pulsation. In Audio and Hybrid modes, silence or stale audio data dims the master brightness.
+В **Настройки → Звук** регулируются усиление анализа, порог и чувствительность к ударам. Стиль и акценты находятся в **Настройки → Музыкальное шоу**.
 
-Width and height set the movement limit; RGB and white set the color limit. Speed is the cycle length in beats: a larger value means a slower cycle. The show enforces a minimum cycle length and motor speed. The two moving fixtures run with different phases while sharing the same musical rhythm.
+В гибридном режиме темп и фаза доли приходят с деки, а характер света определяется по мастер-миксу. Можно также вести шоу по звуку или по темпу. Усиление анализа меняет чувствительность к сигналу и не влияет на громкость музыки в колонках.
 
-All changes are local first: **Apply** saves the configuration on the player, **Start Output** enables DMX. Run Blackout before changing addresses or profiles. There is no automatic Apply or Start. The output is left stopped after installation. The physical quality of the show must be verified by the owner under real music.
+В стиле **Энергичное** (Energetic) хелпер учитывает уровень, баланс частот и последовательность ударов. Настройки позволяют подстроить распознавание участков под музыкальный материал.
 
-`show-config.json` is a snapshot of the installed configuration. It can be imported via File > Import Show and then applied. The working configuration is stored on the player; the file next to the executable is never loaded automatically. Profiles are embedded in the executable; the `profiles` folder extends the catalog with JSON files. Profile import and export support a single profile or a collection.
+| Участок | LED Mini Spider | BEKBOES |
+| --- | --- | --- |
+| Спокойная часть | Мягкие переливы и волна по двум ногам. Настраиваются глубина, скорость и резкость волны. | Плавные переходы насыщенных цветов. Белый включается отдельно через W. |
+| Грув и нарастание | Яркость отдельных светодиодов реагирует на музыку и удары. | Меняются яркость, цвет и скорость вращения. |
+| Дроп | Короткие вспышки, разные сочетания восьми светодиодов и резкие смены положения. | Быстрые смены цвета по ударам, контрастные паузы и отдельное управление жёлтым стробом. |
 
-## Build and recovery
+Если на тихом участке волна почти незаметна, уменьшите нижний уровень яркости Spider и оставьте высокий пик. Если вокал запускает дроп, проверьте индикаторы баса и ударов, затем подстройте порог баса и число последовательных ударов.
 
-`scripts/build.ps1` builds the Vue frontend, embeds the assets and produces the executable. The DMX helper sources are in `controller-helper`, with the original licenses preserved. The NH10 target requires a static Linux ARMv7 build. Do not modify the player firmware or Engine OS for the panel.
+## Ручное управление
 
-Backups of the previous helper, show.json and sources on the player are kept under `/data/enginex/mods-state/dmx-studio/backups/`. To roll back: stop DMX first, then the helper lifecycle, restore the binary and show.json from the backup folder, and start only the DMX helper. The old helper does not understand the new profile sources, so restore the configuration together with the binary.
+У каждого канала есть фейдер и переключатель **Авто**. Например, можно вести яркость вручную, пока шоу продолжает управлять движением. Для реакции на музыку выберите источник — общий уровень, низкие, средние, высокие частоты или удар.
 
-Verification records and acceptance limits: `QA/verification.md` and the per-version files in `QA/`.
+При привязке MIDI-клавиши сила нажатия задаёт величину акцента. В ручном режиме клавиша управляет фейдером. В режиме **Авто** акцент накладывается на шоу, а после отпускания управление возвращается автоматике. Педаль сустейна удерживает акцент.
 
-## Features (0.5.x - 0.6.0)
+## Приборы
 
-- **Overview** as the default screen with both decks, real master mix indicators, and live status; stale data is shown as unknown, never fabricated
-- Rail-only navigation, Ctrl+B toggles the fixture sidebar, inspector inside the fixtures page
-- BEKBOES pan (global channel 16) is capped at 235 in DMX; the fixture's built-in standalone program is not affected by this cap
-- Motor acceleration limiting and 8-bit smoothing; motors are parked by default and must be enabled explicitly in the fixture inspector
-- 16-band real-time spectrum analysis and a 24-second loudness history; analysis gain adjustable from -40 to +18 dB (does not change music volume)
-- Operator panel: CPU, load, memory, temperature, free disk, uptime, player model and EngineX version
-- Poll interval setting 100-1000 ms (default 200 ms, limited by actual RTT)
-- Built-in **EngineX console** button opens the stock Numark console over the same SSH at `http://127.0.0.1:27880`; the access code is shown on the deck under Settings > About. Stock authentication is kept; no automatic playback actions
-- **Music show program** (0.6.0): heuristic break/groove/build/drop detection from audio energy, with explicit opt-in for lasers, LED strobe and yellow strobe (all off by default)
-- Blackout extinguishes lights and effects while holding the last transmitted motor positions
+Пример патча в первом юниверсе. Адрес на приборе должен совпадать с началом диапазона в студии.
 
-## License and support
+| Профиль | Режим | Адреса | Каналы для проверки |
+| --- | --- | --- | --- |
+| [LED Mini Spider](profiles/mini-spider-show-15ch.json) | 15CH | A001–A015 | A001–A002 — движение, A003 — яркость, A005–A012 — две группы по четыре светодиода |
+| [BEKBOES DW-8BLL](profiles/bekboes-dw-8bll-18ch.json) | 18CH | A016–A033 | A016 — Pan, A019 — вращение головы, A020–A021 — панели, A024–A027 — RGBW, A032 — жёлтый строб |
 
-This is a private project. The DMX helper sources in `controller-helper` retain their original licenses.
+Профиль BEKBOES основан на замерах конкретного экземпляра. У Spider в этой установке вторая нога развёрнута, поэтому автошоу учитывает обратный порядок светодиодов. Ручная адресация остаётся прямой.
+
+Значения в мониторе показывают кадр хелпера. Обратной связи о фактическом положении моторов и яркости ламп по этим данным нет.
+
+## Сборка
+
+Для разработки установите Go 1.26, Node.js с npm и Git. Запускайте команды из корня репозитория на соответствующей платформе.
+
+| Платформа | Команда | Результат |
+| --- | --- | --- |
+| Windows x64 | `BUILD-Windows.bat` | `desktop/release/windows-x64/ozl.dmx.studio-Windows-x64.exe` |
+| macOS | `sh BUILD-MacOS.sh` | DMG в `desktop/release/macos-arm64/` и `desktop/release/macos-x64/` |
+
+Сборка упаковывает интерфейс Vue, локальный мост Go и профили в приложение Electron. Хелпер собирается и устанавливается отдельно. Для Numark NH10 используется Linux ARMv7. Обновление приложения на ПК оставляет установленный хелпер без изменений.
+
+### Карта репозитория
+
+| Каталог | Назначение |
+| --- | --- |
+| [desktop](desktop/) | Окно Electron, запуск моста, интеграции, упаковка приложения |
+| [web/src](web/src/) | Интерфейс Vue 3 и TypeScript, локализация, управление шоу |
+| [cmd/ozl-dmx-studio](cmd/ozl-dmx-studio/) и [internal](internal/) | Точка входа Go, локальный API, SSH-туннели, диагностика и каталог профилей |
+| [controller-helper/dmx-studio](controller-helper/dmx-studio/) | Анализ музыки, логика движения и света, ручное управление и формирование DMX-кадров на пульте |
+| [profiles](profiles/) | JSON-профили приборов |
+| [operator-web](operator-web/README.md) | Экспериментальный браузерный интерфейс второго оператора с отдельным запуском |
+| [QA](QA/) | Проверки и отчёты по версиям |
+
+Для проверки моста выполните `go test ./cmd/... ./internal/...` из корня проекта. Для тестов оболочки выполните `npm test` в `desktop/`. Хелпер имеет собственный Go-модуль. Его тесты запускаются в Linux из `controller-helper/` командой `go test ./dmx-studio`.
+
+## Лицензии
+
+Частный проект. Для исходников в [controller-helper](controller-helper/) сохраняются лицензии их авторов.
