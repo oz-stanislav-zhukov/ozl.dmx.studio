@@ -43,7 +43,7 @@ export const guideEn: GuideMessages = {
       rows: [
         { label: 'Connect', text: 'In Tools → Connection, enter the Numark address, check the link and save. Reconnect if the session still uses the old settings.' },
         { label: 'Check the patch', text: 'In Fixtures, match each profile, mode, universe and address to the physical fixture. Check the route in Settings → Outputs.' },
-        { label: 'Choose how the show follows music', text: 'In Audio, choose a mode. Hybrid combines deck timing with the master mix. Check BPM and the audio meters before starting output.' },
+        { label: 'Choose how the show follows music', text: 'Open Settings → Audio to check the input. Hybrid combines deck timing with the master mix. Check BPM and the audio meters before starting output.' },
         { label: 'Apply', text: 'Choose Apply show (✓ or Ctrl+S). This sends your draft to the Numark; it does not start DMX.' },
         { label: 'Start only if needed', text: 'Check that the rig is clear. Keep brightness low, lasers and strobes off, and the BEKBOES motors parked. Then choose Start output (▶).' },
       ],
@@ -52,7 +52,7 @@ export const guideEn: GuideMessages = {
     },
     audio: {
       title: 'Sound and rhythm',
-      intro: 'Audio → Mode decides what the lights follow. The audio meters show the Numark master mix, not each deck or the PC microphone.',
+      intro: 'Settings → Audio → Mode decides what the lights follow. The audio meters show the Numark master mix, not each deck or the PC microphone.',
       rows: [
         { label: 'Off / manual', text: 'No music reaction. The Console still controls the show’s brightness, color and chosen pattern.' },
         { label: 'By beat', text: 'Effects follow the beat clock, not loudness. Follow deck in Console uses the live deck clock when available; BPM is the local fallback.' },
@@ -65,7 +65,7 @@ export const guideEn: GuideMessages = {
     },
     show: {
       title: 'Music show',
-      intro: 'Audio → Show source selects the scene logic. Audio → Mode selects the input. Those are separate controls.',
+      intro: 'Settings → Music show → Show source selects the scene logic. Settings → Audio → Mode selects the input. Those are separate controls.',
       rows: [
         { label: 'Phrases (classic show)', text: 'Scenes switch after a set number of beats. Use Show phrase length to set that interval and Show style to change the character of the scenes.' },
         { label: 'Music show', text: 'With By audio or Hybrid and a non-manual style, the show estimates breaks, builds and drops from live audio. It does not read a track timeline. By beat uses phrase timing instead.' },
@@ -127,7 +127,7 @@ export const guideRu: GuideMessages = {
       rows: [
         { label: 'Подключитесь', text: 'В «Инструменты → Подключение» укажите адрес Numark, проверьте связь и сохраните. Если сессия старая, нажмите «Переподключить».' },
         { label: 'Сверьте патч', text: 'В «Приборах» сверьте профиль, режим, юниверс и адрес с самим прибором. Маршрут DMX проверьте в «Настройки → Выходы».' },
-        { label: 'Настройте звук', text: 'Откройте «Звук» и выберите режим. «Гибрид» совмещает ритм деки и реакцию на мастер-микс. До запуска проверьте BPM и индикаторы уровня.' },
+        { label: 'Настройте звук', text: 'Откройте «Настройки → Звук». «Гибрид» совмещает ритм деки и реакцию на мастер-микс. До запуска проверьте BPM и индикаторы уровня.' },
         { label: 'Примените шоу', text: 'Нажмите ✓ или Ctrl+S. Черновик уйдёт на Numark, но DMX не запустится.' },
         { label: 'Запустите выход, только если нужно', text: 'Убедитесь, что площадка свободна. Оставьте низкую яркость, лазеры и стробы выключенными, моторы BEKBOES припаркованными. Затем нажмите ▶ «Запустить выход».' },
       ],
@@ -136,7 +136,7 @@ export const guideRu: GuideMessages = {
     },
     audio: {
       title: 'Звук и ритм',
-      intro: '«Звук → Режим» определяет, за чем следует свет. Индикаторы показывают мастер-микс Numark, не отдельные деки и не микрофон ПК.',
+      intro: '«Настройки → Звук → Режим» определяет, за чем следует свет. Индикаторы показывают мастер-микс Numark, не отдельные деки и не микрофон ПК.',
       rows: [
         { label: 'Выключен / ручной', text: 'Нет реакции на музыку. Яркость, цвет и выбранный рисунок по-прежнему задаются в «Пульте».' },
         { label: 'По темпу', text: 'Свет следует ритму, а не громкости. «Следовать за деком» в «Пульте» берёт ритм с деки, когда он доступен. Если данных с деки нет, используется установленный BPM.' },
@@ -149,7 +149,7 @@ export const guideRu: GuideMessages = {
     },
     show: {
       title: 'Музыкальное шоу',
-      intro: '«Звук → Источник шоу» выбирает логику сцен. «Звук → Режим» выбирает сигнал для реакции. Это разные настройки.',
+      intro: '«Настройки → Музыкальное шоу → Источник шоу» выбирает логику сцен. «Настройки → Звук → Режим» выбирает сигнал для реакции. Это разные настройки.',
       rows: [
         { label: 'Фразы (классическое шоу)', text: 'Сцены меняются через заданное число долей. «Длина фразы шоу» задаёт интервал, «Стиль шоу» меняет характер сцен.' },
         { label: 'Музыкальное шоу', text: 'В режимах «По звуку» и «Гибрид» с неручным стилем программа оценивает паузы, нарастания и дропы по живому звуку. Разметку трека она не читает. Режим «По темпу» работает по фразам.' },

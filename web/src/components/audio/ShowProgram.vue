@@ -1,5 +1,15 @@
 <template>
   <div class="show-program">
+    <div class="field-row">
+      <span class="field-row__label">{{ t('audio.showStyle') }}</span>
+      <UISelect v-model="styleModel" :aria-label="t('audio.showStyle')" :options="styleOptions" :disabled="!showSupported" />
+      <span class="field-row__value" />
+    </div>
+    <div v-if="!autoLocked" class="field-row">
+      <span class="field-row__label">{{ t('audio.showPhrase') }}</span>
+      <UIInputNumber v-model="phraseModel" :aria-label="t('audio.showPhrase')" :min="4" :max="64" :step="1" :disabled="!showSupported" />
+      <span class="field-row__value" />
+    </div>
     <div v-if="!auto" class="field-row">
       <span class="field-row__label">{{ t('showProgram.program') }}</span>
       <UISelect v-model="programModel" :options="programOptions" :disabled="locked" :aria-label="t('showProgram.program')" />
@@ -72,6 +82,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import './ShowProgram.scss'
+import { autoStyle } from './audioFlow'
+import UIInputNumber from '../../shared/ui/UIInputNumber.vue'
 import UISelect from '../../shared/ui/UISelect.vue'
 import UISlider from '../../shared/ui/UISlider.vue'
 import UISwitch from '../../shared/ui/UISwitch.vue'
@@ -139,6 +151,30 @@ const show = useShowStore()
 
 // Every control writes the store draft only. No actions are triggered here:
 // values reach the helper through the explicit Apply button.
+const draft = computed(() => show.draft)
+const showSupported = computed(() => show.status?.capabilities?.lightingShow === 1)
+const autoLocked = computed(() => show.status?.capabilities?.studioAuto === 1 && show.status.config.studioAuto !== false)
+// Studio Auto honors the stored style except 'manual' (helper studioAutoValue),
+// so the style stays editable there; the change goes out with Apply.
+const styleModel = computed<string>({
+  get: () => autoLocked.value ? autoStyle(draft.value.showStyle) : draft.value.showStyle,
+  set: value => {
+    if (value === 'balanced' || value === 'energetic' || value === 'ambient' || value === 'manual' && !autoLocked.value) {
+      draft.value.showStyle = value
+    }
+  },
+})
+const phraseModel = computed<number>({
+  get: () => draft.value.showPhraseBeats,
+  set: value => { if (!autoLocked.value) draft.value.showPhraseBeats = value },
+})
+
+const styleOptions = computed(() => [
+  ...(autoLocked.value ? [] : [{ value: 'manual', label: t('audio.styleManual') }]),
+  { value: 'balanced', label: t('audio.styleBalanced') },
+  { value: 'energetic', label: t('audio.styleEnergetic') },
+  { value: 'ambient', label: t('audio.styleAmbient') },
+])
 const supported = computed(() => show.status?.capabilities?.showDirector === 1)
 const diagnostic = computed(() => showProgramDiagnostic(show.status, show.connected, show.audioView, show.draft))
 const locked = computed(() => !show.connected || !supported.value)

@@ -39,7 +39,7 @@
       >
         <header class="settings-workbench__heading">
           <h3>{{ sections.find(section => section.id === active)?.label }}</h3>
-          <p v-if="active !== 'ny27'">{{ t('workbench.' + active) }}</p>
+          <p v-if="active !== 'ny27' && active !== 'audio'">{{ t('workbench.' + active) }}</p>
         </header>
         <template v-if="active === 'appearance'">
           <div class="settings-group">
@@ -90,6 +90,7 @@
           </div>
         </template>
 
+        <AudioPanel v-else-if="active === 'audio'" />
         <template v-else-if="active === 'lights'">
           <div class="settings-group"><ShowProgram /></div>
         </template>
@@ -154,7 +155,7 @@
           <h4 class="settings-workbench__subheading">{{ t('workbench.routing') }}</h4>
         </template>
 
-        <template v-if="active === 'lights' || active === 'outputs'">
+        <template v-if="active === 'audio' || active === 'lights' || active === 'outputs'">
           <div class="settings-workbench__apply">
             <span role="status">
               <UIIcon :name="!show.connected ? 'plug' : show.dirty ? 'pencil' : 'check-circle'" :size="13" />
@@ -206,6 +207,7 @@ import UISwitch from '../../shared/ui/UISwitch.vue'
 import ConnectionSettings from './ConnectionSettings.vue'
 import DiscardEditsModal from './DiscardEditsModal.vue'
 import OutputsPanel from '../outputs/OutputsPanel.vue'
+import AudioPanel from '../audio/AudioPanel.vue'
 import ShowProgram from '../audio/ShowProgram.vue'
 import Ny27AdminKeySettings from '../ny27/Ny27AdminKeySettings.vue'
 import NowPlayingControl from '../ny27/NowPlayingControl.vue'
@@ -217,7 +219,7 @@ import { VERSION } from '../../services/types'
 import { laneWaveMode } from '../../stores/laneWave'
 import { deckFadersEnabled } from '../../services/deckControl'
 
-type SectionId = 'appearance' | 'lights' | 'shortcuts' | 'outputs' | 'connection' | 'ny27' | 'about'
+type SectionId = 'appearance' | 'audio' | 'lights' | 'shortcuts' | 'outputs' | 'connection' | 'ny27' | 'about'
 
 const props = defineProps<{ open: boolean; initialSection?: SectionId }>()
 defineEmits<{ 'update:open': [open: boolean]; editJson: [] }>()
@@ -239,6 +241,7 @@ const applyError = ref('')
 
 const sections = computed(() => [
   { id: 'appearance' as const, label: t('settings.appearance'), icon: 'palette' },
+  { id: 'audio' as const, label: t('panels.audio'), icon: 'soundwave' },
   { id: 'lights' as const, label: t('showProgram.title'), icon: 'lightbulb' },
   { id: 'outputs' as const, label: t('panels.outputs'), icon: 'share' },
   { id: 'connection' as const, label: t('settings.connection'), icon: 'ethernet' },

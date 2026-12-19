@@ -1,12 +1,12 @@
 <template>
   <section class="audio-flow" :aria-labelledby="headingId">
-    <!--header class="audio-flow__heading">
-      <h2 :id="headingId">{{ t('flowTitle') }}</h2>
+    <header class="audio-flow__heading">
+      <h2 class="sr-only" :id="headingId">{{ t('flowTitle') }}</h2>
       <span v-if="pending || report.link === 'live'" :data-pending="pending">
         <UIIcon v-if="pending" name="pencil" :size="12" />
         {{ t(pending ? 'pending' : 'applied') }}
       </span>
-    </header-->
+    </header>
     <ol class="audio-flow__steps">
       <li v-for="(card, index) in cards" :key="card.id" :data-step="card.id" :data-state="card.state" :data-tone="card.tone">
         <h3>
@@ -36,7 +36,7 @@
         </details>
       </li>
     </ol>
-    <!--details class="audio-flow__details audio-flow__frame-help">
+    <details class="audio-flow__details audio-flow__frame-help">
       <summary>
         <UIIcon name="info-circle" :size="13" />
         {{ t('frameHelp') }}
@@ -44,7 +44,7 @@
       </summary>
       <p>{{ t('deliveryNote') }}</p>
       <p>{{ t('frameInMonitor') }}</p>
-    </details-->
+    </details>
   </section>
 </template>
 

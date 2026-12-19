@@ -5,7 +5,7 @@
       <UISlider v-model="dbModel" :aria-label="t('audio.gain')" :min="-40" :max="18" :step="0.5" />
       <span class="field-row__value">{{ dbText }}</span>
     </div>
-    <p class="gain-control__hint">{{ t('audio.gainHint') }}</p>
+    <p v-if="!compact" class="gain-control__hint">{{ t('audio.gainHint') }}</p>
     <p v-if="saturated" class="gain-control__warn">
       <UIIcon name="warning" :size="12" />
       <span>{{ analysisScaleMessage ?? t('audio.gainSaturated') }}</span>
@@ -25,6 +25,7 @@ import type { AudioStatus } from '../../services/types'
 // It affects the ANALYSIS input only, never audible playback volume, and
 // changes reach the helper only through the existing Apply button.
 const props = defineProps<{
+  compact?: boolean
   value: number
   audio?: AudioStatus | null
   analysisScaleMessage?: string

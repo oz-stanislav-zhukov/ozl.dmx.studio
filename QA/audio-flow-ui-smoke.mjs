@@ -106,6 +106,7 @@ async function testNumericLayout() {
     await viewport(width,width<400?720:768)
     await until(()=>js('innerWidth==='+width),'metrics viewport '+width)
     await js('document.fonts.ready.then(()=>true)')
+    await js('Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))).then(()=>true)')
     let expected
     const cases = {}
     for(const value of [-9.3,-12.9,-100,-119.9,null]){
@@ -118,7 +119,7 @@ async function testNumericLayout() {
         const metrics=input.querySelector('.audio-flow__input-metrics');
         const rect=node=>{
           const r=node.getBoundingClientRect();
-          return [r.left,r.top,r.width,r.height].map(n=>Math.round(n*64)/64);
+          return [r.left,r.top-strip.getBoundingClientRect().top,r.width,r.height].map(n=>Math.round(n*64)/64);
         };
         const level=metrics.querySelector('[data-metric=level] dd');
         const gate=metrics.querySelector('[data-metric=threshold] dd');
@@ -137,10 +138,8 @@ async function testNumericLayout() {
     }
     measurements[width]=cases
   }
-  assert(measurements[1366]['-9.3'].steps[0][2]>=256&&measurements[1366]['-9.3'].steps[0][2]<=258,
-    'pin the exact screenshot card width near 257px')
-  assert.equal(measurements[1366]['-9.3'].columns.split(' ').length,1,'narrow desktop cards reserve two rows')
-  assert.equal(measurements[900]['-9.3'].columns.split(' ').length,2,'wide cards use a fixed side-by-side layout')
+  assert(measurements[1366]['-9.3'].steps[0][2] >= 300, 'two readable columns in desktop settings')
+  assert.equal(measurements[1366]['-9.3'].columns.split(' ').length,2,'wide cards align level and gate')
   await viewport(1366,768)
   state=base
   await exists(step('input','silent'))
@@ -164,14 +163,19 @@ try {
   await send('Network.setBlockedURLs',{urls:['https://*','http://*.invalid/*']})
   await viewport(1366,768)
   await send('Page.navigate',{url:origin})
-  await exists('.rail__btn[aria-label="Звук"]')
-  await click('.rail__btn[aria-label="Звук"]')
+  await exists('.rail__btn:last-child')
+  await click('.rail__btn:last-child')
+  await exists('#studio-setting-audio')
+  await click('#studio-setting-audio')
+  await exists('.audio-settings__details')
+  assert.equal(await js(el('.audio-settings__details')+'.open'),false)
+  await click('.audio-settings__details > summary')
   await exists(step('input','silent'))
   assert.match(await js(el(step('input','silent'))+'.innerText'), /ниже порога[\s\S]*-68 dBFS[\s\S]*-60 dBFS/)
   assert.match(await js(el(step('rhythm','deck'))+'.innerText'), /127[,.]94 BPM[\s\S]*Дека 1[\s\S]*3 из 4/)
   assert.match(await js(el(step('decision','break'))+'.innerText'),/Пауза/)
   assert.match(await js(el(step('transport','stopped'))+'.innerText'),/остановлен[\s\S]*Art-Net[\s\S]*Нет маршрута: U2[\s\S]*только рассчитан/)
-  assert.equal(await js("document.querySelectorAll('#audio-levels .aspectrum__col').length"),16)
+  assert.equal(await js("document.querySelectorAll('.audio-settings .aspectrum__col').length"),16)
   const desktopPath = await js(`(() => {
     const steps = document.querySelector('.audio-flow__steps');
     const head = getComputedStyle(steps.querySelector('h3'));
@@ -181,7 +185,7 @@ try {
       tempo: parseFloat(tempo.fontSize), head: parseFloat(head.fontSize),
     };
   })()`)
-  assert.equal(desktopPath.columns.split(' ').length, 4)
+  assert.equal(desktopPath.columns.split(' ').length, 2)
   assert(desktopPath.metrics >= 4)
   assert(desktopPath.tempo >= desktopPath.head + 5)
   await screenshot('audio-silent-preview')
@@ -222,7 +226,7 @@ try {
   state = base
   await exists(step('decision','break'))
 
-  await click('#audio-input button[aria-label="Режим"]')
+  await click('.audio-settings button[aria-label="Режим"]')
   await exists('.ui-select-menu [role=option]')
   await js("Array.from(document.querySelectorAll('.ui-select-menu [role=option]')).find(b=>b.innerText.trim()==='По темпу').click()")
   await until(()=>js(el('.audio-flow__heading')+'.innerText.includes("Черновик не применён")'),'unapplied mode')
@@ -234,7 +238,7 @@ try {
   await exists(step('input','busy')); await exists(step('transport','sending'))
   assert.match(await js(el(step('transport','sending'))+'.innerText'),/Отправка включена[\s\S]*Кадр хелпера/)
   assert.match(await js(el(step('input','busy'))+'.textContent'),/mock input busy/)
-  assert.equal(await js("document.querySelectorAll('#audio-levels .aspectrum__col, #audio-levels [role=meter]').length"),0)
+  assert.equal(await js("document.querySelectorAll('.audio-settings .aspectrum__col, .audio-settings [role=meter]').length"),0)
 
   state={...state,error:'synthetic output fault'}
   await exists('.audio-flow [data-step="transport"][data-tone="error"]')
@@ -285,8 +289,13 @@ try {
   await js("(()=>{const a=JSON.parse(localStorage.getItem('ozldmx.appearance'));a.lang='en';a.theme='light';localStorage.setItem('ozldmx.appearance',JSON.stringify(a));})()")
   await send('Page.reload')
   await viewport(1366,768)
-  await exists('.rail__btn[aria-label="Audio"]')
-  await click('.rail__btn[aria-label="Audio"]')
+  await exists('.rail__btn:last-child')
+  await click('.rail__btn:last-child')
+  await exists('#studio-setting-audio')
+  await click('#studio-setting-audio')
+  await exists('.audio-settings__details')
+  assert.equal(await js(el('.audio-settings__details')+'.open'),false)
+  await click('.audio-settings__details > summary')
   await exists(step('input','beatOnly'))
   assert.match(await js(el('.audio-flow')+'.innerText'),/Signal path[\s\S]*Audio not needed[\s\S]*Console BPM fallback[\s\S]*Computed preview/)
   assert.match(await js(el(help+' summary')+'.innerText'),/About the DMX frame/)
