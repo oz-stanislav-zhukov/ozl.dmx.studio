@@ -83,7 +83,7 @@
     </section>
 
     <section class="eos__waves">
-      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" />
+      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" :detail-progress="waveOf(deck.id)?.detailProgress" />
     </section>
 
     <section v-if="mixVisible" id="eos-mix" class="eos__mix" :aria-label="t('engine.masterMix')">

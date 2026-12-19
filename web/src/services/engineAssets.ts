@@ -10,6 +10,21 @@ export interface EngineAsset {
   wave?: Envelope
   // Detailed wave decoded on the PC from the deck's own track file (0.6.30).
   detail?: Envelope
+  // Where the PC is with that detailed wave, for the lane label (0.6.33).
+  detailProgress?: DetailProgress
+}
+
+export interface DetailProgress { phase: 'queued' | 'download' | 'analyze' | 'failed'; percent: number }
+
+async function pullProgress(path: string, signal: AbortSignal): Promise<DetailProgress | undefined> {
+  const res = await fetch(path, { method: 'GET', credentials: 'same-origin', mode: 'same-origin',
+    redirect: 'error', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]) })
+  if (!res.ok) return
+  const raw: unknown = await res.json()
+  if (!raw || typeof raw !== 'object') return
+  const { phase, percent } = raw as { phase?: unknown; percent?: unknown }
+  if ((phase === 'queued' || phase === 'download' || phase === 'analyze' || phase === 'failed') &&
+      typeof percent === 'number' && Number.isFinite(percent)) return { phase, percent: Math.max(0, Math.min(100, Math.round(percent))) }
 }
 
 async function pull(path: string, signal: AbortSignal, max: number, timeoutMs = 4500) {
@@ -81,6 +96,20 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       if (first) job.timer = setTimeout(finish, 2200)
     }
 
+    if (kind === 'detail') {
+      // Ask the bridge where the download/decode is, one request at a time.
+      const base = mediaAssetPath(ref, 'detail')
+      const poll = async () => {
+        if (!current() || !base) return
+        try {
+          const p = await pullProgress(base.replace(/\/detail$/, '/progress'), job.abort.signal)
+          if (current() && !assets.value[id]?.detail) publish(id, { ...assets.value[id], ref, detailProgress: p })
+        } catch { /* keep the last label */ }
+        if (current()) job.timer = setTimeout(poll, 500)
+      }
+      job.timer = setTimeout(poll, 300)
+    }
+
     async function load(attempt = 0) {
       const path = mediaAssetPath(ref, kind)
       if (!path || !current()) return
@@ -100,16 +129,20 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
         } else {
           if (payload.mime !== 'application/json') return
           const wave = normalizeWaveform(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload.bytes)), ref)
-          if (wave) publish(id, kind === 'detail' ? { ...assets.value[id], ref, detail: wave } : { ...assets.value[id], ref, wave })
+          if (wave) publish(id, kind === 'detail' ? { ...assets.value[id], ref, detail: wave, detailProgress: undefined } : { ...assets.value[id], ref, wave })
         }
       } catch {
+        if (kind === 'detail' && current() && attempt >= 1) publish(id, { ...assets.value[id], ref, detailProgress: { phase: 'failed', percent: 0 } })
         if (current() && attempt < 1) {
           retry = true
           await new Promise(resolve => setTimeout(resolve, 750))
           if (current()) void load(attempt + 1)
         }
       } finally {
-        if (!retry) finish()
+        if (!retry) {
+          finish()
+          if (kind === 'detail') { clearTimeout(job.timer); job.timer = undefined }
+        }
       }
     }
     void load()
@@ -137,7 +170,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
           cancel(slot, kind)
           publish(ref.deck, kind === 'artwork'
             ? { ...assets.value[ref.deck], ref, artwork: undefined, artworkPending: false }
-            : kind === 'detail' ? { ...assets.value[ref.deck], ref, detail: undefined }
+            : kind === 'detail' ? { ...assets.value[ref.deck], ref, detail: undefined, detailProgress: undefined }
             : { ...assets.value[ref.deck], ref, wave: undefined })
         }
       }
@@ -155,6 +188,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       artworkPending: ref.artwork ? a.artworkPending : false,
       wave: ref.waveform ? a.wave : undefined,
       detail: ref.waveform && laneWaveMode.value === 'detail' ? a.detail : undefined,
+      detailProgress: ref.waveform && laneWaveMode.value === 'detail' ? a.detailProgress : undefined,
     }
   }
   // Last loaded asset of a deck while its media row is temporarily missing.

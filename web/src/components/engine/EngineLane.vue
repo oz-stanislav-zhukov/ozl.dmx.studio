@@ -15,7 +15,7 @@
       </g>
       <line v-if="headX !== null" class="eos__playhead" :x1="headX" :x2="headX" y1="0" y2="100" />
     </svg>
-    <span v-if="paths" class="eos__lane-hint" data-native-wave>{{ t(zoomed ? 'engine.nativeWave' : 'engine.nativeOverview') }}</span>
+    <span v-if="paths" class="eos__lane-hint" data-native-wave>{{ hint }}</span>
     <span v-else-if="!deck.live" class="eos__lane-hint">{{ t('overview.noTelemetry') }}</span>
     <span v-else-if="nativeWave" class="eos__lane-hint">{{ t('engine.nativeNoPosition') }}</span>
   </div>
@@ -26,9 +26,18 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { EngineDeck } from '../../services/engineTelemetry'
 import { shape, type Envelope } from '../../services/engineWave'
+import type { DetailProgress } from '../../services/engineAssets'
 
 const { t } = useI18n()
-const props = defineProps<{ deck: EngineDeck; nativeWave?: Envelope; detailWave?: Envelope }>()
+const props = defineProps<{ deck: EngineDeck; nativeWave?: Envelope; detailWave?: Envelope; detailProgress?: DetailProgress }>()
+// Detailed mode: say where the PC is with the mp3 (download n%, analyze n%).
+const hint = computed(() => {
+  if (!zoomed.value) return t('engine.nativeOverview')
+  if (props.detailWave) return t('engine.detailWave')
+  const p = props.detailProgress
+  if (p) return t('engine.detail_' + p.phase, { n: p.percent })
+  return t('engine.nativeWave')
+})
 const gridX = Array.from({ length: 21 }, (_, i) => i * 50)
 const span = 16
 const wholeOverview = computed(() => props.nativeWave?.kind === 'native-overview')

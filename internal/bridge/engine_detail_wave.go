@@ -198,6 +198,7 @@ func buildDetailWave(parent context.Context, media *mediaRelay, at mediaLocation
 	if err != nil || len(data) == 0 || len(data) > maxAudioBytes {
 		return nil, errors.New("audio size")
 	}
+	setDetailProgress(key, "analyze", 0)
 	mtype, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	var mono []float32
 	var rate int
