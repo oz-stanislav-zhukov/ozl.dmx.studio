@@ -268,6 +268,15 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 	if punch > 0 {
 		level = studioLEDPunchLift(level, strength, punch)
 	}
+	if fr.spiderDrive.active && fr.cue.section == "drop" && fr.style == "energetic" && fr.studio {
+		// The two banks share one clock. Keep the Spider master open so its
+		// individual emitters carry the pattern. Chop BEK via its dimmer only.
+		target := 1.
+		if family == scoreHead {
+			target = .12 + .88*fr.spiderDrive.level
+		}
+		level += strength * (target - level)
+	}
 	out["dimmer"] = int(clamp255(num(c["intensity"]) * level))
 	out["intensity"] = out["dimmer"]
 	if family == scoreSpider {

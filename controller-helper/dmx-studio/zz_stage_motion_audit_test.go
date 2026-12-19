@@ -138,7 +138,7 @@ func compareStageOutput(t *testing.T, bpm int, mode string) stageAuditReport {
 	}
 	// Interpolated frames are not new destinations. TestBekGlideHoldAndSpeed
 	// measures the rest between moves. Check actual transmitted steps here.
-	if mode == "default" && (report.Bek.MaxStep > 2 || report.Spider.MaxStep > 2) {
+	if mode == "default" && (report.Bek.MaxStep > 2 || report.Spider.MaxStep > 6) {
 		t.Fatal("coarse frame step exceeded")
 	}
 	if mode == "selected" && report.Bek.HoldFrames < 90 {

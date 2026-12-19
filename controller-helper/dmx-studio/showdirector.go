@@ -4,6 +4,7 @@ import "math"
 
 type directorInput struct {
 	Beats, Seconds, BPM, Level, Bass, Mid, High, Hit float64
+	EnergeticStudio                                  bool
 	Overview, SoftOverview                           bool
 	Fresh, Playing                                   bool
 }
@@ -11,9 +12,12 @@ type directorOutput struct {
 	Stage                          string
 	MotionPeriod, ColorMix, Accent float64
 	LEDPattern, LaserSide          int
+	BassRun, Kick                  bool
 	LaserGate, LEDFlashGate        bool
 }
 type showDirector struct {
+	runHits                                                                               int
+	runBeat                                                                               float64
 	initialized, quietSeen, previousHit                                                   bool
 	lastSec, lastBeat, fast, slow, riseSince, quietSince, stageBeat, dropUntil, coolUntil float64
 	lastKick, bassBed                                                                     float64
@@ -72,16 +76,27 @@ func (d *showDirector) update(in directorInput) directorOutput {
 	}
 	edge := in.Hit > .55 && !d.previousHit
 	d.previousHit = in.Hit > .55
+	// A mastered track can have almost constant RMS and a low overview
+	// rank even during a kick train. Require three separate low-end attacks.
+	if !audible || !in.EnergeticStudio || in.Beats-d.runBeat > 1.65 || in.Bass < .26 && in.Beats-d.runBeat > .65 {
+		d.runHits = 0
+	}
+	if audible && in.EnergeticStudio && edge && level >= .45 && in.Bass >= .45 && in.Bass >= .76*in.Mid && (d.runHits == 0 || in.Beats-d.runBeat >= .38) {
+		d.runHits = min(3, d.runHits+1)
+		d.runBeat = in.Beats
+	}
+	run := d.runHits == 3
+	soft := in.SoftOverview && !run
 	// A loud overview can support a drop, but never substitutes for live rhythm.
 	d.bassBed = approach(d.bassBed, in.Bass, dt, .55)
 	vocal := in.Beats-d.lastKick > 1.35 && in.Mid > .16 && d.bassBed < .48*in.Mid && in.Bass < .18
-	kick := audible && edge && !vocal && !in.SoftOverview && (in.Bass >= .16 || in.Mid == 0 && in.Bass == 0)
+	kick := audible && edge && !vocal && !soft && (in.Bass >= .16 || in.Mid == 0 && in.Bass == 0)
 	gap := in.Beats - d.lastKick
 	confirmed := kick && gap >= .32 && gap <= 2.25
 	if kick && gap >= .32 {
 		d.lastKick = in.Beats
 	}
-	if in.SoftOverview || vocal {
+	if soft || vocal {
 		d.lastKick = math.Inf(-1)
 	}
 	change := func(stage string) {
@@ -91,7 +106,7 @@ func (d *showDirector) update(in directorInput) directorOutput {
 		}
 	}
 	if audible {
-		if d.stage == "drop" && (vocal || in.SoftOverview || in.Beats-d.lastKick > 2.5 || in.Beats >= d.dropUntil && !in.Overview) {
+		if d.stage == "drop" && (vocal || soft || in.Beats-d.lastKick > 2.5 || in.Beats >= d.dropUntil && !in.Overview && !run) {
 			change("groove")
 			d.coolUntil = in.Beats + 8
 		}
@@ -99,15 +114,16 @@ func (d *showDirector) update(in directorInput) directorOutput {
 			if d.stage == "break" {
 				change("groove")
 			}
-			if !vocal && !in.SoftOverview && rise > .04 && in.Beats-d.riseSince >= 2 && level > .2 {
+			if !vocal && !soft && rise > .04 && in.Beats-d.riseSince >= 2 && level > .2 {
 				change("build")
 			}
-			if confirmed && in.Beats >= d.coolUntil && (in.Overview || rise > .08 && (d.quietSeen || d.stage == "build")) {
+			contrast := in.Overview || rise > .08 && (d.quietSeen || d.stage == "build")
+			if (run && kick) || (confirmed && in.Beats >= d.coolUntil && contrast) {
 				change("drop")
 				d.dropUntil = in.Beats + 8
 				d.quietSeen = false
 			}
-			if d.stage == "build" && (vocal || in.SoftOverview || rise < .015 || in.Beats-d.stageBeat > 16) {
+			if d.stage == "build" && (vocal || soft || rise < .015 || in.Beats-d.stageBeat > 16) {
 				change("groove")
 			}
 		}
@@ -124,17 +140,21 @@ func (d *showDirector) update(in directorInput) directorOutput {
 	d.period = approach(d.period, period, dt, 1.5)
 	d.color = approach(d.color, color, dt, 1)
 	d.accent = approach(d.accent, accent, dt, .3)
-	if kick || audible && edge && d.stage == "build" && !vocal && !in.SoftOverview {
+	if kick || audible && edge && d.stage == "build" && !vocal && !soft {
 		if d.stage == "drop" && in.Seconds-d.lastLaser >= 1 {
 			d.lastLaser = in.Seconds
-			d.laserUntil = in.Seconds + .12
+			hold := .12
+			if in.EnergeticStudio {
+				hold = math.Min(.55, 60/bpm)
+			}
+			d.laserUntil = in.Seconds + hold
 		}
 		if (d.stage == "drop" || d.stage == "build") && in.Seconds-d.lastFlash >= .4 {
 			d.lastFlash = in.Seconds
 			d.flashUntil = in.Seconds + .08
 		}
 	}
-	out := directorOutput{Stage: d.stage, MotionPeriod: math.Max(8, math.Min(32, d.period)), ColorMix: unit(d.color), Accent: unit(d.accent), LEDPattern: positiveIndex(int(math.Floor(in.Beats/16)), 4), LaserSide: positiveIndex(int(math.Floor(in.Beats/4)), 2)}
+	out := directorOutput{BassRun: run, Kick: kick, Stage: d.stage, MotionPeriod: math.Max(8, math.Min(32, d.period)), ColorMix: unit(d.color), Accent: unit(d.accent), LEDPattern: positiveIndex(int(math.Floor(in.Beats/16)), 4), LaserSide: positiveIndex(int(math.Floor(in.Beats/4)), 2)}
 	if audible {
 		out.LaserGate = d.stage == "drop" && in.Seconds < d.laserUntil
 		out.LEDFlashGate = (d.stage == "build" || d.stage == "drop") && in.Seconds < d.flashUntil

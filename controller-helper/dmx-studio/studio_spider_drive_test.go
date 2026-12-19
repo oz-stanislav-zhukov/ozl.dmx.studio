@@ -50,14 +50,14 @@ func TestSpiderDriveDropAndGrooveAndGate(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		cue = s.tick(dt, .05*float64(i+1), true, false, false, "drop")
 	}
-	if cue.level > .2 || cue.led(0) < .25 {
+	if cue.level > .2 || cue.led(0) > .05 {
 		t.Fatalf("drop flash did not cut nearly dark: %v", cue.level)
 	}
-	a := s.tick(dt, .3, true, true, false, "drop")
+	a := s.tick(dt, .6, true, true, false, "drop")
 	for i := 0; i < 4; i++ {
-		s.tick(dt, .35, true, false, false, "drop")
+		s.tick(dt, .65, true, false, false, "drop")
 	}
-	b := s.tick(dt, .45, true, true, false, "drop")
+	b := s.tick(dt, 1.2, true, true, false, "drop")
 	if a.mask == b.mask || a.mask|b.mask != 0xFF {
 		t.Fatalf("halves did not alternate: %02x %02x", a.mask, b.mask)
 	}
@@ -66,16 +66,16 @@ func TestSpiderDriveDropAndGrooveAndGate(t *testing.T) {
 	}
 	// Drop: no kick for 1.5 beats -> the grid fills in at a lower peak.
 	for i := 0; i < 4; i++ {
-		s.tick(dt, .7, true, false, false, "drop")
+		s.tick(dt, 1.3, true, false, false, "drop")
 	}
-	if c := s.tick(dt, 2.01, true, false, false, "drop"); c.level != spiderDrivePeakWeak {
+	if c := s.tick(dt, 3.01, true, false, false, "drop"); c.level != spiderDrivePeakWeak {
 		t.Fatalf("grid fill-in missing: %+v", c)
 	}
 	// A beat without a kick right after a flash does not fire.
 	for i := 0; i < 4; i++ {
-		s.tick(dt, 2.1, true, false, false, "drop")
+		s.tick(dt, 3.1, true, false, false, "drop")
 	}
-	if c := s.tick(dt, 3.01, true, false, false, "drop"); c.level > .2 {
+	if c := s.tick(dt, 4.01, true, false, false, "drop"); c.level > .2 {
 		t.Fatalf("grid fired over the kicks: %+v", c)
 	}
 	// Soft parts and plain groove: no strobe, the smooth score stays.
@@ -154,5 +154,52 @@ func TestSpiderDriveFinalFrames(t *testing.T) {
 	t.Logf("A005 beat hits in 60 s: %d", hits)
 	if hits < 4 { // drive runs only in build/drop now
 		t.Fatalf("Spider LED drive too weak: %d hits", hits)
+	}
+}
+
+func TestStudioBassOverridesSoftOverview(t *testing.T) {
+	var d showDirector
+	var drive spiderDriveState
+	var look phraseLook
+	const bpm = 128.
+	flashes, laser, maxLaser := 0, 0, 0
+	for i := 0; i < 240; i++ {
+		now := float64(i) / frameRate
+		beats := now * bpm / 60
+		bass, hit := .56, 0.
+		if beats < 12 && math.Mod(beats, 1) < .12 {
+			hit = 1
+		}
+		if beats >= 12 {
+			bass = .15
+		}
+		out := d.update(directorInput{EnergeticStudio: true, SoftOverview: true, Level: .66, Bass: bass, Mid: .61, Hit: hit, Seconds: now, Beats: beats, BPM: bpm, Fresh: true, Playing: true})
+		if out.LaserGate {
+			laser++
+			maxLaser = max(maxLaser, laser)
+		} else {
+			laser = 0
+		}
+		fr := showFrame{studio: true, fresh: true, energy: .66, bass: bass, mid: .61, trackRank: .25, cue: scoreCue{section: out.Stage, advance: bpm / 60 / frameRate}, dt: 1 / frameRate}
+		if out.BassRun {
+			fr.trackRank = -1
+		}
+		fr.look = look.tick(&fr, beats)
+		cue := drive.tick(fr.dt, beats, true, out.Kick, false, fr.driveSection())
+		if beats > 2.15 && beats < 12 {
+			if !cue.active || fr.look.soft || out.Stage != "drop" {
+				t.Fatal("bass lost at", beats)
+			}
+			if cue.level == 1 {
+				flashes++
+			}
+		}
+		if beats > 13 && (cue.active || out.LaserGate || !fr.look.soft) {
+			t.Fatal("vocal effects", beats)
+		}
+	}
+	t.Log("peak frames", flashes, "longest laser pulse", maxLaser)
+	if flashes < 21 || maxLaser < 12 || maxLaser > 16 {
+		t.Fail()
 	}
 }

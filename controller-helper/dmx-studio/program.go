@@ -39,7 +39,10 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 		s = audioSnapshot{}
 	}
 	fr.fresh = valid && s.Level > .01 && s.State != "silent"
-	fr.director = f.perf.director.update(directorInput{Overview: fr.trackRank >= overviewLoud, SoftOverview: fr.trackRank >= 0 && fr.trackRank < overviewSoft, Beats: beats, Seconds: now, BPM: bpm, Level: s.Level, Bass: s.Bass, Mid: s.Mid, High: s.High, Hit: s.Hit, Fresh: s.Available, Playing: playing})
+	fr.director = f.perf.director.update(directorInput{EnergeticStudio: fr.studio && fr.style == "energetic", Overview: fr.trackRank >= overviewLoud, SoftOverview: fr.trackRank >= 0 && fr.trackRank < overviewSoft, Beats: beats, Seconds: now, BPM: bpm, Level: s.Level, Bass: s.Bass, Mid: s.Mid, High: s.High, Hit: s.Hit, Fresh: s.Available, Playing: playing})
+	if fr.director.BassRun {
+		fr.trackRank = -1
+	}
 	fr.cue = f.perf.score.tick(beats, bpm, fr.dt, s, valid, fr.fresh, f.clock.deck != 0 && playing, fr.director.Stage, fr.phrase, studioOwnsLights(c))
 	if fr.studio && fr.fresh {
 		fr.look = f.perf.look.tick(fr, beats)
@@ -111,7 +114,7 @@ func (f *Feature) programAccents(fr *showFrame, c map[string]any, out map[string
 			out["laserGreen1"], out["laserGreen2"] = 255, 255
 		}
 	}
-	if armed, _ := c["showYellowStrobe"].(bool); armed && live && (fr.director.LaserGate || fr.director.LEDFlashGate) {
+	if armed, _ := c["showYellowStrobe"].(bool); armed && live && fr.director.LEDFlashGate {
 		out["yellowStrobe"] = int(num(c["showYellowSpeed"]))
 	}
 }

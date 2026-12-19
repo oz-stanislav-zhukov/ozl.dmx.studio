@@ -94,6 +94,9 @@ func TestSpiderSwayAndBekGlideFinalFrame(t *testing.T) {
 		for _, slot := range []int{0, 1, 15, 16, 19, 20} {
 			delta := abs(int(fr[slot]) - int(frames[i-1][slot]))
 			limit := 2
+			if slot < 2 {
+				limit = 6
+			}
 			if slot >= 19 {
 				limit = 1
 			}
@@ -113,7 +116,7 @@ func TestSpiderSwayAndBekGlideFinalFrame(t *testing.T) {
 func TestBekGlideHoldAndSpeed(t *testing.T) {
 	for _, bpm := range []float64{90, 128, 174, 240} {
 		st := bekHeadCommand{pan: 128, tilt: 128, panel: [2]int{93, 93}}
-		fr := showFrame{fresh: true, bpm: bpm, dt: 1 / frameRate, trackRank: -1, cue: scoreCue{section: "drop"}}
+		fr := showFrame{style: "energetic", fresh: true, bpm: bpm, dt: 1 / frameRate, trackRank: -1, cue: scoreCue{section: "drop"}}
 		rails := [4]manualRange{{0, 235}, {0, 255}, {0, 127}, {0, 127}}
 		lastEnd, moves := 0, 0
 		for i := 1; i < 1800; i++ {
@@ -185,4 +188,58 @@ func abs(v int) int {
 		return -v
 	}
 	return v
+}
+
+func TestEnergeticBassFinalBytes(t *testing.T) {
+	f := ledPunchTraceFeature(t, true, "energetic", true)
+	f.Config["showAccent"] = 1.
+	f.Config["showLasers"] = true
+	f.Config["showYellowStrobe"] = true
+	f.Config["showYellowSpeed"] = 201.
+	patch, _ := objects(f.Config["patch"])
+	const bpm = 128.
+	var frames [][]byte
+	peaks, rests, red, green := 0, 0, 0, 0
+	for i := 0; i < 360; i++ {
+		now := float64(i) / frameRate
+		beat := now * bpm / 60
+		if i%5 == 0 {
+			f.clock.update(now, now, 120, clockSample{deck: 1, sourceOrigin: "local", sourceID: "bass", playing: true, bpm: bpm, beat: math.Mod(beat, 4), position: now * 1000})
+		}
+		hit := math.Exp(-math.Mod(beat, 1) * 60 / bpm / .18)
+		a := scoreSample(.66, .56, hit)
+		a.Mid = .61
+		if i >= 270 {
+			a = scoreSample(.42, .12, 0)
+		}
+		f.lastOutputAt, f.lastOutputSignature = now-1/frameRate, patchSignature(patch)
+		frame := bytes.Clone(scoreRender(f, i, a))
+		if i >= 60 && i < 270 {
+			frames = append(frames, frame)
+			if frame[21] == 255 {
+				peaks++
+			}
+			if frame[21] <= 32 {
+				rests++
+			}
+			if frame[27] > 0 {
+				red++
+			}
+			if frame[29] > 0 {
+				green++
+			}
+			if frame[27] > 0 && frame[29] > 0 {
+				t.Fatal("mixed lasers")
+			}
+		}
+		if i >= 305 && (frame[27]|frame[28]|frame[29]|frame[30]|frame[31] != 0 || frame[4] < 59 || frame[4] > 181) {
+			t.Fatal("vocal", i, frame[:33])
+		}
+	}
+	lo, hi, _ := minMax(frames, 0)
+	dark, bright, _ := minMax(frames, 4)
+	t.Logf("Spider pan %d..%d LED %d..%d BEK peak/rest frames %d/%d laser R/G %d/%d", lo, hi, dark, bright, peaks, rests, red, green)
+	if hi-lo < 125 || dark > 10 || bright < 250 || peaks < 30 || rests < 100 || red < 10 || green < 10 {
+		t.Fail()
+	}
 }

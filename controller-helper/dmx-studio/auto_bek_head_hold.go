@@ -107,10 +107,20 @@ func (st *bekHeadCommand) glide(fr *showFrame, rails [4]manualRange, low, high [
 		}
 		st.duration = 4 * 60 / math.Max(30, fr.bpm)
 		angle := float64(st.next)*math.Pi/4 + float64(bank)*math.Pi
+		if fr.style == "energetic" && fr.driveSection() == "drop" {
+			// Cross the full working window on the next eligible move.
+			angle = math.Pi / 4
+			if st.pan >= (low[0]+high[0])/2 {
+				angle += math.Pi
+			}
+		}
 		st.next = (st.next + 1) % 8
 		for i, v := range [...]float64{math.Cos(angle), math.Sin(angle), -math.Sin(angle), -math.Cos(angle)} {
 			if high[i] <= low[i] || st.from[i] < rails[i].Min || st.from[i] > rails[i].Max {
 				continue
+			}
+			if fr.style == "energetic" && fr.driveSection() == "drop" {
+				v = math.Copysign(1, v)
 			}
 			st.to[i] = int(math.Round((float64(low[i]+high[i]) + span*v*float64(high[i]-low[i])) / 2))
 			speed := 32.

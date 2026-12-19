@@ -153,7 +153,7 @@ func (f *Feature) studioLEDPunchFrame(fr *showFrame, c map[string]any, totalBeat
 		fr.style == "energetic" && c["showLEDStrobe"] == true && num(c["showAccent"]) > 0
 	on := drive && studioOwnsLights(c) && !fr.look.soft
 	// The Spider drive runs in the manual music program too (same opt-in).
-	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, totalBeats, drive, fr.cue.onset, fr.cue.downbeat, fr.driveSection())
+	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, totalBeats, drive, fr.cue.onset || fr.director.Kick, fr.cue.downbeat, fr.driveSection())
 	return f.perf.ledPunch.tick(now, totalBeats, clock, on, fr.cue.studioOnset, fr.cue.studioDownbeat, fr.cue.section)
 }
 

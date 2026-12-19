@@ -67,6 +67,9 @@ func (s *spiderDriveState) tick(dt, beats float64, on, onset, downbeat bool, sec
 			fire = true
 		}
 	}
+	if section == "drop" && !enter && beats-s.lastFire < .52 && s.mask != 0 {
+		fire = false
+	}
 	if fire && s.age >= spiderDriveGap {
 		mask, peak := uint8(0xFF), 1.0
 		if !full {
@@ -96,6 +99,13 @@ func (s *spiderDriveState) tick(dt, beats float64, on, onset, downbeat bool, sec
 		s.age, s.mask, s.peak, s.lastFire = 0, mask, peak, beats
 	}
 	level := 0.0
+	if section == "drop" {
+		// Two or three frames of hard light with a crisp cut to the low bed.
+		if s.age < .095 {
+			level = s.peak
+		}
+		return spiderDriveCue{active: true, level: level, mask: s.mask, floor: .035}
+	}
 	if s.age < spiderDriveOn {
 		level = s.peak
 	} else if !math.IsInf(s.age, 1) {

@@ -164,9 +164,16 @@ func TestStudioLEDPunchRenderKeepsExactProtectedBytes(t *testing.T) {
 					// owner-requested beat strobe (studio_spider_drive.go) is made
 					// of those ordinary dimmers. Everything else only lifts.
 					spiderLED := driving && j+1 >= 5 && j+1 <= 12
-					if ledPunchTraceOrdinary(j+1) && !spiderLED && b[j] < a[j] {
+					dropMaster := on.perf.spiderDrive.section == "drop" && (j == 2 || j == 21)
+					if ledPunchTraceOrdinary(j+1) && !dropMaster && !spiderLED && b[j] < a[j] {
 						t.Fatalf("t=%d: accent cut base A%03d %d → %d", i, j+1, a[j], b[j])
 					}
+				}
+				if on.perf.spiderDrive.section == "drop" {
+					if b[2] < 200 || b[21] < 20 {
+						t.Fatalf("drop master outside limits: %d %d", b[2], b[21])
+					}
+					continue
 				}
 				spiderLift := int(b[2]) - int(a[2])
 				bekLift := int(b[21]) - int(a[21])
