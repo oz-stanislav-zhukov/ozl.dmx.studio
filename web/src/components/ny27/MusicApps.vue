@@ -5,9 +5,9 @@
       <MusicPicker :model-value="preferred" @pick="choose" />
     </div>
     <div v-for="id in players" :key="id" class="settings-group__row">
-      <strong>{{ copy[id] }}</strong>
+      <strong>{{ copy[id] }} <small v-if="status[id]"> · {{ status[id] }}</small></strong>
       <div class="music-apps__actions">
-        <UIButton v-if="music" variant="quiet" :disabled="busy" @blur="confirm = undefined" @click="reset(id)">
+        <UIButton v-if="music && status[id] === copy.connected" variant="quiet" :disabled="busy" @blur="confirm = undefined" @click="reset(id)">
           {{ confirm === id ? copy.confirm : copy.clear }}
         </UIButton>
         <UIButton :disabled="busy" @click="selected = id"><UIIcon name="box-arrow-in-right" :size="14" />{{ copy.signIn }}</UIButton>
@@ -18,11 +18,11 @@
       <UIButton @click="music.action('console').catch(() => note = copy.failed)">{{ copy.signIn }}</UIButton>
     </div>
     <p v-if="music" role="status">{{ note || copy.about }}</p>
-    <MusicWindow v-if="selected" :initial="selected" @close="selected = undefined" />
+    <MusicWindow v-if="selected" :initial="selected" @close="afterLogin" />
   </div>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import MusicPicker from './MusicPicker.vue'
@@ -33,11 +33,22 @@ const selected = ref<Player>()
 const confirm = ref<Player>()
 const note = ref('')
 const busy = ref(false)
+const status = ref<Partial<Record<Player,string>>>({})
+async function check(id:Player) {
+  status.value[id]=copy.value.checking
+  const ok=await music?.action('auth',id).catch(()=>null)
+  status.value[id]=ok?.ready?copy.value.connected:''
+}
+onMounted(()=>players.forEach(check))
+function afterLogin(){
+  if(selected.value) void check(selected.value)
+  selected.value=undefined
+}
 async function reset(id: Player) {
   if (confirm.value !== id) { confirm.value = id; return }
   busy.value = true
   confirm.value = undefined
-  try { await music?.action('clear',id,''); note.value = copy.value[id] + ' · ' + copy.value.cleared }
+  try { await music?.action('clear',id,''); status.value[id]=''; note.value = copy.value[id] + ' · ' + copy.value.cleared }
   catch { note.value = copy.value.failed }
   finally { busy.value = false }
 }

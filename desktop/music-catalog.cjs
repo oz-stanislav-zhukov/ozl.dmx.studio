@@ -2,7 +2,14 @@
 const { randomUUID } = require('node:crypto')
 const { validConsole } = require('./policy.cjs')
 
-// Executed in the isolated provider view. Only collect visible track metadata.
+// The query is not sent until the service itself shows an authenticated account.
+function signedIn(provider) {
+  if (/^(login|id)\./.test(location.hostname)) return false
+  return provider==='vk'
+    ? Number(window.vk?.id)>0 || !!document.querySelector('#top_profile_link, #l_pr, [data-testid="top_profile_button"], .TopNavBtn__profileImg')
+    : !!document.querySelector('[data-test="profile-button"], [data-test="user-profile"], [data-test="user-menu"], a[href="/settings/account"]')
+}
+// Never return media URLs or provider session data over IPC.
 function readRows(provider) {
   const vk = provider === 'vk'
   const rows = document.querySelectorAll(vk
@@ -20,7 +27,14 @@ function readRows(provider) {
     const time = row.innerText.match(/\b\d{1,3}:\d{2}\b/)?.[0] || ''
     const version = vk && label('.audio_row__title .audio_row__subtitle,.audio_row__version')
     const id = vk ? row.getAttribute('data-full-id') : row.querySelector('a[href*="/track/"]')?.href.match(/\/track\/(\d+)/)?.[1]
-    hits.push({title:version && !title.includes(version) ? title+' '+version : title, artist, time, id})
+    let file=row.querySelector('a[download]')?.href
+    if(vk && !file && id) {
+      try {
+        const item=JSON.parse(row.getAttribute('data-audio'))
+        if(Array.isArray(item) && item[1]+'_'+item[0]===id) file=item[2]
+      } catch { /* metadata-only result */ }
+    }
+    hits.push({file,title:version && !title.includes(version) ? title+' '+version : title, artist, time, id})
     if (hits.length >= 40) break
   }
   // Some VK layouts use generated classes. Walk up from a duration only
@@ -56,7 +70,8 @@ function rank(rows,q) {
     return [{...row,score:score+(label===norm(q)?2:0)}]
   }).sort((a,b)=>b.score-a.score).slice(0,40)
 }
-function catalog({session,WebContentsView,profile,allowed,destination,getBridgeInfo,openLink}) {
+function catalog({parent,session,WebContentsView,profile,allowed,destination,getBridgeInfo,openLink}) {
+  const drops = require('./music-drop.cjs').transfers({session,parent,consoleURL,request})
   const current = new Map(), tickets = new Map(), pending = new Map()
   function stop(id) {
     current.get(id)?.abort()
@@ -67,21 +82,33 @@ function catalog({session,WebContentsView,profile,allowed,destination,getBridgeI
     view.setBounds({x:0,y:0,width:1120,height:780})
     const wc = view.webContents
     wc.setWindowOpenHandler(()=>({action:'deny'}))
+    wc.setAudioMuted(true)
     const dispose = () => { if (!wc.isDestroyed()) wc.close({waitForBeforeUnload:false}) }
     signal.addEventListener('abort',dispose,{once:true})
     let status = 0
     wc.on('did-navigate',(_,url,code)=>{status=code})
     try {
+      await wc.loadURL(id==='vk'?'https://vk.ru/music':'https://tidal.com/')
+      if(status>=400) return {error:'login'}
+      let ok=false
+      for(let i=0;i<10 && !signal.aborted;i++) {
+        if(!allowed(id,wc.getURL())) break
+        ok=await wc.executeJavaScript('('+signedIn.toString()+')("'+id+'")')
+        if(ok) break
+        await new Promise(r=>setTimeout(r,200))
+      }
+      if(!ok) return {error:'login'}
+      if(!q) return {ready:true}
       await wc.loadURL(destination(id,q))
       if (status >= 400) return {error:'HTTP '+status}
       for (let i=0;i<24;i++) {
         if (signal.aborted || !allowed(id,wc.getURL())) break
         const {hits,login} = await wc.executeJavaScript('('+readRows.toString()+')("'+id+'")')
         if (hits.length) {
-          const rows = hits.filter(h=>typeof h.artist==='string' && typeof h.title==='string').map(h=>({
+          const rows = hits.filter(h=>typeof h.artist==='string' && typeof h.title==='string').map(h=>drops.register({
             title:h.title.slice(0,240),artist:h.artist.slice(0,240),time:String(h.time).slice(0,7),source:id,
             link:typeof h.id==='string' && (id==='vk'?/^-?\d+_\d+$/:/^\d+$/).test(h.id) ? h.id : ''
-          }))
+          },h.file))
           return {rows:rank(rows,q)}
         }
         if (login) return {error:'login'}
@@ -176,7 +203,9 @@ function catalog({session,WebContentsView,profile,allowed,destination,getBridgeI
   }
   return {
     close(){ for(const id of current.keys()) stop(id) },
-    async action(op,id,q) {
+    async action(op,id,q,drive) {
+      if(op==='drives' || (op==='send'||op==='poll') && drops.has(q)) return drops.action(op,q,drive)
+      if(op==='forget'){stop(id);drops.clear(id);return}
       if(op==='console') return openLink((await consoleURL()).origin)
       if(op==='send'||op==='poll') {
         if(!pending.has(q)) pending.set(q,job(q,op).catch(()=>({
@@ -187,10 +216,11 @@ function catalog({session,WebContentsView,profile,allowed,destination,getBridgeI
       if(!['vk','tidal','engine'].includes(id)) throw Error('source')
       stop(id)
       if(op==='cancel') return
-      if(op!=='search'||typeof q!=='string'||!q.trim()||q.length>256) throw Error('query')
+      if(op==='auth' && id!=='engine') q=''
+      else if(op!=='search'||typeof q!=='string'||!q.trim()||q.length>256) throw Error('query')
       const c=new AbortController()
       current.set(id,c)
-      const timer=setTimeout(()=>c.abort(),20000)
+      const timer=setTimeout(()=>c.abort(),25000)
       try { return await (id==='engine'?deck(q,c.signal):web(id,q,c.signal)) }
       catch(e) { return {error:/^(login|HTTP \d+)$/.test(e.message)?e.message:'failed'} }
       finally { clearTimeout(timer); if(current.get(id)===c) current.delete(id) }

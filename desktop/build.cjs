@@ -14,7 +14,7 @@ const checkMac = token === 'check-mac-bridge'
 const win = token === 'windows'
 const args = process.argv.slice(3)
 const arches = args.length ? args : (win ? ['x64'] : ['arm64', 'x64'])
-const appFiles = ['main.cjs', 'music-services.cjs', 'music-catalog.cjs', 'music-preload.cjs', 'Vela-LICENSE.txt', 'bridge.cjs', 'policy.cjs', 'preload.cjs', 'caption.css', 'ny27.cjs', 'ny27-now-playing.cjs', 'ny27-admin-vault.cjs', 'ny27-admin-access.cjs', 'ny27-orders.cjs', 'ny27-queue-events.cjs', 'ny27-publisher-key.cjs']
+const appFiles = ['main.cjs', 'music-services.cjs', 'music-catalog.cjs', 'music-drop.cjs', 'music-preload.cjs', 'Vela-LICENSE.txt', 'bridge.cjs', 'policy.cjs', 'preload.cjs', 'caption.css', 'ny27.cjs', 'ny27-now-playing.cjs', 'ny27-admin-vault.cjs', 'ny27-admin-access.cjs', 'ny27-orders.cjs', 'ny27-queue-events.cjs', 'ny27-publisher-key.cjs']
 
 function command(binary, a, cwd, env = {}) {
   const npmOnWindows = binary === 'npm' && process.platform === 'win32'

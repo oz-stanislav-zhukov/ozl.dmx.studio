@@ -95,11 +95,11 @@ function registerMusic(parent, origin, bridge) {
     wc.loadURL(url).catch(e => { if (e.code !== 'ERR_ABORTED') report('failed') })
   }
   const catalog = require('./music-catalog.cjs').catalog({
-    session, WebContentsView, profile, allowed, destination, ...bridge
+    parent, session, WebContentsView, profile, allowed, destination, ...bridge
   })
   ipcMain.handle('music:action', async (event, op, id, query, rect) => {
     if (!isLocalPublisherFrame(event,studio,origin)) throw Error('Unavailable')
-    if (['search','cancel','send','poll','console'].includes(op)) return catalog.action(op,id,query)
+    if (['search','cancel','send','poll','console','drives','auth'].includes(op)) return catalog.action(op,id,query,rect)
     if (op === 'track') {
       if (id === 'vk' && /^-?\d+_\d+$/.test(query)) return shell.openExternal('https://vk.ru/audio'+query)
       if (id === 'tidal' && /^\d+$/.test(query)) return shell.openExternal('https://tidal.com/track/'+query)
@@ -115,7 +115,7 @@ function registerMusic(parent, origin, bridge) {
     if (op === 'browser') return shell.openExternal(url)
     if (op === 'clear') {
       close()
-      await catalog.action('cancel',id)
+      await catalog.action('forget',id)
       await profile(id).clearStorageData()
       await profile(id).clearCache()
       return
