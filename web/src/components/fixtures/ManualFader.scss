@@ -110,7 +110,31 @@
     font-size: 11px;
     color: var(--color-text);
   }
-  &__address { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+  &__address { position: relative; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+  // What a released key does; beside the number, so the number stays centred.
+  &__return {
+    position: absolute;
+    left: calc(100% + 2px);
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    margin-top: -10px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-text-muted);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color .2s ease, color .2s ease, transform .2s ease;
+
+    &:hover:not(:disabled) { color: var(--color-text); background: var(--color-button-hover-bg); transition-duration: 0s; }
+    &:active:not(:disabled) { transform: scale(.95); transition-duration: 0s; }
+    &:focus-visible { outline: 2px solid var(--color-focus); }
+    &[aria-pressed='true'] { color: var(--color-link); background: var(--ui-control-selected-bg); }
+    &:disabled { opacity: .3; cursor: default; }
+  }
 
   &__setup { display: flex; gap: 2px; }
   &__tool {

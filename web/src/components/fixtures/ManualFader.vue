@@ -17,7 +17,13 @@
       >
     </div>
     <span v-tippy="{ content: strip.name, theme: 'ozl', placement: 'bottom' }" class="fader__label">{{ strip.label }}</span>
-    <span class="fader__address">{{ strip.address }}</span>
+    <span class="fader__address">{{ strip.address }}
+      <button
+        v-if="note !== undefined && !auto && source === 'manual'" v-tippy="{ content: returnHint, theme: 'ozl', placement: 'bottom' }"
+        type="button" class="fader__return" :aria-pressed="returns" :disabled="locked" :aria-label="strip.name + '. ' + returnHint"
+        @click="emit('returns', !returns)"
+      ><UIIcon name="arrow-counterclockwise" :size="11" /></button>
+    </span>
     <div class="fader__setup">
       <button
         v-if="strip.field" v-tippy="{ content: sourceHint, theme: 'ozl', placement: 'bottom' }"
@@ -56,8 +62,9 @@ const props = withDefaults(defineProps<{
   locked: boolean // settings under the fader belong to Manual
   auto?: boolean // undefined: the show cannot drive this channel
   keys: boolean; note?: number; waiting: boolean
+  returns: boolean // a released key puts the fader back instead of dropping it to 0
 }>(), { auto: undefined })
-const emit = defineEmits<{ move: [value: number]; source: [choice: ManualSourceChoice]; auto: [on: boolean]; learn: []; unbind: [] }>()
+const emit = defineEmits<{ move: [value: number]; source: [choice: ManualSourceChoice]; auto: [on: boolean]; learn: []; unbind: []; returns: [on: boolean] }>()
 const copy = useManualConsoleStrings()
 const sourceIcons: Record<ManualSourceChoice, string> = {
   manual: 'sliders2-vertical', level: 'volume-up', bass: 'speaker', mid: 'mic', high: 'music-note', hit: 'lightning-charge',
@@ -102,6 +109,7 @@ const items = computed(() => [
 const keyMenu = ref<InstanceType<typeof UIContextMenu> | null>(null)
 const keyHint = computed(() => props.waiting ? copy.value.keyWait
   : props.note === undefined ? copy.value.key : copy.value.keyBound.replace('{note}', noteName(props.note)))
+const returnHint = computed(() => props.returns ? copy.value.keyBack : copy.value.keyZero)
 const keyItems = computed(() => [
   { label: copy.value.keyChange, icon: 'music-note-list', action: () => emit('learn') },
   { label: copy.value.keyDrop, icon: 'trash', action: () => emit('unbind') },

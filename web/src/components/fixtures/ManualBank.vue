@@ -31,6 +31,7 @@
           :note="noteOf(strip)" :waiting="!!midi && midi.learning.value === slotOf(strip)"
           @move="value => move(strip, value)" @source="choice => choose(strip, choice)" @auto="on => setAuto(strip, on)"
           @learn="midi?.learn(slotOf(strip))" @unbind="midi?.unbind(slotOf(strip))"
+          :returns="!!midi && midi.returns(slotOf(strip))" @returns="on => midi?.setReturn(slotOf(strip), on)"
         />
       </div>
     </div>

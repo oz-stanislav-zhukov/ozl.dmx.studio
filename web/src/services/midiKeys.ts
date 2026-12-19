@@ -6,11 +6,13 @@ import type { MixKeys } from './mixKeys'
 import type { RawFaders, RawValue } from './rawFaders'
 
 // Keys of a USB keyboard play faders: a press lifts the fader by how hard the
-// key was hit, a release puts the channel back. The sustain button holds.
+// key was hit, a release drops it to 0, or back to where it stood if the owner
+// chose so. A channel led by the show or the sound goes back to it. Sustain holds.
 // In Manual it plays the fader itself, in Auto it lies over the show, so a key
 // never switches the mode.
 const STORE = 'ozldmx.midiKeys'
 const OCTAVE = 'ozldmx.midiOctave'
+const RETURN = 'ozldmx.midiReturn'
 const REST_MS = 2000
 type Listener = { capture: (note: number) => boolean; press: (note: number, velocity: number) => void; release: (note: number) => void }
 type Place = Omit<ManualTarget, 'patchRevision'>
@@ -28,8 +30,16 @@ function load(): Map<string, number> {
   } catch { return new Map() }
 }
 
+function loadReturning(): Set<string> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(RETURN) ?? '[]')
+    return new Set(Array.isArray(raw) ? raw.filter((s): s is string => typeof s === 'string' && /\|\d+$/.test(s)) : [])
+  } catch { return new Set() }
+}
+
 export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: FixtureManualControl, raw: RawFaders, mix: MixKeys) {
   const keys = shallowReactive(load())
+  const returning = shallowReactive(loadReturning())
   const pressed = shallowReactive(new Map<string, number>())
   const learning = ref('')
   const inputs = ref(0)
@@ -124,6 +134,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
     const back = rest.get(slot)
     // The fixture went back to the show meanwhile: nothing left to restore.
     if (!back || find(slot)?.over !== false) return
+    if (typeof back.value === 'number' && !returning.has(slot)) back.value = 0
     back.until = performance.now() + REST_MS // the status may still show the pressed value
     raw.set(found.target, found.channel, back.value, true)
   }
@@ -221,6 +232,11 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
     octave(by: -1 | 1) { setFirst(firstNote.value + by * 12) },
     notes, keyboard, firstNote, connect, pressed, learning, ready: computed(() => inputs.value > 0), id,
     note: (slot: string) => keys.get(slot),
+    returns: (slot: string) => returning.has(slot),
+    setReturn(slot: string, on: boolean) {
+      on ? returning.add(slot) : returning.delete(slot)
+      try { localStorage.setItem(RETURN, JSON.stringify([...returning])) } catch { /* lasts until restart */ }
+    },
     learn(slot: string) { learning.value = learning.value === slot ? '' : slot },
     unbind(slot: string) {
       letGo(slot)
