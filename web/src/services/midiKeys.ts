@@ -10,6 +10,7 @@ import type { RawFaders, RawValue } from './rawFaders'
 // In Manual it plays the fader itself, in Auto it lies over the show, so a key
 // never switches the mode.
 const STORE = 'ozldmx.midiKeys'
+const OCTAVE = 'ozldmx.midiOctave'
 const REST_MS = 2000
 type Listener = { capture: (note: number) => boolean; press: (note: number, velocity: number) => void; release: (note: number) => void }
 type Place = Omit<ManualTarget, 'patchRevision'>
@@ -35,7 +36,17 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
   // Monitor the physical keys before learning, bindings or sustain change the DMX event.
   const notes = shallowReactive(new Map<string, { note: number; velocity: number }>())
   const keyboard = ref('')
+  // The octave buttons of a keyboard send nothing: the window follows the notes
+  // that arrive, and the owner can move it by hand.
   const firstNote = ref(48)
+  try {
+    const saved = localStorage.getItem(OCTAVE)
+    if (saved !== null && /^\d{1,3}$/.test(saved) && Number(saved) % 12 === 0 && Number(saved) <= 96) firstNote.value = Number(saved)
+  } catch { /* default octave */ }
+  function setFirst(note: number) {
+    firstNote.value = Math.min(96, Math.max(0, note))
+    try { localStorage.setItem(OCTAVE, String(firstNote.value)) } catch { /* lasts until restart */ }
+  }
   function observe(event: MIDIMessageEvent, status: number, note: number, velocity: number) {
     const kind = status & 0xf0
     const port = event.currentTarget as MIDIInput | null
@@ -43,7 +54,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
     const id = channel + note
     if (kind === 0x90 && velocity > 0) {
       if (note < firstNote.value || note > firstNote.value + 24) {
-        firstNote.value = Math.min(103, Math.max(0, Math.floor((note - (note < firstNote.value ? 0 : 13)) / 12) * 12))
+        setFirst(Math.floor((note - (note < firstNote.value ? 0 : 13)) / 12) * 12)
       }
       notes.set(id, { note, velocity })
       if (port?.name) keyboard.value = port.name
@@ -193,6 +204,7 @@ export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: Fixt
       listeners.add(other)
       return () => { listeners.delete(other) }
     },
+    octave(by: -1 | 1) { setFirst(firstNote.value + by * 12) },
     notes, keyboard, firstNote, connect, pressed, learning, ready: computed(() => inputs.value > 0), id,
     note: (slot: string) => keys.get(slot),
     learn(slot: string) { learning.value = learning.value === slot ? '' : slot },
