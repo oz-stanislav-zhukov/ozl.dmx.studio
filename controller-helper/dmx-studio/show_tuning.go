@@ -83,14 +83,21 @@ var tuningSpecs = []tuningSpec{
 	{"bek.pan.from", 0, 0, 235, 1, "dmx"},
 	{"bek.pan.to", 235, 0, 235, 1, "dmx"},
 	{"bek.head.calm", 9, 0, 96, 1, "%"},
-	{"bek.head.build", 35, 0, 96, 1, "%"},
-	{"bek.head.drop", 72, 0, 96, 1, "%"},
+	{"bek.head.build", 35, 0, 100, 1, "%"},
+	{"bek.head.drop", 72, 0, 100, 1, "%"},
 	{"bek.panel.calm", 9, 0, 96, 1, "%"},
-	{"bek.panel.build", 35, 0, 96, 1, "%"},
-	{"bek.panel.drop", 72, 0, 96, 1, "%"},
+	{"bek.panel.build", 35, 0, 100, 1, "%"},
+	{"bek.panel.drop", 72, 0, 100, 1, "%"},
 	{"bek.spin.holdMin", 1, .2, 30, .1, "s"},
 	{"bek.spin.holdMax", 3, .2, 30, .1, "s"},
 	{"bek.spin.reverse", 20, 0, 100, 5, "%"},
+	{"bek.spin.dropReverse", 20, 0, 100, 5, "%"},
+	{"bek.spin.vary", 14, 0, 30, 1, "%"},
+	{"bek.spin.lag", 30, 0, 30, .1, "s"},
+	// Extra proof of a drop for the rotation only; the defaults ask for none.
+	{"bek.kick.hits", 0, 0, 16, 1, "n"},
+	{"bek.kick.tail", 0, 0, 90, 1, "%"},
+	{"bek.kick.miss", bekKickMissOff, .5, bekKickMissOff, .5, "beat"},
 	{"bek.light.calm", 100, 0, 200, 5, "%"},
 	{"bek.light.drive", 100, 0, 200, 5, "%"},
 	{"bek.light.strobeLow", 12, 0, 100, 1, "%"},
@@ -277,6 +284,7 @@ func (f *Feature) senses(fr *showFrame, rank float64) map[string]float64 {
 		"mode.build.level": percent(d.fast), "mode.drop.level": percent(d.fast),
 		"mode.drop.kick": percent(fr.bass), "mode.drop.bass": percent(fr.bass),
 		"mode.drop.hits": float64(d.runHits),
+		"bek.kick.hits":  float64(f.perf.kick.count), "bek.kick.tail": percent(f.perf.kick.fall),
 	}
 	if fr.mid > .05 {
 		out["mode.calm.voice"] = math.Round(math.Min(150, 100*fr.look.bass/fr.mid))
@@ -301,8 +309,9 @@ func (fr *showFrame) looks() map[string]string {
 	case fr.spiderDrive.active:
 		spider = "drive"
 	}
+	spin := fr.spinSection()
 	if bek == "soft" {
-		bek = "calm"
+		bek, spin = "calm", "calm"
 	}
-	return map[string]string{"spider": spider, "bek": bek}
+	return map[string]string{"spider": spider, "bek": bek, "spin": spin}
 }

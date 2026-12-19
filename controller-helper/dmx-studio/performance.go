@@ -66,6 +66,7 @@ type showFrame struct {
 	look            phraseLook
 	spiderDrive     spiderDriveCue
 	bpm             float64 // deck tempo, else configured; for beat-length holds
+	kick            bekKick // separate kick drums, for the rotation
 	section         string  // held look of one fixture, empty follows the music
 	trackRank       float64 // loudness rank of the playhead in its track (Engine overview), -1 unknown
 }
@@ -93,6 +94,7 @@ type showEngine struct {
 	last          float64
 	pos           map[[2]int]showPos
 	director      showDirector
+	kick          bekKick
 	directorState directorOutput
 	scoreTrigger  string
 	score         musicalScore

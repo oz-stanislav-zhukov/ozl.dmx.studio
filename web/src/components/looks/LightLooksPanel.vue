@@ -103,7 +103,7 @@ const looks = computed(() => show.connected ? show.status?.showLooks ?? {} : {})
 const playing = (groupId: string) => looks.value.bek !== undefined && groupId === 'mode.' + looks.value.bek || looks.value.spider !== undefined && groupId === 'spider.' + looks.value.spider
 function rowPlaying(key: string) {
   const [device, group, row] = key.split('.')
-  return device === 'bek' && (group === 'head' || group === 'panel') && row === looks.value.bek
+  return device === 'bek' && (group === 'head' || group === 'panel') && row === (looks.value.spin ?? looks.value.bek)
 }
 
 function text(spec: TuningSpec, v: number): string {

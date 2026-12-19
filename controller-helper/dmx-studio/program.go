@@ -72,6 +72,8 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 		f.perf.quietTime = 0
 	}
 	f.perf.directorState = fr.director
+	f.perf.kick.tick(fr)
+	fr.kick = f.perf.kick
 	f.perf.directorState.Stage = fr.cue.section
 	f.perf.scoreTrigger = fr.cue.trigger
 	fr.period = math.Max(num(c["speed"]), math.Max(8, fr.director.MotionPeriod))

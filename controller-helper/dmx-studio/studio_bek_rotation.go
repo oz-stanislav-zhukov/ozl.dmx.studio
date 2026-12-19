@@ -15,6 +15,7 @@ type bekRotation struct {
 type bekSpeed struct {
 	value   int
 	wait    float64
+	section string
 	reverse bool
 	rng     *rand.PCG
 }
@@ -57,14 +58,25 @@ func (b *bekRotation) pan(fr *showFrame, previous int) int {
 
 func (s *bekSpeed) tick(fr *showFrame, i int) int {
 	s.wait -= fr.dt
+	section := fr.spinSection()
+	if section != s.section {
+		s.section = section
+		s.wait = math.Min(s.wait, fr.tune.at("bek.spin.lag"))
+	}
 	if s.wait > 1e-9 {
 		return s.value
 	}
 	if s.rng == nil {
 		s.rng = rand.NewPCG(fr.response.event, uint64(i+11))
 		s.reverse = i == 2
-	} else if float64(s.rng.Uint64()%100) < fr.tune.at("bek.spin.reverse") {
-		s.reverse = !s.reverse
+	} else {
+		chance := fr.tune.at("bek.spin.reverse")
+		if section == "drop" {
+			chance = fr.tune.at("bek.spin.dropReverse")
+		}
+		if float64(s.rng.Uint64()%100) < chance {
+			s.reverse = !s.reverse
+		}
 	}
 	// Stay away from the unmeasured midpoint of the head channel.
 	// A020/021 have separate 128..190 and reversed 192..255 branches.
@@ -72,17 +84,20 @@ func (s *bekSpeed) tick(fr *showFrame, i int) int {
 	if i == 0 {
 		part = "bek.head."
 	}
-	speed := fr.tune.at(part+"calm")/100 + .12*fr.response.level
-	switch fr.driveSection() {
+	speed, top := fr.tune.at(part+"calm")/100+.12*fr.response.level, .96
+	switch section {
 	case "build":
 		speed = fr.tune.at(part+"build")/100 + .32*fr.look.build
+		top = math.Max(top, fr.tune.at(part+"build")/100)
 	case "drop":
 		speed = fr.tune.at(part+"drop")/100 + .23*fr.response.bass
+		top = math.Max(top, fr.tune.at(part+"drop")/100)
 	}
 	if !fr.fresh {
 		speed = .08
 	}
-	speed = math.Min(.96, speed*(.86+.28*float64(s.rng.Uint64()%101)/100))
+	vary := fr.tune.at("bek.spin.vary") / 100
+	speed = math.Min(top, speed*(1-vary+2*vary*float64(s.rng.Uint64()%101)/100))
 	short, long := fr.tune.span("bek.spin.holdMin", "bek.spin.holdMax")
 	s.wait = short + (long-short)*float64(s.rng.Uint64()%2001)/2000
 	if i == 0 {
