@@ -33,7 +33,7 @@
         />
         <Ny27Panel
           v-else-if="activePanel === 'ny27'" :settings-open="settingsOpen"
-          @access-settings="openSettings('ny27')"
+          @access-settings="openSettings('ny27')" @apps="openSettings('apps')"
         />
         </KeepAlive>
       </div>
@@ -98,7 +98,7 @@ import { scopedManualSourceKey } from './services/scopedManualSource'
 import { useAppearanceStore, type LangId } from './stores/appearance'
 
 type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'looks' | 'monitor' | 'manualfixtures' | 'ny27'
-type SettingsSection = 'appearance' | 'shortcuts' | 'outputs' | 'connection' | 'ny27' | 'about'
+type SettingsSection = 'appearance' | 'shortcuts' | 'outputs' | 'connection' | 'apps' | 'ny27' | 'about'
 
 const { t, locale } = useI18n()
 const show = useShowStore()

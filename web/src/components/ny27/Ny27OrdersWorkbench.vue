@@ -1,14 +1,18 @@
 <template>
-  <section ref="surface" class="section ny27-orders" aria-labelledby="ny27-orders-title" data-ny27-orders>
+  <section class="section ny27-orders" aria-labelledby="ny27-orders-title" data-ny27-orders>
     <header class="section__header ny27-orders__header">
       <div class="ny27-orders__heading">
-        <h2 id="ny27-orders-title"><UIIcon name="list-task" :size="15" />{{ copy.title }}</h2>
+        <h2 id="ny27-orders-title"><UIIcon name="list-task" :size="15" />{{ labels.title }}</h2>
         <span v-if="lastSync !== undefined && !issue" class="ny27-orders__sync" data-orders-synced
           :title="copy.synced + ' ' + shortTime.format(lastSync)">
           <i v-if="live" class="ny27-orders__live" aria-hidden="true" />{{ live ? copy.live : copy.synced }}
           <time :datetime="iso(lastSync)">{{ shortTime.format(lastSync) }}</time>
         </span>
       </div>
+      <MusicPicker :model-value="preferred" @pick="choose" />
+      <UIButton variant="quiet" :aria-label="labels.apps" v-tippy="labels.apps" @click="$emit('apps')">
+        <UIIcon name="gear" :size="14" />
+      </UIButton>
       <UIButton
         v-if="api" variant="quiet" :busy="reading && lastSync === undefined" :disabled="reading || !!pending || paused"
         :aria-label="copy.refresh" v-tippy="copy.refresh" data-orders-refresh @click="refresh"
@@ -18,6 +22,15 @@
     </header>
 
     <div class="ny27-orders__body">
+      <form class="ny27-search" @submit.prevent="manualSearch">
+        <UIIcon name="search" :size="14" />
+        <input v-model="manual" :aria-label="labels.placeholder" :placeholder="labels.placeholder"
+          maxlength="256" autocomplete="off" data-query-title />
+        <UIButton v-if="manual" variant="quiet" :aria-label="labels.clearQuery" @click="manual = ''">
+          <UIIcon name="x-lg" :size="12" />
+        </UIButton>
+        <UIButton type="submit" :disabled="!manual.trim()">{{ labels.search }}</UIButton>
+      </form>
       <div v-if="paused" class="ny27-orders__empty" role="status">{{ copy.paused }}</div>
       <template v-else-if="!api || (issue && lastSync === undefined)">
         <div class="ny27-orders__empty" :role="api ? 'alert' : 'status'" data-orders-unavailable>
@@ -84,23 +97,23 @@
               class="ny27-orders__row" tabindex="-1"
             >
               <span class="ny27-orders__index" aria-hidden="true">{{ index + 1 }}</span>
-              <div class="ny27-orders__track">
+              <button type="button" class="ny27-orders__track" :aria-label="copy.find + ' · ' + row.artist + ' · ' + row.title" @click="find(row)">
                 <strong :title="row.title"><bdi>{{ row.title }}</bdi></strong>
                 <span
                   v-if="tab === 'queued' && duplicates.has(row.id)" class="ny27-orders__duplicate"
                   :title="copy.duplicateHint"
                 >{{ copy.duplicate }}</span>
                 <span class="ny27-orders__artist" :title="row.artist"><bdi>{{ row.artist }}</bdi></span>
-              </div>
+              </button>
               <div class="ny27-orders__meta">
-                <span :title="row.name">{{ copy.added }} <bdi>{{ row.name }}</bdi></span>
+                <span :title="row.name"><bdi>{{ row.name }}</bdi></span>
                 <time v-if="iso(row.createdAt)" :datetime="iso(row.createdAt)">{{ requestTime.format(row.createdAt) }}</time>
               </div>
               <div class="ny27-orders__buttons ny27-orders__row-actions">
                 <UIButton
-                  v-if="prefillTrack(row)" variant="quiet"
+                  variant="quiet"
                   :aria-label="copy.find + ': ' + row.title" v-tippy="copy.find"
-                  data-order-find @click="findLocally(row)"
+                  data-order-find @click="find(row)"
                 >
                   <UIIcon name="search" :size="14" />
                 </UIButton>
@@ -111,8 +124,7 @@
                     data-order-played @click="move(row, 'played', $event)"
                   >
                     <UIIcon name="check" :size="14" />
-                    <span class="ny27-orders__mark-full">{{ copy.markPlayed }}</span>
-                    <span class="ny27-orders__mark-short">{{ copy.markShort }}</span>
+                    <span>{{ copy.markShort }}</span>
                   </UIButton>
                   <UIButton
                     v-if="!canDelete"
@@ -154,12 +166,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef } from 'vue'
+import { computed, nextTick, ref, toRef, watch } from 'vue'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import UITabStrip from '../../shared/ui/UITabStrip.vue'
-import { applyNy27TrackPrefill } from '../ny27requests/ny27RequestsDraft'
-import { parseNy27TrackPrefill } from '../ny27requests/ny27TrackPrefill'
+import MusicPicker from './MusicPicker.vue'
+import { choose, preferred, useMusicCopy } from './music'
+import { ny27RequestDraft } from '../ny27requests/ny27RequestsDraft'
 import { ny27AdminUrl } from './ny27'
 import { getNy27AdminControl } from './ny27AdminSettings'
 import {
@@ -171,7 +184,17 @@ import { useNy27Orders } from './useNy27Orders'
 import './Ny27OrdersWorkbench.scss'
 
 const props = defineProps<{ paused: boolean }>()
-defineEmits<{ 'access-settings': [] }>()
+const emit = defineEmits<{ 'access-settings': []; apps: []; find: [query: string] }>()
+const labels = useMusicCopy()
+const manual = ref('')
+// Admin prefill is a draft. Only a user action can send it to a provider.
+watch(ny27RequestDraft.prefilled, value => {
+  if (!value) return
+  const { artist, title } = ny27RequestDraft.query
+  manual.value = [artist,title].filter(Boolean).join(' ')
+  ny27RequestDraft.prefilled.value = false
+}, { immediate: true })
+function manualSearch() { if (manual.value.trim()) emit('find',manual.value.trim()) }
 
 const PAGE_SIZE = 40
 const MODES = ['queued', 'played', 'canceled'] as const
@@ -184,7 +207,6 @@ const confirming = ref<string>()
 let confirmTimer: number | undefined
 const { language, copy } = useNy27OrdersCopy()
 
-const surface = ref<HTMLElement>()
 const listPanel = ref<HTMLElement>()
 const tab = ref<Ny27OrderStatus>('queued')
 const limit = ref(PAGE_SIZE)
@@ -231,18 +253,8 @@ function isPending(row: Ny27Order, status: Ny27OrderStatus | 'deleted') {
   return pending.value?.id === row.id && pending.value.status === status
 }
 
-function prefillTrack(row: Ny27Order) {
-  function short(value: string) {
-    return value.slice(0, 120).replace(/[\uD800-\uDBFF]$/u, '').trim()
-  }
-  return parseNy27TrackPrefill({ title: short(row.title), artist: short(row.artist) })
-}
-
-async function findLocally(row: Ny27Order) {
-  const track = prefillTrack(row)
-  if (!track || !applyNy27TrackPrefill(track)) return
-  await nextTick()
-  surface.value?.parentElement?.querySelector<HTMLInputElement>('[data-ny27-requests] [data-query-title]')?.focus()
+function find(row: Ny27Order) {
+  emit('find', [row.artist, row.title].filter(Boolean).join(' ').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,256))
 }
 
 async function move(row: Ny27Order, status: Ny27OrderStatus, event: MouseEvent) {

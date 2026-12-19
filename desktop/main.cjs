@@ -194,11 +194,12 @@ async function start() {
       color: '#161b20', symbolColor: '#e4e9ef', height: captionHeight,
     } } : {}),
     webPreferences: { ...prefs, session: desktopSession,
-      ...(onWindows ? { preload: path.join(__dirname, 'preload.cjs') } : {}) },
+      preload: path.join(__dirname, onWindows ? 'preload.cjs' : 'music-preload.cjs') },
   })
   const w = mainWindow
   const contents = w.webContents
   lockNavigation(contents, origin)
+  require('./music-services.cjs').registerMusic(w, origin)
   if (onWindows) {
     const vault = createNy27AdminVault(data, safeStorage)
     const admin = createNy27AdminAccess(vault, () => createNy27AdminSession(getNy27Session()))

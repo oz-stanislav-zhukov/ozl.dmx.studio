@@ -1,23 +1,19 @@
 <template>
   <section class="panel studio-workspace studio-ny27" :aria-label="copy.title">
-    <WorkspaceHeader :title="copy.title" :subtitle="copy.subtitle" :icon="ny27Icon" />
-    <Ny27OrdersWorkbench :paused="settingsOpen" @access-settings="$emit('access-settings')" />
-    <Ny27RequestsWorkbench />
+    <Ny27OrdersWorkbench :paused="settingsOpen" @access-settings="$emit('access-settings')"
+      @apps="$emit('apps')" @find="find" />
+    <MusicWindow v-if="query && !settingsOpen" :initial="preferred" :query="query" @close="query = ''" />
   </section>
 </template>
-
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import WorkspaceHeader from '../overview/WorkspaceHeader.vue'
+import { ref } from 'vue'
 import Ny27OrdersWorkbench from './Ny27OrdersWorkbench.vue'
-import Ny27RequestsWorkbench from '../ny27requests/Ny27RequestsWorkbench.vue'
-import { ny27Copy, ny27Icon } from './ny27'
+import MusicWindow from './MusicWindow.vue'
+import { preferred, useMusicCopy } from './music'
 import './Ny27Panel.scss'
-
 defineProps<{ settingsOpen: boolean }>()
-defineEmits<{ 'access-settings': [] }>()
-
-const { locale } = useI18n()
-const copy = computed(() => ny27Copy(locale.value))
+defineEmits<{ 'access-settings': []; apps: [] }>()
+const copy = useMusicCopy()
+const query = ref('')
+function find(value: string) { query.value = value.trim() }
 </script>

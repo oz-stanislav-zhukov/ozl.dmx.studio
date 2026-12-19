@@ -1,49 +1,42 @@
-@use '../../styles/button-feedback' as motion;
-
 .panel.studio-ny27 {
   max-width: 1060px;
-
-  .section__body {
-    gap: 10px;
-  }
-
-  p {
-    margin: 0;
-    max-width: 72ch;
-    line-height: 1.45;
-  }
-
-  .studio-ny27__action {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-  }
-
-  .studio-ny27__link {
-    @include motion.surface($rest: color-mix(in srgb, var(--color-chrome-bg), var(--color-accent) 14%));
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 30px;
-    padding: 4px 10px;
-    border-radius: 6px;
-    color: var(--color-text-strong);
-    font-weight: 600;
-    text-decoration: none;
-
-    &:focus-visible {
-      outline: 2px solid var(--color-focus);
-      outline-offset: 2px;
+  .ny27-orders {
+    border: 0; background: transparent; overflow: visible;
+    &__header {
+      background: transparent; border: 0; padding: 0 0 14px;
+      gap: 7px; flex-wrap: wrap; justify-content: flex-start;
+      h2 { font-size: 19px; font-weight: 650; gap: 9px; letter-spacing: -.35px; }
     }
-
-    @media (pointer: coarse) {
-      min-height: 44px;
+    &__body { padding: 0; gap: 12px; }
+    &__heading { align-items: center; }
+    &__sync { display: inline-flex; align-items: center; gap: 4px; }
+    &__live { margin: 0 2px 0 0; }
+    &__row { min-height: 56px; padding: 6px 10px; }
+    &__row:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
+    &__track {
+      background: transparent; text-align: left; cursor: pointer; border: 0;
+      font: inherit; padding: 0; row-gap: 3px;
+      &:focus-visible { outline: 2px solid var(--color-accent); }
+      &:hover strong { color: var(--color-accent); }
     }
+    &__meta { gap: 3px; }
+    &__row-actions { gap: 6px; }
+    &__empty { padding: 44px 12px; }
+    &__delete:hover { color: var(--color-error-text); }
   }
-
-  small {
+  .ny27-search {
+    display: flex; align-items: center; gap: 9px; padding: 4px 5px 4px 12px;
+    border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-editor-bg);
     color: var(--color-text-secondary);
-    overflow-wrap: anywhere;
+    &:focus-within { border-color: var(--color-accent); }
+    input {
+      flex: 1; min-width: 0; background: none; color: var(--color-text-strong);
+      font: inherit; font-size: 13px; outline: 0; border: 0; padding: 4px 0;
+      &::placeholder { color: var(--color-text-secondary); }
+    }
+  }
+  @media (max-width: 740px) {
+    .ny27-orders__heading { flex-basis: 100%; }
+    .ny27-orders__row-actions { gap: 0; }
   }
 }
