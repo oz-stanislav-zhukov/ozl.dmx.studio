@@ -69,13 +69,12 @@
             <span class="eos__meta-beat" role="img" :aria-label="beatLabel(deck)" :title="t('engine.beat')">
               <span v-for="n in 4" :key="n" class="eos__beat-tick" :class="{ 'eos__beat-tick--on': beatTick(deck) === n }" />
             </span>
-            <span class="eos__meta-slip" :data-slip="slip(deck) ?? 'unknown'"
-              :title="slip(deck) === null ? t('engine.slipUnavailable') : undefined">{{ slip(deck) === null ? 'SLIP ·' : 'SLIP' }}</span>
+            <span class="eos__meta-slip eos__not-reported" :title="t('engine.slipUnavailable')">SLIP</span>
           </div>
         </div>
         <EngineDeckOverview
           :wave="waveOf(deck.id)?.wave" :position-ms="previewOf(deck) ?? (deck.live ? deck.positionMs : null)"
-          :warning="ending(deck)" :flash="lights?.flash" :interactive="deckLive(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
+          :interactive="deckLive(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
         />
       </div>
       <div class="eos__xfader">
@@ -134,7 +133,6 @@
       <div v-else class="eos__mix-empty">{{ t('audio.unavailable') }}</div>
     </section>
 
-    <EngineMidi v-if="bottom === 'midi'" />
     <aside class="eos__status">
       <button
         type="button"
@@ -145,18 +143,9 @@
         :aria-pressed="mixVisible"
         v-tippy="{ content: t('engine.masterMix'), theme: 'ozl', placement: 'left' }"
         v-ui-interaction
-        @click="bottom = mixVisible ? null : 'mix'"
+        @click="mixVisible = !mixVisible"
       >
         <UIIcon name="activity" :size="14" />
-      </button>
-      <button type="button" class="eos__status-btn" :class="{ 'eos__status-btn--on': bottom === 'midi' }"
-        :aria-label="t('engine.keyboard')" aria-controls="eos-midi" :aria-pressed="bottom === 'midi'"
-        v-tippy="{ content: t('engine.keyboard'), theme: 'ozl', placement: 'left' }"
-        v-ui-interaction @click="bottom = bottom === 'midi' ? null : 'midi'">
-        <svg width="17" height="15" viewBox="0 0 18 16" fill="none" stroke="currentColor" aria-hidden="true">
-          <rect x="1" y="2" width="16" height="12" rx="2"/>
-          <path d="M5 2v12M9 2v12M13 2v12"/><path d="M5 2v7M9 2v7M13 2v7" stroke-width="2.4"/>
-        </svg>
       </button>
       <button
         v-if="controlReady"
@@ -194,8 +183,6 @@ import { EnginePresentationCache } from '../../services/enginePresentation'
 import { engineKeyInk } from '../../services/engineKeyInk'
 import { useEngineAssets } from '../../services/engineAssets'
 import { batteryIcon, engineSystem, statusPercent } from '../../services/engineSystem'
-import EngineMidi from './EngineMidi.vue'
-import { deckLights, nearTrackEnd } from '../../services/engineMixer'
 import EngineMixerTrack from './EngineMixerTrack.vue'
 import EngineLane from './EngineLane.vue'
 import EngineDeckOverview from './EngineDeckOverview.vue'
@@ -221,8 +208,8 @@ const readings = computed(() => [
   reading('ram', 'memory', system.value.ram, 'engine.ram'),
 ])
 
-const bottom = ref<'mix' | 'midi' | null>('mix')
-const mixVisible = computed(() => bottom.value === 'mix')
+// The right rail toggles the existing master mix.
+const mixVisible = ref(true)
 
 // Engine OS master mix: use only the existing helper readings.
 type MixRow = { key: 'level' | 'bass' | 'mid' | 'high' | 'hit'; label: string; hit?: boolean }
@@ -261,15 +248,6 @@ const presentation = computed(() => presentationCache.read(show.status, show.con
 const decks = computed(() => presentation.value.decks)
 const media = computed(() => presentation.value.media)
 const mixer = computed(() => presentation.value.mixer)
-const lights = computed(() => deckLights(show.status, show.connected, show.statusElapsedMs + Math.max(0, show.rtt || 0) / 2))
-function slip(deck: EngineDeck) {
-  return deck.live && deck.source === 'local' && !presentation.value.stale.has(deck.id)
-    ? lights.value?.slip[deck.id] ?? null : null
-}
-function ending(deck: EngineDeck) {
-  return show.connected && deck.live && deck.playing === true && !presentation.value.stale.has(deck.id)
-    && !!media.value[deck.id] && nearTrackEnd(deck.positionMs, waveOf(deck.id)?.wave?.duration, lights.value?.seconds ?? 30)
-}
 const initialLoading = computed(() => show.loading && show.status === null)
 const assetOf = useEngineAssets(media)
 // Waves survive a slow/dropped link: while a deck's media row is missing,

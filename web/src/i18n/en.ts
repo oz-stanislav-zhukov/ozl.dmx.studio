@@ -76,8 +76,6 @@ const en: typeof ru = {
     ram: 'RAM in use',
     statUnavailable: 'no live data',
     keyUnavailable: 'The musical key is not reported.',
-    keyboard: 'MIDI keyboard',
-    noMidi: 'No MIDI input',
     slipUnavailable: 'The Slip state is not reported.',
     pcTime: 'Local time on this PC',
   },
