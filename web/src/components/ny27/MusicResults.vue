@@ -13,11 +13,12 @@
       <div class="versions__list">
         <div v-for="hit in shown" :key="key(hit)" class="version">
           <span class="source" :class="hit.source">{{ hit.source === 'engine' ? hit.service : copy[hit.source] }}</span>
-          <div class="track"><strong>{{ hit.title }}</strong><span>{{ hit.artist }}</span></div>
+          <div class="track"><strong>{{ hit.title }}</strong><span>{{ hit.artist }}</span>
+            <small v-if="jobs.get(key(hit))?.state==='error'" role="status">{{ label(hit) }}</small></div>
           <time>{{ hit.time }}</time>
-          <button class="send" :class="jobs.get(key(hit))?.state"
+          <button v-if="!hit.unavailable" class="send" :class="jobs.get(key(hit))?.state"
             v-tippy="label(hit)" :aria-label="label(hit)" @click="transfer(hit)">
-            <UIIcon v-if="!jobs.has(key(hit))" :name="hit.fileRequired ? 'file-earmark-arrow-up' : 'send'" :size="16"/>
+            <UIIcon v-if="!jobs.has(key(hit))" name="send" :size="16"/>
             <template v-else>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="10" opacity=".25"/>
@@ -115,15 +116,12 @@ function open(hit:Hit) {
 }
 function label(hit:Hit) {
   const job = jobs.get(key(hit))
-  if (!job) return hit.fileRequired ? copy.value.file : copy.value.send
-  if(job.reason==='ffmpeg'||job.reason==='protected'||job.reason==='incomplete')
-    return copy.value[job.reason]+' · '+copy.value.file
-  if(job.reason==='size'||job.reason==='format') return copy.value[job.reason]+' · '+copy.value.retry
-  if(job.reason==='playlist'||job.reason==='host')
-    return copy.value.stream+' · '+copy.value.file
-  if(job.reason==='file'||job.reason==='analysisFailed') return copy.value[job.reason]
-  if(job.reason==='expired'||job.reason==='drive')
-    return copy.value[job.reason]+' · '+copy.value.retry
+  if (!job) return copy.value.send
+  if(job.reason==='analysisFailed') return copy.value.analysisFailed
+  if(job.reason==='login') return copy.value.connect
+  if(job.reason==='playlist'||job.reason==='host') return copy.value.stream+' · '+copy.value.retry
+  if(job.reason && ['ffmpeg','protected','incomplete','stream','ambiguous','size','format','expired','drive'].includes(job.reason))
+    return copy.value[job.reason as keyof typeof copy.value]+' · '+copy.value.retry
   const status = copy.value[job.state as keyof typeof copy.value] || copy.value.unknown
   return status + (job.progress>0 && job.progress<1 ? ' · '+Math.round(job.progress*100)+'%' : '')
 }
@@ -161,6 +159,7 @@ onBeforeUnmount(()=>{seq++; for(const s of sources) void music?.action('cancel',
   .engine { color:var(--color-accent); }
   .vk { color:#519cff; }
   .track { flex:1; min-width:0; display:grid; gap:2px; }
+  .track small { color:#fa6868; font-size:11px; }
   .track > * { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .version button { width:32px; height:32px; justify-content:center; position:relative; }
   .send { color:var(--color-accent); }
@@ -171,8 +170,8 @@ onBeforeUnmount(()=>{seq++; for(const s of sources) void music?.action('cancel',
   .send svg { position:absolute; width:24px; stroke:currentColor; fill:none; stroke-width:2; transform:rotate(-90deg); }
   footer { margin-top:8px; }
   select { border:1px solid var(--color-border-subtle); border-radius:5px; background:var(--color-editor-bg); color:inherit; padding:4px; font:inherit; }
-  .uploading,.choosing { color:#479aff; }
-  .uploading svg,.queued svg,.choosing svg,.downloading svg:has(circle[stroke-dasharray="0 100"]) {
+  .uploading { color:#479aff; }
+  .uploading svg,.queued svg,.downloading svg:has(circle[stroke-dasharray="0 100"]) {
     animation: turn 1s linear infinite;
     circle:last-child { stroke-dasharray:27 100; }
   }

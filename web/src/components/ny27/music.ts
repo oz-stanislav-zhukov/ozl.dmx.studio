@@ -10,7 +10,7 @@ export function choose(player: Player) {
 }
 type State = 'ready' | 'failed' | 'close' | `failed-${number}`
 export type Source = Player | 'engine'
-export type Hit = {title:string; artist:string; time:string; source:Source; fileRequired?:boolean; link?:string; ref?:string; ticket?:string; service?:string; score:number}
+export type Hit = {title:string; artist:string; time:string; source:Source; unavailable?:boolean; link?:string; ref?:string; ticket?:string; service?:string; score:number}
 export type Job = { state:string; reason?:string; progress:number; imported?:boolean }
 export type Results = { rows?:Hit[]; error?:string }
 interface MusicBridge {
@@ -27,10 +27,10 @@ interface MusicBridge {
 export const music = (window as Window & { ozlMusic?: MusicBridge }).ozlMusic
 
 const ru = {
-  ffmpeg:'Не найден FFmpeg', protected:'Защищённый поток', incomplete:'Длительность версии не совпала', stream:'Поток недоступен',
+  ffmpeg:'Не найден FFmpeg', protected:'Защищённый поток', incomplete:'Длительность версии не совпала', stream:'VK не вернул доступную запись', ambiguous:'Не удалось подтвердить выбранную версию',
   analysisFailed:'Файл на накопителе. Повторите анализ в EngineX', connected:'Подключено', connect:'Войдите в сервис в настройках → Приложения', drive:'Накопитель Numark',
-  noDrive:'Войдите в EngineX и подключите USB или SD', chooseDrive:'Выберите накопитель', choosing:'Выбор файла',
-  uploading:'Передача на Numark', file:'Выбрать аудиофайл этой версии и отправить на Numark', size:'Проверьте размер файла и место на накопителе',
+  noDrive:'Войдите в EngineX и подключите USB или SD', chooseDrive:'Выберите накопитель',
+  uploading:'Передача на Numark', size:'Проверьте размер файла и место на накопителе',
   format:'Нужен MP3, FLAC или WAV', expired:'Обновите поиск', checking:'Проверка входа…',
   engine:'Numark', all:'Все', empty:'Совпадений нет', partial:'Проверена часть плейлистов', login:'Войдите и подключите сервис',
   send:'Отправить на Numark', busy:'Поиск…', queued:'В очереди', downloading:'Загрузка', analyzing:'Анализ', importing:'Импорт',
@@ -44,10 +44,10 @@ const ru = {
   hint: 'Поиск трека', title: 'Заказы NY27', close: 'Закрыть', clearQuery: 'Очистить поиск',
 }
 const en: typeof ru = {
-  ffmpeg:'FFmpeg missing', protected:'Protected stream', incomplete:'Duration mismatch', stream:'Stream unavailable',
+  ffmpeg:'FFmpeg missing', protected:'Protected stream', incomplete:'Duration mismatch', stream:'Stream unavailable', ambiguous:'Could not verify selected version',
   analysisFailed:'File on drive. Retry analysis in EngineX', connected:'Connected', connect:'Sign in via Settings → Apps', drive:'Numark drive',
-  noDrive:'Sign in to EngineX and connect USB or SD', chooseDrive:'Choose a drive', choosing:'Selecting file',
-  uploading:'Uploading to Numark', file:'Choose the audio file for this version and send to Numark', size:'Check file size and available drive space',
+  noDrive:'Sign in to EngineX and connect USB or SD', chooseDrive:'Choose a drive',
+  uploading:'Uploading to Numark', size:'Check file size and available drive space',
   format:'Select an MP3, FLAC or WAV', expired:'Refresh search', checking:'Checking account…',
   engine:'Numark', all:'All', empty:'No matches', partial:'Some playlists were skipped', login:'Sign in and connect a service',
   send:'Send to Numark', busy:'Searching…', queued:'Queued', downloading:'Downloading', analyzing:'Analyzing', importing:'Importing',

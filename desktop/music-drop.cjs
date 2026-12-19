@@ -1,7 +1,5 @@
 'use strict'
 const { randomUUID } = require('node:crypto')
-const { open } = require('node:fs/promises')
-const { extname } = require('node:path')
 const {manifest,collect}=require('./music-hls.cjs')
 const maxSize=128*1024*1024
 const playlist='NY27 Requests'
@@ -37,34 +35,19 @@ async function download(url,progress) {
   }
   return Buffer.concat(chunks)
 }
-async function chooseFile(parent,row) {
-  const {dialog}=require('electron')
-  const result=await dialog.showOpenDialog(parent,{title:row.artist+' — '+row.title,
-    filters:[{name:'Audio',extensions:['mp3','flac','wav']}],properties:['openFile']})
-  if(result.canceled || !result.filePaths.length) return
-  const path=result.filePaths[0]
-  if(!/^\.(mp3|flac|wav)$/i.test(extname(path))) throw Error('format')
-  const file=await open(path,'r')
-  try {
-    const stat=await file.stat()
-    if(!stat.isFile() || stat.size>maxSize) throw Error('size')
-    return await file.readFile()
-  } finally { await file.close() }
-}
-
-function transfers({session,consoleURL,request,parent,pick=chooseFile,load=download}) {
+function transfers({session,consoleURL,request,load=download}) {
   const entries=new Map()
   function register(row,url,resolve) {
     const ticket=randomUUID()
     const vk=row.source==='vk'
     const link=direct(url,row.source) || (vk && manifest(url))
-    const lookup=vk && row.link && resolve
+    const lookup=vk && resolve
     entries.set(ticket,{row,link,lookup})
     if(entries.size>500) for(const [id,e] of entries) {
       if(entries.size<=500) break
       if(!e.busy && (!e.saved || ['done','saved','error'].includes(e.status?.state)) && !e.posting) entries.delete(id)
     }
-    return {...row,ticket,fileRequired:!link && !lookup}
+    return {...row,ticket,unavailable:!link && !lookup}
   }
   async function drives(base) {
     const list=await request(base,'drives',AbortSignal.timeout(5000))
@@ -87,32 +70,25 @@ function transfers({session,consoleURL,request,parent,pick=chooseFile,load=downl
     if(!target) throw Error('drive')
     e.origin=base.origin
     let data
-    if(e.link || e.lookup) {
-      e.status={state:'downloading',progress:0}
-      try {
-        if(!e.link){
-          const raw=await e.lookup(e.row.link)
-          e.link=direct(raw,'vk') || manifest(raw)
-        }
-        if(!e.link) throw Error('file')
-        const progress=p=>{e.status.progress=p}
-        data=manifest(e.link) && e.row.source==='vk'
-          ?await collect(e.link,e.row.time,progress)
-          :await load(e.link,progress)
-        format(data)
-      } catch(err) {
-        if(['ffmpeg','protected','file','format','incomplete','playlist','host','size'].includes(err.message)){
-          e.link=''
-          e.lookup=null
-          throw Error(err.message)
-        }
-        if(e.lookup) e.link=''
-        throw Error('download')
+    e.status={state:'downloading',progress:0}
+    try {
+      let url=e.link
+      if(!url && e.lookup){
+        const raw=await e.lookup(e.row)
+        if(raw?.error) throw Error(raw.error)
+        url=direct(raw,'vk') || manifest(raw)
       }
-    } else {
-      e.status={state:'choosing',progress:0}
-      data=await pick(parent,e.row)
-      if(!data) return {state:'cancelled',progress:0}
+      if(!url) throw Error('stream')
+      const progress=p=>{e.status.progress=p}
+      data=manifest(url) && e.row.source==='vk'
+        ?await collect(url,e.row.time,progress)
+        :await load(url,progress)
+      format(data)
+    } catch(err) {
+      if(e.lookup) e.link=''
+      if(['login','ambiguous','ffmpeg','protected','stream','format','incomplete','playlist','host','size'].includes(err.message))
+        throw err
+      throw Error('download')
     }
     if(data.length+256*1024*1024>=target.free) throw Error('size')
     const ext=format(data)

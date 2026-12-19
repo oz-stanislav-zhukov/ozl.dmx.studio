@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const {transfers,direct}=require('../music-drop.cjs')
 const audio=Buffer.from('ID3test audio')
 const base=new URL('http://127.0.0.1:27880')
-function fixture({lost=false,cancel=false,imported=1}={}) {
+function fixture({lost=false,missing=false,imported=1}={}) {
   const posts=[]
   const record={playlist:'NY27 Requests',sessionId:'wifi-drop',id:'abc',state:'analyzing',progress:.65}
   const drop=transfers({
@@ -22,10 +22,10 @@ function fixture({lost=false,cancel=false,imported=1}={}) {
         return Response.json({saved:[saved],imported})
       }}
     }},
-    pick:async()=>cancel?undefined:audio,load:async(url,progress)=>{progress(1); return audio}
+    load:async(url,progress)=>{progress(1); return audio}
   })
   const row={source:'vk',title:'Levels',artist:'Avicii'}
-  const ticket=drop.register(row,cancel?'':'https://media.vk.ru/test.mp3').ticket
+  const ticket=drop.register(row,missing?'':'https://media.vk.ru/test.mp3',missing?async()=>null:undefined).ticket
   return {record,posts,async run(op='send'){
     await drop.action(op,ticket,'SD')
     await new Promise(r=>setImmediate(r))
@@ -37,9 +37,10 @@ test('only direct files from the selected provider are considered',()=>{
     assert.equal(direct(s,'vk'),'')
   assert.equal(direct('https://media.vk.ru/test.mp3','vk'),'https://media.vk.ru/test.mp3')
 })
-test('cancel does not upload anything',async()=>{
-  const f=fixture({cancel:true})
-  assert.equal((await f.run()).state,'cancelled')
+test('missing VK stream never opens a file or sends unrelated audio',async()=>{
+  const f=fixture({missing:true})
+  assert.equal((await f.run()).reason,'stream')
+  assert.equal((await f.run()).reason,'stream')
   assert.equal(f.posts.length,0)
 })
 test('after a lost response the matching job is recovered without a second upload',async()=>{

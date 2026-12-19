@@ -10,12 +10,26 @@ function signedIn(provider) {
     : !!document.querySelector('[data-test="profile-button"], [data-test="user-profile"], [data-test="user-menu"], a[href="/settings/account"]')
 }
 // Never return media URLs or provider session data over IPC.
-function readRows(provider) {
+function readRows(provider,selected,play) {
   const vk = provider === 'vk'
   const rows = document.querySelectorAll(vk
     ? '.audio_row, [data-full-id][data-audio], [class*="AudioRow_root"], [data-testid="audio_row"]'
     : '[data-test="track-row"], [data-test="track-list-row"], [class*="trackRow_"], [role="row"]')
   const hits = []
+  const elements = []
+  function identity(row) {
+    const nodes=[row,row.closest('[data-full-id],[data-audio]'),row.querySelector('[data-full-id],[data-audio]')]
+    for(const node of nodes){
+      if(!node) continue
+      const id=node.getAttribute('data-full-id') || node.className?.match?.(/\b_audio_row_(-?\d+_\d+)/)?.[1]
+      if(id && /^-?\d+_\d+$/.test(id)) return id
+      try{
+        const item=JSON.parse(node.getAttribute('data-audio'))
+        if(Array.isArray(item) && /^-?\d+_\d+$/.test(item[1]+'_'+item[0])) return item[1]+'_'+item[0]
+      } catch {}
+    }
+    return row.querySelector('a[href*="/audio"]')?.href.match(/\/audio(-?\d+_\d+)(?:[/?#]|$)/)?.[1]
+  }
   for (const row of rows) {
     if (!row.getClientRects().length) continue
     const label = sel => row.querySelector(sel)?.textContent.trim().slice(0,240)
@@ -26,7 +40,7 @@ function readRows(provider) {
     if (!title || !artist) continue
     const time = row.innerText.match(/\d{1,3}:\d{2}(?!\d)/)?.[0] || ''
     const version = vk && label('.audio_row__title .audio_row__subtitle,.audio_row__version')
-    let id = vk ? (row.getAttribute('data-full-id') || row.querySelector('[data-full-id]')?.getAttribute('data-full-id')) : row.querySelector('a[href*="/track/"]')?.href.match(/\/track\/(\d+)/)?.[1]
+    let id = vk ? identity(row) : row.querySelector('a[href*="/track/"]')?.href.match(/\/track\/(\d+)/)?.[1]
     let file=row.querySelector('a[download]')?.href
     if(vk && !file) {
       try {
@@ -37,6 +51,7 @@ function readRows(provider) {
         }
       } catch { /* metadata-only result */ }
     }
+    elements.push(row)
     hits.push({file,title:version && !title.includes(version) ? title+' '+version : title, artist, time, id})
     if (hits.length >= 40) break
   }
@@ -49,13 +64,24 @@ function readRows(provider) {
       for(let n=0;row && n<6;n++,row=row.parentElement) {
         const lines=row.innerText.split('\n').map(v=>v.trim()).filter(v=>v && !/^\d+$/.test(v))
         if (lines.length<3) continue
-        if (lines.length===3 && lines[2]===el.textContent.trim())
+        if (lines.length===3 && lines[2]===el.textContent.trim()) {
+          elements.push(row)
           hits.push({title:lines[0].slice(0,240),artist:lines[1].slice(0,240),time:lines[2],
-            id:vk?row.closest('[data-full-id]')?.getAttribute('data-full-id'):undefined})
+            id:vk?identity(row):undefined})
+        }
         break
       }
       if (hits.length>=40) break
     }
+  }
+  if(selected){
+    const matches=hits.map((hit,i)=>({hit,row:elements[i]})).filter(({hit})=>
+      selected.link ? hit.id===selected.link : selected.time && hit.time===selected.time &&
+        hit.artist===selected.artist && hit.title===selected.title)
+    if(!matches.length) return null
+    if(matches.length!==1) return {error:'ambiguous'}
+    const {row,hit}=matches[0]
+    return play(row,hit)
   }
   return {hits, login: !!document.querySelector('input[type=password],input[type=tel],#index_login,.VkIdForm') ||
     /^(login|id)\./.test(location.hostname)}
@@ -63,25 +89,47 @@ function readRows(provider) {
 
 // Let VK start the selected record in a muted, isolated view. Only use
 // ordinary media URLs reported for this exact record, never a similar title.
-async function selectedMedia(id) {
-  const row=document.querySelector('[data-full-id="'+id+'"]')
+async function selectedMedia(row,hit) {
   const player=window.getAudioPlayer?.()
-  if(!row || !player) return ''
-  const button=row.querySelector('._audio_row__play_btn,.audio_row__play_btn,button[aria-label*="Воспроизвести"]')
+  const clean=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase()
+  const text=value=>{
+    const el=document.createElement('textarea')
+    el.innerHTML=String(value||'').replace(/</g,'&lt;')
+    return clean(el.value)
+  }
+  const expected=hit.time?hit.time.split(':').reduce((a,b)=>a*60+Number(b),0):0
+  const matches=(title,artist,duration)=>expected && Math.abs(Number(duration)-expected)<1 &&
+    text(title)===clean(hit.title) && text(artist)===clean(hit.artist)
+  const media=s=>typeof s==='string' && /^https:.*\.(?:m3u8|mp3|flac|wav)(?:\?|$)/i.test(s)
+  if(media(hit.file)) return hit.file
+  const root=row.closest('.audio_row,[data-full-id],[data-audio],[role="listitem"]')||row
+  let button
+  for(let n=0,el=root;n<4 && el;n++,el=el.parentElement) {
+    if((el.innerText.match(/\d{1,3}:\d{2}/g)||[]).length>1) break
+    button=el.querySelector('._audio_row__play_btn,.audio_row__play_btn,button[aria-label*="Воспроизвести"],[aria-label*="Играть"],[aria-label*="Play"],[data-testid*="play"],[class*="playButton"]')
+    if(button) break
+  }
   performance.clearResourceTimings()
-  const target=button||row
+  const target=button||root
   target.click()
-  for(let step=0;step<40;step++) {
+  for(let step=0;step<36;step++) {
     await new Promise(r=>setTimeout(r,200))
-    const item=player.getCurrentAudio?.()
-    if(!Array.isArray(item) || item[1]+'_'+item[0]!==id) continue
-    if(typeof item[2]==='string' && /^https:.*\.(?:m3u8|mp3)(?:\?|$)/i.test(item[2])) return item[2]
+    const item=player?.getCurrentAudio?.()
+    const audio=[...document.querySelectorAll('audio')].find(a=>!a.paused)
+    const meta=navigator.mediaSession?.metadata
+    if(Array.isArray(item)) {
+      if(hit.id ? item[1]+'_'+item[0]!==hit.id : !matches(item[3],item[4],item[5])) {
+        if(step>=15) return {error:'ambiguous'}
+        continue
+      }
+      if(media(item[2])) return item[2]
+    } else if(!matches(meta?.title,meta?.artist,audio?.duration || document.querySelector('video')?.duration)) continue
+    if(media(audio?.currentSrc)) return audio.currentSrc
     if(step<4) continue
-    const urls=[...new Set(performance.getEntriesByType('resource').map(r=>r.name)
-      .filter(s=>/^https:.*\.m3u8(?:\?|$)/i.test(s)))]
+    const urls=[...new Set(performance.getEntriesByType('resource').map(r=>r.name).filter(media))]
     if(urls.length===1) return urls[0]
   }
-  return ''
+  return {error:'stream'}
 }
 
 const norm = v => String(v).toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
@@ -105,7 +153,7 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
     current.delete(id)
   }
   async function web(id,q,signal,selected) {
-    const view = new WebContentsView({webPreferences:{session:profile(id),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+    const view = new WebContentsView({webPreferences:{session:profile(id),backgroundThrottling:false,sandbox:true,contextIsolation:true,nodeIntegration:false}})
     view.setBounds({x:0,y:0,width:1120,height:780})
     const wc = view.webContents
     wc.setWindowOpenHandler(()=>({action:'deny'}))
@@ -130,11 +178,14 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
       if (status >= 400) return {error:'HTTP '+status}
       for (let i=0;i<24;i++) {
         if (signal.aborted || !allowed(id,wc.getURL())) break
-        const {hits,login} = await wc.executeJavaScript('('+readRows.toString()+')("'+id+'")')
-        if (selected && hits.some(h=>h.id===selected)) {
-          return await wc.executeJavaScript('('+selectedMedia.toString()+')('+JSON.stringify(selected)+')',true)
+        if(selected){
+          const result=await wc.executeJavaScript('('+readRows.toString()+')("vk",'+JSON.stringify(selected)+',('+selectedMedia.toString()+'))',true)
+          if(result!==null) return result
+          await new Promise(r=>setTimeout(r,350))
+          continue
         }
-        if (!selected && hits.length) {
+        const {hits,login} = await wc.executeJavaScript('('+readRows.toString()+')("'+id+'")')
+        if (hits.length) {
           const rows = hits.filter(h=>typeof h.artist==='string' && typeof h.title==='string').map(h=>drops.register({
             title:h.title.slice(0,240),artist:h.artist.slice(0,240),time:String(h.time).slice(0,7),source:id,
             link:typeof h.id==='string' && (id==='vk'?/^-?\d+_\d+$/:/^\d+$/).test(h.id) ? h.id : ''
@@ -144,7 +195,7 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
         if (login) return {error:'login'}
         await new Promise(r=>setTimeout(r,350))
       }
-      return {error:'empty'}
+      return {error:selected?'stream':'empty'}
     } finally { dispose() }
   }
   async function consoleURL() {
