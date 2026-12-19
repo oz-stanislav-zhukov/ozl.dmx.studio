@@ -3,8 +3,10 @@
     <header class="section__header ny27-orders__header">
       <div class="ny27-orders__heading">
         <h2 id="ny27-orders-title"><UIIcon name="list-task" :size="15" />{{ copy.title }}</h2>
-        <span v-if="lastSync !== undefined && !issue" class="ny27-orders__sync" data-orders-synced>
-          {{ copy.synced }} <time :datetime="iso(lastSync)">{{ shortTime.format(lastSync) }}</time>
+        <span v-if="lastSync !== undefined && !issue" class="ny27-orders__sync" data-orders-synced
+          :title="copy.synced + ' ' + shortTime.format(lastSync)">
+          <i v-if="live" class="ny27-orders__live" aria-hidden="true" />{{ live ? copy.live : copy.synced }}
+          <time :datetime="iso(lastSync)">{{ shortTime.format(lastSync) }}</time>
         </span>
       </div>
       <UIButton
@@ -56,8 +58,9 @@
           :class="{ 'ny27-orders__notice--warning': action.type === 'failed' }"
           :role="action.type === 'failed' ? 'alert' : 'status'" data-orders-action
         >
-          <UIIcon :name="action.type === 'failed' ? 'warning' : 'check'" :size="14" />
-          <span v-if="action.type === 'failed'">{{ errorText(action.code) }}<template v-if="issue === action.code"> {{ copy.stale }}</template></span>
+          <UIIcon :name="action.type === 'failed' ? 'warning' : action.type === 'deleted' ? 'trash' : 'check'" :size="14" />
+          <span v-if="action.type === 'deleted'">{{ copy.deleted }}: <bdi>{{ action.order.title }}</bdi></span>
+          <span v-else-if="action.type === 'failed'">{{ errorText(action.code) }}<template v-if="issue === action.code"> {{ copy.stale }}</template></span>
           <span v-else>{{ copy.done[action.order.status] }}: <bdi>{{ action.order.title }}</bdi></span>
           <UIButton
             v-if="canUndo" variant="quiet" :disabled="!fresh || reading || !!pending" data-orders-undo
@@ -112,6 +115,7 @@
                     <span class="ny27-orders__mark-short">{{ copy.markShort }}</span>
                   </UIButton>
                   <UIButton
+                    v-if="!canDelete"
                     variant="quiet" :busy="isPending(row, 'canceled')" :disabled="!canChange"
                     :aria-label="copy.remove + ': ' + row.title" v-tippy="copy.remove"
                     data-order-remove @click="move(row, 'canceled', $event)"
@@ -121,10 +125,20 @@
                 </template>
                 <UIButton
                   v-else variant="quiet" :busy="isPending(row, 'queued')" :disabled="!canChange"
-                  :aria-label="copy.restore + ': ' + row.title"
+                  :aria-label="copy.restore + ': ' + row.title" v-tippy="copy.restore"
                   data-order-restore @click="move(row, 'queued', $event)"
                 >
-                  <UIIcon name="arrow-counterclockwise" :size="14" />{{ copy.restore }}
+                  <UIIcon name="arrow-counterclockwise" :size="14" />
+                </UIButton>
+                <UIButton
+                  v-if="canDelete" :variant="confirming === row.id ? 'danger' : 'quiet'"
+                  :busy="isPending(row, 'deleted')" :disabled="!canChange"
+                  :aria-label="(confirming === row.id ? copy.confirmDelete : copy.delete) + ': ' + row.title"
+                  v-tippy="confirming === row.id ? copy.confirmHint : copy.delete"
+                  class="ny27-orders__delete" data-order-delete @click="askDelete(row)" @blur="cancelDelete(row)"
+                >
+                  <UIIcon name="trash" :size="14" />
+                  <span v-if="confirming === row.id">{{ copy.confirmDelete }}</span>
                 </UIButton>
               </div>
             </li>
@@ -163,7 +177,11 @@ const PAGE_SIZE = 40
 const MODES = ['queued', 'played', 'canceled'] as const
 const api = getNy27OrdersControl()
 const supportsSettings = !!getNy27AdminControl()
-const { rows, lastSync, issue, reading, pending, action, fresh, refresh, setStatus } = useNy27Orders(api, toRef(props, 'paused'))
+const { rows, lastSync, issue, reading, pending, action, fresh, refresh, setStatus, remove, canDelete } =
+  useNy27Orders(api, toRef(props, 'paused'))
+const live = !!api?.onChanged
+const confirming = ref<string>()
+let confirmTimer: number | undefined
 const { language, copy } = useNy27OrdersCopy()
 
 const surface = ref<HTMLElement>()
@@ -209,7 +227,7 @@ function errorText(code: Ny27OrderCode) {
   return copy.value.errors[code] ?? copy.value.errors['protocol-error']
 }
 
-function isPending(row: Ny27Order, status: Ny27OrderStatus) {
+function isPending(row: Ny27Order, status: Ny27OrderStatus | 'deleted') {
   return pending.value?.id === row.id && pending.value.status === status
 }
 
@@ -244,6 +262,22 @@ async function move(row: Ny27Order, status: Ny27OrderStatus, event: MouseEvent) 
     ? listPanel.value?.querySelector<HTMLElement>('[data-order-id="' + CSS.escape(nextId) + '"]')
     : undefined
   ;(next ?? listPanel.value)?.focus()
+}
+
+// Two clicks: the first arms the button for a few seconds, the second deletes.
+function askDelete(row: Ny27Order) {
+  window.clearTimeout(confirmTimer)
+  if (confirming.value !== row.id) {
+    confirming.value = row.id
+    confirmTimer = window.setTimeout(() => { confirming.value = undefined }, 4000)
+    return
+  }
+  confirming.value = undefined
+  void remove(row)
+}
+
+function cancelDelete(row: Ny27Order) {
+  if (confirming.value === row.id) confirming.value = undefined
 }
 
 function undo(event: MouseEvent) {

@@ -1,12 +1,13 @@
 <template>
-  <section v-if="api" class="section ny27-now-playing" :aria-labelledby="domId + '-title'">
-    <header class="section__header">
+  <component :is="compact ? 'div' : 'section'" v-if="api" class="ny27-now-playing"
+    :class="compact ? 'ny27-now-playing--compact' : 'section'" :aria-labelledby="domId + '-title'">
+    <header v-if="!compact" class="section__header">
       <h2 :id="domId + '-title'"><UIIcon :name="history ? 'clock' : 'broadcast'" :size="15" />{{ copy.title }}</h2>
     </header>
-    <div class="section__body ny27-now-playing__body">
+    <div class="ny27-now-playing__body" :class="{ section__body: !compact }">
       <div class="ny27-now-playing__row">
         <div>
-          <strong :id="domId + '-label'">{{ copy.label }}</strong>
+          <strong :id="domId + '-label'"><span v-if="compact" :id="domId + '-title'" hidden />{{ copy.label }}</strong>
           <p :id="domId + '-description'">{{ copy.description }}</p>
         </div>
         <button
@@ -35,7 +36,7 @@
       </p>
       <NowPlayingKeyControl v-if="!history" @changed="refresh" />
     </div>
-  </section>
+  </component>
 </template>
 
 <script setup lang="ts">
@@ -49,7 +50,7 @@ type Report = { configured: boolean; enabled: boolean; state: State }
 type Reply = { accepted: boolean; report: Report }
 type NativeControl = { get(): Promise<Reply>; set(enabled: boolean): Promise<Reply> }
 
-const props = withDefaults(defineProps<{ history?: boolean }>(), { history: false })
+const props = withDefaults(defineProps<{ history?: boolean; compact?: boolean }>(), { history: false, compact: false })
 const domId = props.history ? 'ny27-history' : 'ny27-now-playing'
 const controls = window as Window & {
   ozlNy27NowPlaying?: NativeControl
@@ -61,7 +62,7 @@ const text = {
   ru: {
     title: 'Сейчас играет',
     label: 'Показывать трек на NY27',
-    description: 'Название, артист и обложка играющих дек. Публикация не зависит от эфира.',
+    description: 'Название, артист и обложка играющей деки.',
     check: 'Проверяем подключение к Studio…',
     pending: 'Сохраняем настройку…',
     readError: 'Нет связи с локальным мостом.',
@@ -78,7 +79,7 @@ const text = {
   en: {
     title: 'Now playing',
     label: 'Show the track on NY27',
-    description: 'Shares the title, artist and cover of playing decks. Works whether or not you’re live.',
+    description: 'Title, artist and cover of the playing deck.',
     check: 'Checking the Studio connection…',
     pending: 'Saving your choice…',
     readError: 'The local bridge is unavailable.',
@@ -97,7 +98,7 @@ const historyText = {
   ru: {
     title: 'История воспроизведения',
     label: 'Публиковать историю на NY27',
-    description: 'Название, артист, время и длительность воспроизведения будут видны всем. Запись начинается после включения, старые сеты не отправляются.',
+    description: 'Сыгранные треки видны всем на сайте. Пишется с момента включения.',
     disabled: 'Выключено. Новые записи не публикуются.',
     waiting: 'Включено. Ждём воспроизведения на деке.',
     active: 'NY27 принял запись истории.',
@@ -106,7 +107,7 @@ const historyText = {
   en: {
     title: 'Play history',
     label: 'Publish play history on NY27',
-    description: 'Track titles, artists, times and played durations will be public. Recording starts when you enable this. Previous sets are not sent.',
+    description: 'Played tracks are public on the site. Recording starts when you turn it on.',
     disabled: 'Off. New plays are not being published.',
     waiting: 'On. Waiting for deck playback.',
     active: 'NY27 accepted a history update.',
@@ -186,6 +187,13 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
+.ny27-now-playing--compact {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border-subtle);
+
+  .ny27-now-playing__body { display: grid; gap: 6px; }
+}
+
 .ny27-now-playing__body {
   min-width: 0;
 }

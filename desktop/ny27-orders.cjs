@@ -8,7 +8,8 @@ const { createNy27AdminAccess, createNy27AdminSession, isStudioAdminFrame,
 const { validNy27AdminKey } = require('./ny27-admin-vault.cjs')
 
 const ordersPartition = 'ny27-orders-native'
-const channels = Object.freeze({ status: 'ny27-orders:status', list: 'ny27-orders:list', setStatus: 'ny27-orders:set-status' })
+const channels = Object.freeze({ status: 'ny27-orders:status', list: 'ny27-orders:list', setStatus: 'ny27-orders:set-status',
+  archive: 'ny27-orders:archive' })
 const sessionPath = '/api/admin/session'
 const listPath = '/api/admin/requests'
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -57,6 +58,10 @@ function validAction(raw) {
     statusNames.includes(raw.status)
 }
 
+function validArchive(raw) {
+  return isRecord(raw, ['id', 'revision']) && orderID(raw.id) && revision(raw.revision)
+}
+
 function fixedOrdersRequest(path, method) {
   return method === 'GET' && [sessionPath, listPath].includes(path) ||
     method === 'POST' && [loginPath, logoutPath].includes(path)
@@ -101,13 +106,17 @@ function discard(response) {
 }
 
 function sendPatchOnce(address, options) {
+  return sendOnce('PATCH', address, options)
+}
+
+function sendOnce(method, address, options) {
   // Chromium Session.fetch can replay PATCH after an empty response even if
   // the server committed. The Node HTTPS client makes one fresh connection,
   // with no redirects, connection reuse, or automatic application replay.
   return new Promise((resolve, reject) => {
     const { body, headers, signal, ca } = options
     const req = https.request(address, {
-      method: 'PATCH', agent: false, headers, signal, rejectUnauthorized: true,
+      method, agent: false, headers, signal, rejectUnauthorized: true,
       maxHeaderSize: 16 << 10, ...(ca ? { ca } : {}),
     }, response => {
       const exposedHeaders = new Headers()
@@ -125,6 +134,8 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
   verifiedOrigin(origin)
   if (fixture && origin === NY27_ORIGIN) throw Error('Local test transport cannot address NY27.')
   const sendPatch = fixture?.sendPatch ?? sendPatchOnce
+  // Archive is the site's real delete (POST …/archive, 204), sent the same single-shot way.
+  const sendPost = fixture?.sendPost ?? ((address, options) => sendOnce('POST', address, options))
   let dedicated, job, changing = false, closed = false, partitionBlocked = false
   let rows = new Map(), readAt = -Infinity
   let backoff = null
@@ -156,8 +167,10 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
     return response
   }
 
-  async function write(part, action, csrf, task) {
-    if (!validAction(action) || !validNy27AdminKey(csrf)) throw Error('Missing orders authorization.')
+  async function write(part, action, csrf, task, archive = false) {
+    if (!(archive ? validArchive(action) : validAction(action)) || !validNy27AdminKey(csrf)) {
+      throw Error('Missing orders authorization.')
+    }
     const cookies = await part.isolated.cookies.get({ url: origin + sessionPath, name: cookieName })
     const cookie = cookies[0]
     if (cookies.length !== 1 || cookie.name !== cookieName || cookie.domain !== new URL(origin).hostname ||
@@ -166,11 +179,14 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
         !(cookie.expirationDate > Date.now() / 1000)) return null
     const signal = AbortSignal.any([task.abort.signal, AbortSignal.timeout(deadline)])
     signal.throwIfAborted()
-    const body = JSON.stringify({ revision: action.revision, status: action.status })
+    const body = JSON.stringify(archive ? { revision: action.revision, confirm: true }
+      : { revision: action.revision, status: action.status })
     const headers = { Origin: origin, Accept: 'application/json', 'Content-Type': 'application/json',
       'Content-Length': Buffer.byteLength(body), 'X-NY27-CSRF': csrf, Cookie: cookieName + '=' + cookie.value }
     task.sent = true
-    return sendPatch(origin + listPath + '/' + action.id, { body, headers, signal, ca: fixture?.ca })
+    return archive
+      ? sendPost(origin + listPath + '/' + action.id + '/archive', { body, headers, signal, ca: fixture?.ca })
+      : sendPatch(origin + listPath + '/' + action.id, { body, headers, signal, ca: fixture?.ca })
   }
 
   async function dropLocal(part) {
@@ -225,10 +241,10 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
   }
 
   async function run(kind, action, task) {
-    if (kind === 'setStatus') {
+    if (kind === 'setStatus' || kind === 'archive') {
       const known = rows.get(action.id)
       if (!known || readAt + maxAge <= now() || known.revision !== action.revision) return fail('stale')
-      if (!transitions[known.status].includes(action.status)) return fail('transition')
+      if (kind === 'setStatus' && !transitions[known.status].includes(action.status)) return fail('transition')
     }
     const authorization = await authorize(task)
     if (!authorization.ok) {
@@ -262,15 +278,20 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
       readAt = now()
       return ok({ requests: projected })
     }
-    const response = await write(part, action, csrf, task)
+    const response = await write(part, action, csrf, task, kind === 'archive')
     if (!response) {
       forgetRows()
       await dropLocal(part)
       return fail('signed-out')
     }
+    if (kind === 'archive' && response.status === 204) {
+      discard(response)
+      rows.delete(action.id)
+      return ok({ id: action.id })
+    }
     const value = await bodyJSON(response, 4096)
     discard(response)
-    if (response.status === 200) {
+    if (kind === 'setStatus' && response.status === 200) {
       const row = isRecord(value, ['request']) && orderRow(value.request)
       if (row && row.id === action.id && row.revision === action.revision + 1 && row.status === action.status) {
         rows.set(row.id, row)
@@ -332,6 +353,7 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
 
   return { status: () => invoke('status'), list: () => invoke('list'),
     setStatus: action => validAction(action) ? invoke('setStatus', action) : Promise.resolve(fail('invalid-input')),
+    archive: action => validArchive(action) ? invoke('archive', action) : Promise.resolve(fail('invalid-input')),
     withCredentialChange, close }
 }
 
@@ -342,6 +364,10 @@ function registerNy27OrdersIpc(ipc, contents, localOrigin, orders, closing = () 
   ipc.handle(channels.setStatus, (event, ...args) => {
     if (!trusted(event)) return fail('unavailable')
     return args.length === 1 && validAction(args[0]) ? orders.setStatus(args[0]) : fail('invalid-input')
+  })
+  ipc.handle(channels.archive, (event, ...args) => {
+    if (!trusted(event)) return fail('unavailable')
+    return args.length === 1 && validArchive(args[0]) ? orders.archive(args[0]) : fail('invalid-input')
   })
   return () => { for (const name of Object.values(channels)) ipc.removeHandler(name) }
 }

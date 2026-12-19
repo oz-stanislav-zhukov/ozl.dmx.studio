@@ -12,7 +12,8 @@ const { NY27_ADMIN_URL, NY27_ORIGIN, NY27_PARTITION, NY27_TRACK_WINDOW, NY27_TRA
   isNy27AdminLink, secureNy27Session, lockNy27Window,
   ny27WindowOptions } = require('./ny27.cjs')
 const { createNy27AdminVault } = require('./ny27-admin-vault.cjs')
-const { registerNy27AdminIpc, createNy27AdminSession, createNy27AdminAccess } = require('./ny27-admin-access.cjs')
+const { registerNy27AdminIpc, createNy27AdminSession, createNy27AdminAccess, isStudioAdminFrame } = require('./ny27-admin-access.cjs')
+const { createNy27QueueEvents } = require('./ny27-queue-events.cjs')
 const { createNy27Orders, ordersPartition, registerNy27OrdersIpc, secureNy27OrdersSession } = require('./ny27-orders.cjs')
 
 // Only the Go bridge receives this explicit opt-in, never a renderer or admin window.
@@ -211,6 +212,14 @@ async function start() {
     const credentialChange = async change =>
       await orders.withCredentialChange(change) ?? { ...await admin.get(), code: 'busy' }
     const removeOrdersIpc = registerNy27OrdersIpc(ipcMain, contents, origin, orders, () => closing)
+    const queueEvents = createNy27QueueEvents(() => {
+      if (!closing && !contents.isDestroyed()) contents.send('ny27-orders:changed')
+    })
+    const watchQueue = (event, on) => {
+      if (!closing && isStudioAdminFrame(event, contents, origin) && typeof on === 'boolean') queueEvents.watch(on)
+    }
+    ipcMain.on('ny27-orders:watch', watchQueue)
+    contents.on('did-start-navigation', (_event, _url, _inPlace, mainFrame) => { if (mainFrame) queueEvents.watch(false) })
     const removeAdminIpc = registerNy27AdminIpc(ipcMain, contents, origin, {
       get: admin.get,
       save: key => credentialChange(() => admin.save(key)),
@@ -246,6 +255,8 @@ async function start() {
       removePublisherKeyIpc()
       removeAdminIpc()
       removeOrdersIpc()
+      ipcMain.removeListener('ny27-orders:watch', watchQueue)
+      queueEvents.close()
       orders.close()
       ny27OrdersControl = undefined
       ny27AdminAccess = undefined

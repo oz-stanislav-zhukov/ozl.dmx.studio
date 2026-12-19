@@ -5,10 +5,13 @@ import {
 } from './ny27OrdersApi'
 
 const REFRESH_MS = 15_000
+// With the live feed the timer is only a safety net.
+const LIVE_REFRESH_MS = 90_000
 const BACKOFF_MS = 30_000
 
-type Mutation = { id: string; status: Ny27OrderStatus }
-type ActionReport = { type: 'done'; order: Ny27Order } | { type: 'failed'; code: Ny27OrderCode }
+type Mutation = { id: string; status: Ny27OrderStatus | 'deleted' }
+type ActionReport = { type: 'done'; order: Ny27Order } | { type: 'deleted'; order: Ny27Order } |
+  { type: 'failed'; code: Ny27OrderCode }
 
 export function useNy27Orders(api: Ny27OrdersControl | null, paused: Readonly<Ref<boolean>>) {
   const rows = shallowRef<readonly Ny27Order[]>([])
@@ -24,6 +27,7 @@ export function useNy27Orders(api: Ny27OrdersControl | null, paused: Readonly<Re
   let active = false
   let epoch = 0
   let wakeAfterOperation = false
+  let stopLive: (() => void) | undefined
 
   function stopTimer() {
     window.clearTimeout(timer)
@@ -52,7 +56,8 @@ export function useNy27Orders(api: Ny27OrdersControl | null, paused: Readonly<Re
   function schedule() {
     stopTimer()
     if (!api || !canRead() || lastSync.value === undefined || issue.value === 'rate-limited') return
-    timer = window.setTimeout(() => { void refresh() }, issue.value ? BACKOFF_MS : REFRESH_MS)
+    timer = window.setTimeout(() => { void refresh() },
+      issue.value ? BACKOFF_MS : stopLive ? LIVE_REFRESH_MS : REFRESH_MS)
   }
 
   function finish() {
@@ -131,6 +136,42 @@ export function useNy27Orders(api: Ny27OrdersControl | null, paused: Readonly<Re
     }
   }
 
+  async function remove(row: Ny27Order): Promise<boolean> {
+    if (!api?.archive || !canRead() || active || !fresh.value) return false
+    const target = rows.value.find(item => item.id === row.id)
+    if (!target || target.revision !== row.revision) return false
+    const started = epoch
+    active = true
+    stopTimer()
+    action.value = undefined
+    pending.value = { id: target.id, status: 'deleted' }
+    let reread = false
+    try {
+      const result = await api.archive({ id: target.id, revision: target.revision })
+      if (!current(started)) return false
+      if (!result.ok) {
+        recordProblem(result.code)
+        action.value = { type: 'failed', code: result.code }
+        reread = ['stale', 'not-found', 'unknown-outcome', 'protocol-error'].includes(result.code)
+        return false
+      }
+      rows.value = rows.value.filter(order => order.id !== target.id)
+      action.value = { type: 'deleted', order: target }
+      return true
+    } catch {
+      if (current(started)) {
+        recordProblem('unknown-outcome')
+        action.value = { type: 'failed', code: 'unknown-outcome' }
+        reread = true
+      }
+      return false
+    } finally {
+      pending.value = undefined
+      wakeAfterOperation ||= reread && current(started)
+      finish()
+    }
+  }
+
   function wake() {
     if (!canRead()) {
       stopTimer()
@@ -152,6 +193,7 @@ export function useNy27Orders(api: Ny27OrdersControl | null, paused: Readonly<Re
     mounted = true
     document.addEventListener('visibilitychange', wake)
     window.addEventListener('online', wake)
+    stopLive = api?.onChanged?.(() => wake())
     wake()
   })
 
@@ -162,7 +204,10 @@ export function useNy27Orders(api: Ny27OrdersControl | null, paused: Readonly<Re
     purge()
     document.removeEventListener('visibilitychange', wake)
     window.removeEventListener('online', wake)
+    stopLive?.()
+    stopLive = undefined
   })
 
-  return { rows, lastSync, issue, reading, pending, action, fresh, refresh, setStatus }
+  const canDelete = !!api?.archive
+  return { rows, lastSync, issue, reading, pending, action, fresh, refresh, setStatus, remove, canDelete }
 }

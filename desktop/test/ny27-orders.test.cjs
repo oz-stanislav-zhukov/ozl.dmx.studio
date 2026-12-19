@@ -88,7 +88,18 @@ function makeFixture() {
     state.rows[0] = row({ status: change.status, revision: change.revision + 1 })
     return json({ request: state.rows[0] })
   }
-  const orders = createNy27Orders(vault, () => partition, origin, () => realTime, { sendPatch })
+  async function sendPost(address, {headers, body}) {
+    assert.equal(address, origin + listPath + '/' + id + '/archive')
+    assert.equal(headers['X-NY27-CSRF'] === csrf, true)
+    assert.equal(headers.Origin, origin)
+    const change = JSON.parse(body)
+    assert.deepEqual(Object.keys(change).sort(), ['confirm', 'revision'])
+    assert.equal(change.confirm, true)
+    logs.push({ method: 'POST', path: listPath + '/' + id + '/archive' })
+    state.rows = state.rows.filter(r => r.id !== id)
+    return new Response(null, { status: 204 })
+  }
+  const orders = createNy27Orders(vault, () => partition, origin, () => realTime, { sendPatch, sendPost })
   return { orders, logs, state, partition,
     get cookie() { return cookie }, saved: value => { saved = value }, protection: value => { encrypted = value },
     password: value => { fakePass = value }, clock: then => { realTime = then }, time: () => realTime,
@@ -104,9 +115,20 @@ test('empty key and unavailable protection fail closed without making a request'
   assert.deepEqual(o.logs, [])
 })
 
-test('scoped session, known official rows, exact status transition and no archive/delete surface', async () => {
+test('archive (site delete) needs a fresh known row and sends confirm:true once', async () => {
   const o = makeFixture()
-  assert.equal(o.orders.archive, undefined)
+  assert.equal(o.orders.delete, undefined)
+  assert.deepEqual(await o.orders.archive({ id, revision: 1 }), { ok: false, code: 'stale' })
+  await o.orders.list()
+  assert.deepEqual(await o.orders.archive({ id, revision: 2 }), { ok: false, code: 'stale' })
+  assert.deepEqual(await o.orders.archive({ id: '../x', revision: 1 }), { ok: false, code: 'invalid-input' })
+  assert.deepEqual(await o.orders.archive({ id, revision: 1 }), { ok: true, value: { id } })
+  assert.deepEqual(await o.orders.archive({ id, revision: 1 }), { ok: false, code: 'stale' })
+  assert.equal(o.logs.filter(x => x.method === 'POST' && x.path.endsWith('/archive')).length, 1)
+})
+
+test('scoped session, known official rows, exact status transition', async () => {
+  const o = makeFixture()
   assert.equal(o.orders.delete, undefined)
   assert.deepEqual(await o.orders.setStatus({ id, revision: 1, status: 'played' }), { ok: false, code: 'stale' })
   assert.deepEqual(await o.orders.status(), { ok: true, value: { authenticated: true } })

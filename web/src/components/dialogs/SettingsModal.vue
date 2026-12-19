@@ -164,7 +164,12 @@
           <h4 class="settings-workbench__subheading">{{ t('workbench.routing') }}</h4>
         </template>
 
-        <Ny27AdminKeySettings v-if="open && active === 'ny27' && supportsNy27Key" />
+        <template v-if="open && active === 'ny27' && supportsNy27Key">
+          <Ny27AdminKeySettings />
+          <h4 class="settings-workbench__subheading">{{ t('settings.ny27Publish') }}</h4>
+          <NowPlayingControl compact />
+          <NowPlayingControl compact history />
+        </template>
 
         <template v-if="active === 'about'">
           <div class="settings-group">
@@ -197,6 +202,7 @@ import ConnectionSettings from './ConnectionSettings.vue'
 import DiscardEditsModal from './DiscardEditsModal.vue'
 import ShowProgram from '../audio/ShowProgram.vue'
 import Ny27AdminKeySettings from '../ny27/Ny27AdminKeySettings.vue'
+import NowPlayingControl from '../ny27/NowPlayingControl.vue'
 import { getNy27AdminControl, useNy27AdminSettingsCopy } from '../ny27/ny27AdminSettings'
 import { useAppearanceStore, STUDIO_THEMES, type LangId } from '../../stores/appearance'
 import { useShowStore } from '../../stores/show'

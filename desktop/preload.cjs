@@ -27,6 +27,25 @@ if (window.location.protocol === 'http:' &&
         id: value.id, revision: value.revision, status: value.status,
       })
     },
+    archive(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 ||
+          typeof value.id !== 'string' || value.id.length !== 36 || !Number.isSafeInteger(value.revision) ||
+          value.revision < 1) {
+        return Promise.resolve({ ok: false, code: 'invalid-input' })
+      }
+      return ipcRenderer.invoke('ny27-orders:archive', { id: value.id, revision: value.revision })
+    },
+    // Live queue: main listens to the site's public SSE feed and pings here.
+    onChanged(callback) {
+      if (typeof callback !== 'function') return () => {}
+      const handler = () => callback()
+      ipcRenderer.on('ny27-orders:changed', handler)
+      ipcRenderer.send('ny27-orders:watch', true)
+      return () => {
+        ipcRenderer.removeListener('ny27-orders:changed', handler)
+        ipcRenderer.send('ny27-orders:watch', false)
+      }
+    },
   })
   contextBridge.exposeInMainWorld('ozlNy27PublisherKey', {
     get: () => ipcRenderer.invoke('ny27-now-playing-key:get'),

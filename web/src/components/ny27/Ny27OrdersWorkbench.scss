@@ -258,3 +258,15 @@
     min-height: 44px;
   }
 }
+
+.ny27-orders__live {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--color-success, #3ecf8e);
+  vertical-align: 1px;
+}
+
+.ny27-orders__delete span { margin-left: 4px; }

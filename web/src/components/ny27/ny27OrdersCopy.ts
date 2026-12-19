@@ -30,6 +30,11 @@ const ru = {
   find: 'В локальный поиск',
   added: 'Заявка от',
   more: 'Показать ещё',
+  live: 'Онлайн',
+  delete: 'Удалить заявку',
+  confirmDelete: 'Удалить?',
+  confirmHint: 'Нажми ещё раз, чтобы удалить с сайта',
+  deleted: 'Удалено',
   done: {
     queued: 'Возвращено в очередь',
     played: 'Отмечено как сыгранное',
@@ -82,6 +87,11 @@ const en: typeof ru = {
   find: 'Send to local search',
   added: 'Requested by',
   more: 'Show more',
+  live: 'Live',
+  delete: 'Delete request',
+  confirmDelete: 'Delete?',
+  confirmHint: 'Click again to delete it from the site',
+  deleted: 'Deleted',
   done: {
     queued: 'Returned to the queue',
     played: 'Marked as played',

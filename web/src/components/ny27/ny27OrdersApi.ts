@@ -21,6 +21,10 @@ export interface Ny27OrdersControl {
   list(): Promise<Ny27OrdersResult<{ requests: readonly Ny27Order[] }>>
   setStatus(input: { id: string; revision: number; status: Ny27OrderStatus }):
     Promise<Ny27OrdersResult<{ request: Ny27Order }>>
+  /** Site delete (archive). Older desktop shells don't have it. */
+  archive?(input: { id: string; revision: number }): Promise<Ny27OrdersResult<{ id: string }>>
+  /** Live queue pings from the site's SSE feed; returns an unsubscribe. */
+  onChanged?(callback: () => void): () => void
 }
 
 const privateRowsUnavailable = new Set<Ny27OrderCode>([
