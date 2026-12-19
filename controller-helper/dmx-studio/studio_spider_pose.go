@@ -16,6 +16,7 @@ type spiderPoseState struct {
 func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 	pos.panV, pos.tiltV = 0, 0
 	st := &pos.spider
+	reachCap := fr.tune.at("spider.move.reach")
 	if pos.manualReturn > 0 {
 		pos.manualReturn = math.Max(0, pos.manualReturn-fr.dt)
 		return
@@ -27,7 +28,7 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 		if fr.studio {
 			scale = 2.2
 		}
-		st.outside = math.Abs(st.axes[0]-num(c["pan"])/256) > math.Min(90, scale*num(c["width"])/256)+1 || math.Abs(st.axes[1]-num(c["tilt"])/256) > math.Min(90, scale*num(c["height"])/256)+1
+		st.outside = math.Abs(st.axes[0]-num(c["pan"])/256) > math.Min(reachCap, scale*num(c["width"])/256)+1 || math.Abs(st.axes[1]-num(c["tilt"])/256) > math.Min(reachCap, scale*num(c["height"])/256)+1
 	} else if !st.outside && fr.fresh && (fr.studio || fr.cue.section != "break") {
 
 		dt := math.Max(0, math.Min(fr.dt, 1/frameRate))
@@ -47,7 +48,7 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 				if fr.driveSection() == "drop" {
 					scale = 2.2
 				}
-				reach := math.Min(90, math.Min(scale*num(c[keys[1]])/256, math.Min(center, 255-center)))
+				reach := math.Min(reachCap, math.Min(scale*num(c[keys[1]])/256, math.Min(center, 255-center)))
 				st.axes[i] = st.live[i].move(fr, bank*6+i, st.axes[i], center, reach)
 			}
 		} else {

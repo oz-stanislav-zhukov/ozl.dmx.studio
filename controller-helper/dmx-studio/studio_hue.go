@@ -1,6 +1,9 @@
 package dmxstudio
 
-import "math/rand/v2"
+import (
+	"math"
+	"math/rand/v2"
+)
 
 // A024–A027 illuminate one lens. White gets its own cue.
 var studioHues = [...][3]float64{
@@ -13,23 +16,25 @@ func (r *liveResponse) updateHue(fr *showFrame, first bool, dt float64) {
 	// Keep color choices independent of the motor and Spider event stream.
 	if first {
 		r.colorNoise = *rand.NewPCG(r.event, 23)
-		r.untilWhite = 5 + int(r.colorNoise.Uint64()%4)
+		r.untilWhite = int(fr.tune.at("bek.color.white")) + int(r.colorNoise.Uint64()%4)
 	}
 	soft := fr.look.soft
 	punch := !soft && r.attack && (fr.look.section != "" || fr.cue.section == "drop")
 	change := r.change && r.colorAge >= .45 && (r.flux > .025 || r.colorAge > 1.35)
+	fade := fr.tune.at("bek.color.fade")
 	if soft {
 		// Give a vocal fade time to finish even with frequent consonants.
-		change = r.colorAge >= 2.4 && (r.change || r.colorAge >= 4-.9*r.body)
+		hold := math.Max(fr.tune.at("bek.color.hold"), fade)
+		change = r.colorAge >= hold && (r.change || r.colorAge >= hold+1.6-.9*r.body)
 	} else if punch {
-		change = r.colorAge >= .14
+		change = r.colorAge >= fr.tune.at("bek.color.gap")/1000
 	}
 	if first || change {
 		draw := r.colorNoise.Uint64() ^ r.event
 		next := int(draw % uint64(hueWhite))
-		if !first && r.untilWhite == 0 && fr.white > 0 {
+		if !first && r.untilWhite == 0 && fr.white > 0 && fr.tune.at("bek.color.white") > 0 {
 			next = hueWhite
-			r.untilWhite = 5 + int((draw>>8)%4)
+			r.untilWhite = int(fr.tune.at("bek.color.white")) + int((draw>>8)%4)
 		} else {
 			if !first && next == r.hue {
 				next = (next + 1 + int((draw>>16)%uint64(hueWhite-1))) % hueWhite
@@ -42,7 +47,7 @@ func (r *liveResponse) updateHue(fr *showFrame, first bool, dt float64) {
 	case first || punch:
 		r.mix = 1
 	case soft:
-		r.mix = unit(r.mix + dt/1.8)
+		r.mix = unit(r.mix + dt/fade)
 	default:
 		r.mix = unit(r.mix + dt/.36)
 	}

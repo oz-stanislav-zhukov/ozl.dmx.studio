@@ -19,21 +19,29 @@ type bekSpeed struct {
 	rng     *rand.PCG
 }
 
-func bekPanDelay(delta int) float64 {
-	return 2 + 2*unit((math.Abs(float64(delta))-25)/210)
+// A longer throw rests longer; chance (0..1) varies the rest of the span.
+func (t tuning) panDelay(delta int, chance float64) float64 {
+	low, high := t.span("bek.pan.waitMin", "bek.pan.waitMax")
+	return low + (high-low)*(.4*unit((math.Abs(float64(delta))-25)/210)+.6*chance)
 }
 
 // Select from both available intervals without clamping a too-close
 // command to the old position, even when already against a boundary.
-func bekPanTarget(current int, event uint64) int {
-	gap := 25 + int((event>>32)%11)
-	lower := max(0, current-gap+1)
-	upper := max(0, 235-(current+gap)+1)
+func (t tuning) panTarget(current int, event uint64) int {
+	short, long := t.span("bek.pan.stepMin", "bek.pan.stepMax")
+	from, to := t.span("bek.pan.from", "bek.pan.to")
+	first, last := int(from), min(235, int(to))
+	gap := int(short) + int((event>>32)%uint64(int(long)-int(short)+1))
+	lower := max(0, min(current-gap, last)-first+1)
+	upper := max(0, last-max(current+gap, first)+1)
+	if lower+upper == 0 {
+		return current
+	}
 	n := int(uint32(event) % uint32(lower+upper))
 	if n < lower {
-		return n
+		return first + n
 	}
-	return current + gap + n - lower
+	return max(current+gap, first) + n - lower
 }
 
 func (b *bekRotation) pan(fr *showFrame, previous int) int {
@@ -41,11 +49,9 @@ func (b *bekRotation) pan(fr *showFrame, previous int) int {
 	if b.panWait > 1e-9 || !fr.fresh || !fr.response.motion {
 		return previous
 	}
-	target := bekPanTarget(previous, fr.response.event)
-	// Keep the 2–4 s distance floor and vary the rest by up to
-	// three seconds. Once eligible, wait for the next bass attack.
-	extra := 3 * float64(fr.response.event>>48) / 65535
-	b.panWait = bekPanDelay(target-previous) + extra
+	target := fr.tune.panTarget(previous, fr.response.event)
+	// Once eligible, wait for the next bass attack.
+	b.panWait = fr.tune.panDelay(target-previous, float64(fr.response.event>>48)/65535)
 	return target
 }
 
@@ -57,23 +63,28 @@ func (s *bekSpeed) tick(fr *showFrame, i int) int {
 	if s.rng == nil {
 		s.rng = rand.NewPCG(fr.response.event, uint64(i+11))
 		s.reverse = i == 2
-	} else if s.rng.Uint64()%5 == 0 {
+	} else if float64(s.rng.Uint64()%100) < fr.tune.at("bek.spin.reverse") {
 		s.reverse = !s.reverse
 	}
 	// Stay away from the unmeasured midpoint of the head channel.
 	// A020/021 have separate 128..190 and reversed 192..255 branches.
-	speed := .09 + .12*fr.response.level
+	part := "bek.panel."
+	if i == 0 {
+		part = "bek.head."
+	}
+	speed := fr.tune.at(part+"calm")/100 + .12*fr.response.level
 	switch fr.driveSection() {
 	case "build":
-		speed = .35 + .32*fr.look.build
+		speed = fr.tune.at(part+"build")/100 + .32*fr.look.build
 	case "drop":
-		speed = .72 + .23*fr.response.bass
+		speed = fr.tune.at(part+"drop")/100 + .23*fr.response.bass
 	}
 	if !fr.fresh {
 		speed = .08
 	}
 	speed = math.Min(.96, speed*(.86+.28*float64(s.rng.Uint64()%101)/100))
-	s.wait = 1 + float64(s.rng.Uint64()%2001)/1000
+	short, long := fr.tune.span("bek.spin.holdMin", "bek.spin.holdMax")
+	s.wait = short + (long-short)*float64(s.rng.Uint64()%2001)/2000
 	if i == 0 {
 		s.value = int(math.Round(126 * speed))
 		if s.reverse {

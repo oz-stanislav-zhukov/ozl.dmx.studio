@@ -265,6 +265,7 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 	case fr.look.section == "drop":
 		level += (1 - level) * strength * fr.look.entrance
 	}
+	level = math.Min(1, level*fr.tune.at(tunedLight(family, fr.look.soft))/100)
 	if punch > 0 {
 		level = studioLEDPunchLift(level, strength, punch)
 	}
@@ -280,7 +281,8 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 		// individual emitters carry the pattern. Chop BEK via its dimmer only.
 		target := 1.
 		if family == scoreHead {
-			target = .12 + .88*fr.spiderDrive.level
+			low := fr.tune.at("bek.light.strobeLow") / 100
+			target = low + (1-low)*fr.spiderDrive.level
 		}
 		level += strength * (target - level)
 	}
@@ -306,18 +308,14 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 			}
 			level := 255 * v * (.81 + .19*strength*pulse)
 			if fr.look.soft {
-				level = 60 + 120*fr.response.leds[i]
-				if phase := fr.response.softPhase; phase < 4 {
-					mix := smooth01(unit(3 * math.Min(phase, 4-phase)))
-					crest := .5 + .5*math.Cos(2*math.Pi*(phase-float64(accentSlot%4)/4))
-					level += mix * (2 + 253*crest*crest*crest - level)
-				}
+				level = fr.tune.quietLevel(fr.response.softPhase, accentSlot)
 			} else if fr.spiderDrive.active {
 				// Beat strobe from ordinary LED dimmers only; the score's
 				// pattern still shapes which LEDs read brighter.
 				level = math.Round(255 * fr.spiderDrive.led(accentSlot))
 			} else if fr.look.section != "" {
-				level = 255 * (.22 + .56*fr.response.leds[i] + .17*pulse*strength)
+				level = 2.55 * (fr.tune.at("spider.groove.low") + fr.tune.at("spider.groove.music")*fr.response.leds[i] +
+					fr.tune.at("spider.groove.hit")*pulse*strength)
 				if punch > 0 && accentSlot%4 == fr.ledPunch.pair {
 					level = 255 * studioLEDPunchLift(level/255, strength, punch)
 				}

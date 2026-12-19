@@ -21,6 +21,7 @@
         <OverviewPanel v-else-if="activePanel === 'overview'" />
         <ConsolePanel v-else-if="activePanel === 'console'" />
         <FixturesPanel v-else-if="activePanel === 'fixtures'" :selected="selectedFixture" @select="selectedFixture = $event" />
+        <LightLooksPanel v-else-if="activePanel === 'looks'" />
         <OutputsPanel v-else-if="activePanel === 'outputs'" @edit-json="openJson('outputs')" />
         <AudioPanel v-else-if="activePanel === 'audio'" />
         <MonitorPanel v-else-if="activePanel === 'monitor'" :selected="selectedFixture" @select="selectedFixture = $event" />
@@ -72,6 +73,7 @@ import EngineOsPanel from './components/engine/EngineOsPanel.vue'
 import ConsolePanel from './components/console/ConsolePanel.vue'
 import FixturesPanel from './components/fixtures/FixturesPanel.vue'
 import ManualFixturesPanel from './components/fixtures/ManualFixturesPanel.vue'
+import LightLooksPanel from './components/looks/LightLooksPanel.vue'
 import OutputsPanel from './components/outputs/OutputsPanel.vue'
 import AudioPanel from './components/audio/AudioPanel.vue'
 import MonitorPanel from './components/monitor/MonitorPanel.vue'
@@ -90,7 +92,7 @@ import { useStudioFixtureManual } from './services/studioFixtureManual'
 import { scopedManualSourceKey } from './services/scopedManualSource'
 import { useAppearanceStore, type LangId } from './stores/appearance'
 
-type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'outputs' | 'audio' | 'monitor' | 'manualfixtures' | 'ny27'
+type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'looks' | 'outputs' | 'audio' | 'monitor' | 'manualfixtures' | 'ny27'
 type SettingsSection = 'appearance' | 'effects' | 'shortcuts' | 'connection' | 'ny27' | 'about'
 
 const { t } = useI18n()
@@ -110,7 +112,7 @@ function setManualAudioSource(target: ManualTarget, field: ManualAudioField, sou
   }
 }
 
-const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'outputs', 'audio', 'monitor', 'manualfixtures', 'ny27']
+const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'looks', 'outputs', 'audio', 'monitor', 'manualfixtures', 'ny27']
 
 // The activity rail is the single section selector; Overview is the default.
 const activePanel = ref<PanelId>('overview')

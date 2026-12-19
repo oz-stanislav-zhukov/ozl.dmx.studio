@@ -2,8 +2,6 @@ package dmxstudio
 
 import "math"
 
-const spiderDriveGap = .14
-
 // Low nibble = first leg, high nibble = second. Bit zero is LED 1.
 // Advance on attacks only. Finish short figures before choosing another.
 var spiderFigures = [...][]uint8{
@@ -24,9 +22,11 @@ type spiderDriveCue struct {
 	level           float64
 	mask            uint8
 	brightness      [8]byte
+	low             float64
 }
 
 type spiderDriveState struct {
+	tune             tuning
 	section          string
 	age, peak, width float64
 	mask             uint8
@@ -36,7 +36,7 @@ type spiderDriveState struct {
 	remaining        int
 }
 
-func (s *spiderDriveState) cancel() { *s = spiderDriveState{age: math.Inf(1), figure: -1} }
+func (s *spiderDriveState) cancel() { *s = spiderDriveState{tune: s.tune, age: math.Inf(1), figure: -1} }
 
 func (s *spiderDriveState) accent(r liveResponse) {
 	s.mask = r.mask
@@ -63,6 +63,7 @@ func (s *spiderDriveState) accent(r liveResponse) {
 	}
 	s.brightness = [8]byte{}
 	lead := -1
+	low := s.tune.at("spider.drive.low")
 	for i, v := range r.leds {
 		if s.mask&(1<<i) == 0 {
 			continue
@@ -71,12 +72,13 @@ func (s *spiderDriveState) accent(r liveResponse) {
 			lead = i
 		}
 		weight := float64(byte(r.event>>(8*i))) / 255
-		s.brightness[i] = byte(50 + math.Round(205*unit(.72*weight+.28*v)))
+		s.brightness[i] = byte(math.Max(1, low+math.Round((255-low)*unit(.72*weight+.28*v))))
 	}
 	if lead >= 0 {
 		s.brightness[lead] = 255
 	}
-	s.width = .075 + .07*float64(byte(r.event>>24))/255
+	short, long := s.tune.span("spider.drive.min", "spider.drive.max")
+	s.width = (short + (long-short)*float64(byte(r.event>>24))/255) / 1000
 	if s.section == "drop" && r.ready {
 		if s.remaining == 0 {
 			s.cut = !s.cut
@@ -97,21 +99,21 @@ func (s *spiderDriveState) tick(dt float64, on bool, section string, r liveRespo
 		s.section = section
 	}
 	s.age += math.Max(0, math.Min(dt, .1))
-	if r.attack && s.age >= spiderDriveGap {
+	if r.attack && s.age >= s.tune.at("spider.drive.gap")/1000 {
 		s.age, s.peak = 0, 1
 		s.accent(r)
 		if section == "build" {
 			s.peak = .45 + .55*unit(r.flux*6+r.air)
 		}
 	}
-	cue := spiderDriveCue{active: true, mask: s.mask, brightness: s.brightness}
+	cue := spiderDriveCue{active: true, mask: s.mask, brightness: s.brightness, low: s.tune.at("spider.drive.low")}
 	if section == "drop" {
 		if s.age < s.width {
 			cue.level = s.peak
 		}
 		cue.darkBEK = s.cut && cue.level == 0
 	} else {
-		cue.level = s.peak * math.Exp(-s.age/.085)
+		cue.level = s.peak * math.Exp(-s.age*1000/s.tune.at("spider.drive.fade"))
 	}
 	return cue
 }
@@ -121,5 +123,5 @@ func (cue spiderDriveCue) led(i int) float64 {
 	if v == 0 || cue.level < .035 {
 		return 0
 	}
-	return math.Round(50+float64(v-50)*cue.level) / 255
+	return math.Round(cue.low+(float64(v)-cue.low)*cue.level) / 255
 }

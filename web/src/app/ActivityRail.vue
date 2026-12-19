@@ -34,6 +34,7 @@ import { useI18n } from 'vue-i18n'
 import UIIcon from '../shared/ui/UIIcon.vue'
 import { useManualStrings } from '../i18n/manualFixtures'
 import { ny27Copy, ny27Icon } from '../components/ny27/ny27'
+import { lightLooksCopy } from '../i18n/lightLooks'
 import './activity-rail.scss'
 
 defineProps<{ active: string }>()
@@ -48,6 +49,7 @@ const items = computed(() => [
   { id: 'overview', label: t('panels.overview'), icon: 'speedometer2' },
   { id: 'console', label: t('panels.console'), icon: 'sliders' },
   { id: 'fixtures', label: t('panels.fixtures'), icon: 'lamp' },
+  { id: 'looks', label: lightLooksCopy(locale.value).title, icon: 'stars' },
   { id: 'outputs', label: t('panels.outputs'), icon: 'share' },
   { id: 'audio', label: t('panels.audio'), icon: 'music-note-beamed' },
   { id: 'monitor', label: t('panels.monitor'), icon: 'display' },

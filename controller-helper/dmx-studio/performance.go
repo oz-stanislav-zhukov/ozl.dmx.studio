@@ -42,6 +42,7 @@ var showPalettes = [][2][3]float64{
 
 // showFrame is one Render pass: shared show constants for every fixture.
 type showFrame struct {
+	tune            tuning
 	drift           float64
 	style           string
 	period          float64
@@ -83,6 +84,7 @@ func positiveIndex(v, n int) int { return (v%n + n) % n }
 // patch signature and rebuilt on any patch change, so it never grows with
 // stale fixture keys.
 type showEngine struct {
+	looks         map[string]string // what each fixture family plays now
 	quietTime     float64
 	signature     string
 	last          float64
@@ -160,6 +162,7 @@ func slewTo(cur, target, maxStep float64) float64 {
 // beginShow builds this pass's show frame, or nil when the show is inactive.
 // Music mode off always keeps the manual behavior, even with a showStyle set.
 func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []map[string]any) *showFrame {
+	f.perf.looks = nil
 	mode, _ := c["musicMode"].(string)
 	style, _ := c["showStyle"].(string)
 	if mode == "" || mode == "off" || style == "" || style == "manual" {
@@ -174,6 +177,7 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 	}
 	idx, inPhrase := phrasePosition(totalBeats, phrase)
 	fr := &showFrame{
+		tune:  tuningOf(c),
 		style: style, period: period, phrase: phrase, phraseIdx: idx, beatInPhrase: inPhrase,
 		energy: showFloorEnergy,
 		white:  clamp255(num(c["white"])),
@@ -214,6 +218,7 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 		f.perf.ledPunch.banks = studioLEDPunchBanks(patch, f.perf.banks)
 	}
 	fr.ledPunch = f.studioLEDPunchFrame(fr, c, totalBeats, now)
+	f.perf.looks = fr.looks()
 	return fr
 }
 

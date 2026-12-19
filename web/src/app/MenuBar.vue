@@ -83,10 +83,11 @@ import { useI18n } from 'vue-i18n'
 import UIIcon from '../shared/ui/UIIcon.vue'
 import { useManualStrings } from '../i18n/manualFixtures'
 import { ny27Copy, ny27Icon } from '../components/ny27/ny27'
+import { lightLooksCopy } from '../i18n/lightLooks'
 import ShowToolbar from './ShowToolbar.vue'
 import './workspace-menu.scss'
 
-type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'outputs' | 'audio' | 'monitor' | 'manualfixtures' | 'ny27'
+type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'looks' | 'outputs' | 'audio' | 'monitor' | 'manualfixtures' | 'ny27'
 type MenuEntry = MenuItem | '-' | 'pages' | 'layout'
 
 interface MenuItem {
@@ -115,9 +116,9 @@ const panelEl = ref<HTMLElement | null>(null)
 const panelStyle = ref<Record<string, string>>({})
 const anchor = ref({ left: 0, top: 0 })
 
-const PANEL_IDS: PanelId[] = ['overview', 'engineos', 'console', 'fixtures', 'outputs', 'audio', 'monitor', 'manualfixtures', 'ny27']
+const PANEL_IDS: PanelId[] = ['overview', 'engineos', 'console', 'fixtures', 'looks', 'outputs', 'audio', 'monitor', 'manualfixtures', 'ny27']
 const panelIcons: Record<PanelId, string> = {
-  overview: 'speedometer2', engineos: 'vinyl', console: 'sliders', fixtures: 'lamp',
+  overview: 'speedometer2', engineos: 'vinyl', console: 'sliders', fixtures: 'lamp', looks: 'stars',
   outputs: 'share', audio: 'music-note-beamed', monitor: 'display', manualfixtures: 'hand-index-thumb', ny27: ny27Icon,
 }
 
@@ -148,7 +149,7 @@ const menus = computed(() => [
       ...PANEL_IDS.map(id => ({
         id: `panel:${id}`,
         label: id === 'manualfixtures' ? manualCopy.value.title
-          : id === 'ny27' ? ny27Copy(locale.value).title : t(id === 'engineos' ? 'panels.engineOs' : `panels.${id}`),
+          : id === 'looks' ? lightLooksCopy(locale.value).title : id === 'ny27' ? ny27Copy(locale.value).title : t(id === 'engineos' ? 'panels.engineOs' : `panels.${id}`),
         icon: panelIcons[id],
         check: props.active === id,
       })),

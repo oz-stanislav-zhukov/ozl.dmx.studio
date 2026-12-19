@@ -82,8 +82,7 @@ func (r *liveResponse) update(fr *showFrame, a audioSnapshot) {
 		}
 	}
 	if fr.look.soft {
-		// Four traveling waves, then two cycles of the original spectral wash.
-		r.softPhase = math.Mod(r.softPhase+dt*(.28+.24*r.body), 6)
+		r.softPhase = fr.tune.quietAdvance(r.softPhase, dt, r.body)
 	}
 	r.updateHue(fr, first, dt)
 	if fr.director.LaserGate && !r.laser {
@@ -147,7 +146,7 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 		variation := float64((a.rng.Uint64()^r.event)>>11) / (1 << 53)
 		spread := .57 + .43*variation
 		if soft {
-			spread *= .56 + .31*r.body
+			spread *= fr.tune.at("spider.move.calmReach")/100 + .31*r.body
 		}
 		if fr.cue.section == "drop" {
 			spread = .72 + .28*variation
@@ -201,9 +200,9 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 			a.travel = bekTravelSeconds(current, a.target)
 
 		} else if soft {
-			a.travel = 1.35 + 1.6*variation
+			a.travel = fr.tune.at("spider.move.calmTime") * (1 + 1.185*variation)
 		} else {
-			rate := 205 + 75*r.bass
+			rate := fr.tune.at("spider.move.speed") * (1 + .366*r.bass)
 			a.travel = math.Max(.22, math.Abs(a.target-current)/rate*(.87+.20*variation))
 		}
 		a.left = a.travel

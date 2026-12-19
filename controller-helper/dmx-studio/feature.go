@@ -115,7 +115,7 @@ func NewFeature(state string) (*Feature, error) {
 		Config: map[string]any{
 			"musicMode": "off", "audioGain": 2.0, "audioGateDB": -60.0, "audioSensitivity": 1.0,
 			"showStyle": "manual", "showPhraseBeats": 16.0, "white": 255.0,
-			"showProgram": "phrases", "showLasers": false, "showLEDStrobe": false, "showYellowStrobe": false, "showYellowSpeed": 0.0, "showAccent": .6,
+			"showProgram": "phrases", "showLasers": false, "showLEDStrobe": false, "showYellowStrobe": false, "showYellowSpeed": 0.0, "showAccent": .6, "showTuning": map[string]any{},
 			"outputs": []any{}, "patch": []any{}, "bpm": 120.0, "effect": "Circle", "speed": 4.0,
 			"followDeck": true, "phraseBeats": 0.0, "phraseScenes": []any{}, "midiClock": false, "studioAuto": false,
 			"pan": 32768.0, "tilt": 32768.0, "width": 16000.0, "height": 16000.0,
@@ -197,6 +197,11 @@ func (f *Feature) Validated(config map[string]any) (map[string]any, error) {
 	if err := validateProgram(c); err != nil {
 		return nil, err
 	}
+	tuned, err := cleanTuning(c["showTuning"])
+	if err != nil {
+		return nil, err
+	}
+	c["showTuning"] = tuned
 	switch c["effect"] {
 	case "Circle", "8-Figure", "Pan-Tilt Sweep", "Static":
 	default:
@@ -642,7 +647,7 @@ func (f *Feature) statusLocked() map[string]any {
 		director["trigger"] = trigger
 	}
 	clock := f.clockStatusLocked(f.now())
-	return map[string]any{"config": config, "studioAutoV1": studioAutoStatus(f.Config, clock), "patchRevision": f.manual.revision, "fixturePositionRevision": f.fixturePositionRevisionLocked(), "fixtureManualV1": f.fixtureManualStatus(f.now()), "showDirector": director, "system": f.systemStatus(), "decks": decks, "decksAgeMs": age, "deckError": f.deckError, "profiles": f.profileSummary(), "capabilities": map[string]any{"customProfiles": 1, "audioReactive": 1, "lightingShow": 1, "deckTelemetry": 1, "systemMonitor": 1, "audioSpectrum": 1, "motorParking": 1, "showDirector": 1, "fixtureManual": 1, "fixturePosition": 1, "studioAuto": 1, "deckControl": 1}, "deckControlV1": f.deckCtl.status(), "audio": f.audio.snapshot(), "running": f.Running, "error": f.Error, "frames": frames,
+	return map[string]any{"config": config, "studioAutoV1": studioAutoStatus(f.Config, clock), "patchRevision": f.manual.revision, "fixturePositionRevision": f.fixturePositionRevisionLocked(), "fixtureManualV1": f.fixtureManualStatus(f.now()), "showDirector": director, "system": f.systemStatus(), "decks": decks, "decksAgeMs": age, "deckError": f.deckError, "profiles": f.profileSummary(), "capabilities": map[string]any{"customProfiles": 1, "audioReactive": 1, "lightingShow": 1, "deckTelemetry": 1, "systemMonitor": 1, "audioSpectrum": 1, "motorParking": 1, "showDirector": 1, "fixtureManual": 1, "fixturePosition": 1, "studioAuto": 1, "deckControl": 1, "showTuning": 1}, "showTuningV1": tuningSpecs, "showLooks": f.perf.looks, "deckControlV1": f.deckCtl.status(), "audio": f.audio.snapshot(), "running": f.Running, "error": f.Error, "frames": frames,
 		"clock": clock}
 }
 
@@ -668,6 +673,8 @@ func (f *Feature) Action(req map[string]any) (any, error) {
 		return f.fixtureManualAction(req, f.now())
 	case "fixture-position":
 		return f.setFixturePositionLocked(req)
+	case "tune":
+		return f.tuneAction(req)
 	case "configure":
 		if err := validateManualChannelAudioBefore(req, f.Config); err != nil {
 			return nil, err

@@ -1,0 +1,99 @@
+@use '../../styles/button-feedback' as motion;
+
+.panel.light-looks {
+  max-width: 1320px;
+  container: light-looks / inline-size;
+}
+
+.light-looks {
+  &__devices {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px 28px;
+  }
+
+  &__device { min-width: 0; }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+
+    h2 { font-size: 14px; font-weight: 600; color: var(--color-text-strong); }
+  }
+
+  &__groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+    align-items: start;
+    gap: 8px;
+  }
+
+  &__group {
+    min-width: 0;
+    padding: 9px 12px 10px;
+    border-radius: 8px;
+    background: var(--color-chrome-bg);
+
+    h3 {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+  }
+
+  &__live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-action-run);
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr) 58px;
+    align-items: center;
+    gap: 8px;
+    min-height: 26px;
+  }
+
+  &__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+
+    &--live { color: var(--color-action-run); }
+  }
+
+  &__value {
+    min-height: 22px;
+    padding: 0 5px;
+    border: 0;
+    border-radius: 5px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+    background: transparent;
+
+    &--changed {
+      color: var(--color-link);
+      cursor: pointer;
+      @include motion.surface();
+    }
+  }
+
+  &__error { font-size: 12px; color: var(--color-error-text); }
+}
+
+@container light-looks (min-width: 1040px) {
+  .light-looks__devices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

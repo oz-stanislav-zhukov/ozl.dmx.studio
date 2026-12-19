@@ -327,7 +327,7 @@ func TestBekDirectCommand145To142(t *testing.T) {
 
 func TestBekPanIntervals(t *testing.T) {
 	// Same destination and distance, different rest for each event.
-	if bekPanDelay(25) != 2 {
+	if tuning(nil).panDelay(25, 0) != 2 {
 		t.Fatal("short throw floor")
 	}
 	var waits [2]float64
@@ -345,7 +345,7 @@ func TestBekPanIntervals(t *testing.T) {
 	for current := 0; current <= 235; current++ {
 		for gap := 25; gap <= 35; gap++ {
 			for event := 0; event < 236; event++ {
-				target := bekPanTarget(current, uint64(event)|uint64(gap-25)<<32)
+				target := tuning(nil).panTarget(current, uint64(event)|uint64(gap-25)<<32)
 				if target < 0 || target > 235 || abs(target-current) < gap {
 					t.Fatal(current, target)
 				}
@@ -362,7 +362,7 @@ func TestBekPanIntervals(t *testing.T) {
 			continue
 		}
 		now := float64(i) / frameRate
-		delay := bekPanDelay(next - last)
+		delay := tuning(nil).panDelay(next-last, 0)
 		if now+1e-9 < deadline || abs(next-last) < 25 || delay < 2 || delay > 4 {
 			t.Fatal(i, last, next, deadline)
 		}

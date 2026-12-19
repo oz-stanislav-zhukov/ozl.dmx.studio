@@ -150,6 +150,7 @@ func (f *Feature) studioLEDPunchFrame(fr *showFrame, c map[string]any, totalBeat
 	if !fr.studio {
 		response = liveResponse{attack: fr.cue.onset || fr.director.Kick, mask: 255}
 	}
+	f.perf.spiderDrive.tune = fr.tune
 	fr.spiderDrive = f.perf.spiderDrive.tick(fr.dt, drive, fr.driveSection(), response)
 	if response.attack {
 		f.perf.ledPunch.cursor = int(response.event>>31) & 3
