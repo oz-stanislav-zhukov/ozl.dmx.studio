@@ -6,7 +6,7 @@
   &[data-strength='2'] { --cell: color-mix(in srgb, var(--color-accent) 52%, var(--color-dialog-bg)); }
   &[data-strength='3'] { --cell: color-mix(in srgb, var(--color-accent) 76%, var(--color-dialog-bg)); }
   &[data-strength='4'] { --cell: var(--color-accent); }
-  border-radius: 2px;
+  border-radius: 25%;
   background: var(--cell);
 }
 

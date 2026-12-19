@@ -4,7 +4,10 @@
     <AccountPublic />
     <p v-if="wrong && !stats" class="account__note" role="status">{{ wrong }}</p>
     <div v-else-if="!stats" class="account-activity__wait" aria-busy="true" />
-    <p v-else-if="!stats.plays" class="account__note" role="status">{{ account?.profile?.record === false ? copy.off : copy.empty }}</p>
+    <template v-else-if="!stats.plays">
+      <p class="account__note" role="status">{{ account?.profile?.record === false ? copy.off : copy.empty }}</p>
+      <ActivityGraph :stats="stats" />
+    </template>
     <template v-else>
       <dl class="account-activity__tiles">
         <div v-for="tile in tiles" :key="tile.label"><dd>{{ tile.value }}</dd><dt>{{ tile.label }}<small v-if="tile.note">{{ tile.note }}</small></dt></div>
