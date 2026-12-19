@@ -205,6 +205,7 @@ func TestEnergeticBassFinalBytes(t *testing.T) {
 	patch, _ := objects(f.Config["patch"])
 	const bpm = 128.
 	var frames [][]byte
+	waveSeen := false
 	peaks, rests, red, green := 0, 0, 0, 0
 	for i := 0; i < 360; i++ {
 		now := float64(i) / frameRate
@@ -238,9 +239,29 @@ func TestEnergeticBassFinalBytes(t *testing.T) {
 				t.Fatal("mixed lasers")
 			}
 		}
-		if i >= 305 && (frame[27]|frame[28]|frame[29]|frame[30]|frame[31] != 0 || frame[4] < 59 || frame[4] > 181) {
+		if i >= 305 && (frame[27]|frame[28]|frame[29]|frame[30]|frame[31] != 0) {
 			t.Fatal("vocal", i, frame[:33])
 		}
+		if i >= 305 {
+			lo, hi := byte(255), byte(0)
+			for j, v := range frame[4:8] {
+				lo, hi = min(lo, v), max(hi, v)
+				if v < 2 {
+					t.Fatal("vocal LED fully off", i, j)
+				}
+			}
+			if lo <= 5 && hi >= 220 {
+				waveSeen = true
+				for j, v := range frame[4:8] {
+					if v != frame[11-j] {
+						t.Fatal("wave not mirrored", i, frame[4:12])
+					}
+				}
+			}
+		}
+	}
+	if !waveSeen {
+		t.Fatal("missing high contrast vocal wave")
 	}
 	yellow, cuts, bed := 0, 0, 0
 	for _, frame := range frames {
