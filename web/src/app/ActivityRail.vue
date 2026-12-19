@@ -50,7 +50,6 @@ const items = computed(() => [
   { id: 'console', label: t('panels.console'), icon: 'sliders' },
   { id: 'fixtures', label: t('panels.fixtures'), icon: 'lamp' },
   { id: 'looks', label: lightLooksCopy(locale.value).title, icon: 'stars' },
-  { id: 'outputs', label: t('panels.outputs'), icon: 'share' },
   { id: 'audio', label: t('panels.audio'), icon: 'music-note-beamed' },
   { id: 'monitor', label: t('panels.monitor'), icon: 'display' },
   { id: 'manualfixtures', label: manualCopy.value.title, icon: 'hand-index-thumb' },

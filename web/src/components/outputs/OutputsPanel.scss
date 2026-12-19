@@ -1,18 +1,15 @@
 @use '../../styles/variables' as v;
 
-.studio-outputs.studio-workspace {
-  width: 100%;
-  max-width: 1120px;
-  margin-inline: 0;
-}
-
 .studio-outputs {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 
   &__actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
   }
 

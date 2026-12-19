@@ -1,8 +1,6 @@
 import { useI18n } from 'vue-i18n'
 
 const copy = {
-  title: ['Выходы', 'Outputs'],
-  subtitle: ['Куда хелпер направляет DMX', 'Where the helper routes DMX'],
   routes: ['Маршруты DMX', 'DMX routes'],
   count: ['Маршрутов: {count} из {max}', 'Routes: {count} of {max}'],
   add: ['Добавить маршрут', 'Add route'],

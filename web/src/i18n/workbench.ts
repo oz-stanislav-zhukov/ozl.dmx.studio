@@ -3,8 +3,8 @@ import type { ThemeId } from '../stores/appearance'
 export const workbenchEn = {
   sections: 'Sections',
   appearance: 'Choose a theme and language for this browser.',
-  effects: 'Adjust interface feedback without changing the light show.',
   lights: 'Edit the show draft. Apply it when you are ready.',
+  outputs: 'Where the helper routes DMX.',
   connection: 'Manage the Numark connection and check the incoming signal.',
   shortcuts: 'Keyboard commands for the studio workspace.',
   about: 'Application details and installed version.',
@@ -45,8 +45,8 @@ export const workbenchRu: Record<Exclude<keyof typeof workbenchEn, 'themes'>, st
 } = {
   sections: 'Разделы',
   appearance: 'Тема и язык интерфейса на этом компьютере.',
-  effects: 'Анимации интерфейса. На световое шоу не влияют.',
   lights: 'Изменения остаются в черновике до применения.',
+  outputs: 'Куда хелпер направляет DMX.',
   connection: 'Подключение к Numark и проверка входящих данных.',
   shortcuts: 'Команды для работы с пультом без мыши.',
   about: 'Сведения о приложении и установленной версии.',

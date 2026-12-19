@@ -71,9 +71,7 @@
               <UISelect v-model="langModel" :options="langOptions" :aria-label="t('settings.language')" />
             </div>
           </div>
-        </template>
-
-        <template v-else-if="active === 'effects'">
+          <h4 class="settings-workbench__subheading">{{ t('settings.effects') }}</h4>
           <div class="settings-group">
             <div class="settings-group__row">
               <div class="settings-group__text">
@@ -93,19 +91,11 @@
         </template>
 
         <template v-else-if="active === 'lights'">
-          <div class="settings-group">
-            <ShowProgram />
-            <div class="settings-workbench__apply">
-              <span role="status">
-                <UIIcon :name="!show.connected ? 'plug' : show.dirty ? 'pencil' : 'check-circle'" :size="13" />
-                {{ show.busy ? t('workbench.applying') : !show.connected ? t('workbench.offlineDraft') : show.dirty ? t('console.dirty') : t('workbench.noEdits') }}
-              </span>
-              <UIButton variant="primary" :busy="show.busy" :disabled="!show.dirty || !show.connected" @click="applyShow">
-                {{ t('console.apply') }}
-              </UIButton>
-            </div>
-            <p v-if="applyError" class="settings-workbench__error is-selectable" role="alert">{{ applyError }}</p>
-          </div>
+          <div class="settings-group"><ShowProgram /></div>
+        </template>
+
+        <template v-else-if="active === 'outputs'">
+          <OutputsPanel @edit-json="$emit('editJson')" />
         </template>
 
         <template v-else-if="active === 'shortcuts'">
@@ -164,6 +154,19 @@
           <h4 class="settings-workbench__subheading">{{ t('workbench.routing') }}</h4>
         </template>
 
+        <template v-if="active === 'lights' || active === 'outputs'">
+          <div class="settings-workbench__apply">
+            <span role="status">
+              <UIIcon :name="!show.connected ? 'plug' : show.dirty ? 'pencil' : 'check-circle'" :size="13" />
+              {{ show.busy ? t('workbench.applying') : !show.connected ? t('workbench.offlineDraft') : show.dirty ? t('console.dirty') : t('workbench.noEdits') }}
+            </span>
+            <UIButton variant="primary" :busy="show.busy" :disabled="!show.dirty || !show.connected" @click="applyShow">
+              {{ t('console.apply') }}
+            </UIButton>
+          </div>
+          <p v-if="applyError" class="settings-workbench__error is-selectable" role="alert">{{ applyError }}</p>
+        </template>
+
         <template v-if="open && active === 'ny27' && supportsNy27Key">
           <Ny27AdminKeySettings />
           <h4 class="settings-workbench__subheading">{{ t('settings.ny27Publish') }}</h4>
@@ -200,6 +203,7 @@ import UISelect from '../../shared/ui/UISelect.vue'
 import UISwitch from '../../shared/ui/UISwitch.vue'
 import ConnectionSettings from './ConnectionSettings.vue'
 import DiscardEditsModal from './DiscardEditsModal.vue'
+import OutputsPanel from '../outputs/OutputsPanel.vue'
 import ShowProgram from '../audio/ShowProgram.vue'
 import Ny27AdminKeySettings from '../ny27/Ny27AdminKeySettings.vue'
 import NowPlayingControl from '../ny27/NowPlayingControl.vue'
@@ -210,10 +214,10 @@ import { VERSION } from '../../services/types'
 import { laneWaveMode } from '../../stores/laneWave'
 import { deckFadersEnabled } from '../../services/deckControl'
 
-type SectionId = 'appearance' | 'effects' | 'lights' | 'shortcuts' | 'connection' | 'ny27' | 'about'
+type SectionId = 'appearance' | 'lights' | 'shortcuts' | 'outputs' | 'connection' | 'ny27' | 'about'
 
 const props = defineProps<{ open: boolean; initialSection?: SectionId }>()
-defineEmits<{ 'update:open': [open: boolean] }>()
+defineEmits<{ 'update:open': [open: boolean]; editJson: [] }>()
 
 const { t, locale } = useI18n()
 const supportsNy27Key = !!getNy27AdminControl()
@@ -230,11 +234,11 @@ const applyError = ref('')
 
 const sections = computed(() => [
   { id: 'appearance' as const, label: t('settings.appearance'), icon: 'palette' },
-  { id: 'effects' as const, label: t('settings.effects'), icon: 'sparkles' },
   { id: 'lights' as const, label: t('showProgram.title'), icon: 'lightbulb' },
-  { id: 'shortcuts' as const, label: t('settings.shortcuts'), icon: 'keyboard' },
+  { id: 'outputs' as const, label: t('panels.outputs'), icon: 'share' },
   { id: 'connection' as const, label: t('settings.connection'), icon: 'ethernet' },
   ...(supportsNy27Key ? [{ id: 'ny27' as const, label: ny27AdminCopy.value.title, icon: 'shield-lock' }] : []),
+  { id: 'shortcuts' as const, label: t('settings.shortcuts'), icon: 'keyboard' },
   { id: 'about' as const, label: t('settings.about'), icon: 'info' },
 ])
 

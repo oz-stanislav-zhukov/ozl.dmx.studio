@@ -1,6 +1,5 @@
 <template>
-  <div class="panel studio-workspace studio-outputs">
-    <WorkspaceHeader icon="plug" :title="t('title')" :subtitle="t('subtitle')">
+  <div class="studio-outputs">
       <div class="studio-outputs__actions">
         <UIButton
           variant="quiet" data-testid="outputs-edit-json" @click="emit('editJson')"
@@ -15,7 +14,6 @@
           <UIIcon name="plus" :size="14" />{{ t('add') }}
         </UIButton>
       </div>
-    </WorkspaceHeader>
 
     <section aria-labelledby="studio-outputs-routes" class="studio-outputs__routes" :aria-busy="report.initial || undefined">
       <header class="studio-outputs__head">
@@ -89,7 +87,6 @@ import { computed, ref } from 'vue'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import { useShowStore } from '../../stores/show'
-import WorkspaceHeader from '../overview/WorkspaceHeader.vue'
 import OutputRouteEditor from './OutputRouteEditor.vue'
 import { MAX_OUTPUTS, outputSummary } from './outputsData'
 import { useOutputsI18n } from './outputsStrings'

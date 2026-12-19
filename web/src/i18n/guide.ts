@@ -42,7 +42,7 @@ export const guideEn: GuideMessages = {
       intro: 'Set up the show with DMX stopped. You can check the incoming signal without starting the lights.',
       rows: [
         { label: 'Connect', text: 'In Tools → Connection, enter the Numark address, check the link and save. Reconnect if the session still uses the old settings.' },
-        { label: 'Check the patch', text: 'In Fixtures, match each profile, mode, universe and address to the physical fixture. Check the route in Outputs.' },
+        { label: 'Check the patch', text: 'In Fixtures, match each profile, mode, universe and address to the physical fixture. Check the route in Settings → Outputs.' },
         { label: 'Choose how the show follows music', text: 'In Audio, choose a mode. Hybrid combines deck timing with the master mix. Check BPM and the audio meters before starting output.' },
         { label: 'Apply', text: 'Choose Apply show (✓ or Ctrl+S). This sends your draft to the Numark; it does not start DMX.' },
         { label: 'Start only if needed', text: 'Check that the rig is clear. Keep brightness low, lasers and strobes off, and the BEKBOES motors parked. Then choose Start output (▶).' },
@@ -126,7 +126,7 @@ export const guideRu: GuideMessages = {
       intro: 'Настройте шоу при остановленном DMX. Для проверки входящего сигнала свет запускать не нужно.',
       rows: [
         { label: 'Подключитесь', text: 'В «Инструменты → Подключение» укажите адрес Numark, проверьте связь и сохраните. Если сессия старая, нажмите «Переподключить».' },
-        { label: 'Сверьте патч', text: 'В «Приборах» сверьте профиль, режим, юниверс и адрес с самим прибором. В «Выходах» проверьте маршрут DMX.' },
+        { label: 'Сверьте патч', text: 'В «Приборах» сверьте профиль, режим, юниверс и адрес с самим прибором. Маршрут DMX проверьте в «Настройки → Выходы».' },
         { label: 'Настройте звук', text: 'Откройте «Звук» и выберите режим. «Гибрид» совмещает ритм деки и реакцию на мастер-микс. До запуска проверьте BPM и индикаторы уровня.' },
         { label: 'Примените шоу', text: 'Нажмите ✓ или Ctrl+S. Черновик уйдёт на Numark, но DMX не запустится.' },
         { label: 'Запустите выход, только если нужно', text: 'Убедитесь, что площадка свободна. Оставьте низкую яркость, лазеры и стробы выключенными, моторы BEKBOES припаркованными. Затем нажмите ▶ «Запустить выход».' },

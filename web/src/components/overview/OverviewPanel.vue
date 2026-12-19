@@ -85,6 +85,8 @@
     </div>
 
     <SystemMonitor />
+
+    <OverviewFixtures />
   </div>
 </template>
 
@@ -99,6 +101,7 @@ import AudioSpectrum from '../audio/AudioSpectrum.vue'
 import LevelHistory from '../audio/LevelHistory.vue'
 import InputSensitivity from '../audio/InputSensitivity.vue'
 import SystemMonitor from './SystemMonitor.vue'
+import OverviewFixtures from './OverviewFixtures.vue'
 import './studio-overview.scss'
 import { isCanonicalBekboes } from '../../app/bekboes'
 import { deckPitchPercent, freshDeckSamples } from '../../services/engineTelemetry'
