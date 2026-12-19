@@ -20,6 +20,8 @@
             <EngineMixerTrack
               variant="channel" :label="t('engine.channelFaderPosition', { channel: deck.id })"
               :position="deck.id === 1 ? mixer.ch1 : mixer.ch2" :stale="presentation.mixerStale"
+              :interactive="fadersLive" :physical="physical(deck.id === 1 ? 'volume1' : 'volume2')"
+              @set="v => sendDeck('volume', deck.id, v)"
             />
             <span class="eos__deck-state" :title="presentation.stale.has(deck.id) ? t('engine.lastSnapshot') : deck.sourceId || show.connectionError">{{ t(!deck.live || deck.playing === null ? 'overview.unknown' : deck.cue ? 'overview.cue' : deck.playing ? 'overview.playing' : 'overview.paused') }}</span>
           </span>
@@ -28,6 +30,14 @@
           :artwork="assetOf(media[deck.id])?.artwork" :loaded="!!media[deck.id]"
           :loading="initialLoading || loadingArtwork(deck.id)" :musical-key="media[deck.id]?.key" :title="media[deck.id]?.title"
         />
+        <button
+          v-if="controlLive && deck.live" type="button" class="eos__cover-play"
+          :class="{ 'eos__cover-play--busy': deckBusy.has('play:' + deck.id) }"
+          :aria-label="t('engine.playPause', { n: deck.id })" v-ui-interaction
+          @click="sendDeck('play', deck.id)"
+        >
+          <UIIcon :name="deck.playing ? 'pause-fill' : 'play-fill'" :size="20" />
+        </button>
         <div class="eos__deck-title" :aria-busy="initialLoading">
           <span v-if="initialLoading" class="eos__track-text eos__title-skeletons" :aria-label="t('status.loading')" role="status">
             <span class="eos__track-name" aria-hidden="true"><span class="eos__title-skeleton eos__skeleton" /></span>
@@ -62,7 +72,10 @@
             <span class="eos__meta-slip eos__not-reported" :title="t('engine.slipUnavailable')">SLIP</span>
           </div>
         </div>
-        <EngineDeckOverview :wave="waveOf(deck.id)?.wave" :position-ms="deck.live ? deck.positionMs : null" />
+        <EngineDeckOverview
+          :wave="waveOf(deck.id)?.wave" :position-ms="previewOf(deck) ?? (deck.live ? deck.positionMs : null)"
+          :interactive="controlLive && deck.live" @seek="(ms, done) => seek(deck.id, ms, done)"
+        />
       </div>
       <div class="eos__xfader">
         <span class="eos__xfader-label" aria-hidden="true">{{ t('engine.crossfader') }}</span>
@@ -73,6 +86,8 @@
             :label="t('engine.crossfaderPosition')"
             :position="mixer.crossfader"
             :enabled="mixer.crossfaderEnabled" :stale="presentation.mixerStale"
+            :interactive="fadersLive" :physical="physical('crossfader')"
+            @set="v => sendDeck('crossfader', undefined, v)"
           />
           <span aria-hidden="true">R</span>
         </div>
@@ -83,7 +98,9 @@
     </section>
 
     <section class="eos__waves">
-      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" :detail-progress="waveOf(deck.id)?.detailProgress" />
+      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" :detail-progress="waveOf(deck.id)?.detailProgress"
+        :interactive="controlLive && deck.live" :preview-ms="previewOf(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
+      />
     </section>
 
     <section v-if="mixVisible" id="eos-mix" class="eos__mix" :aria-label="t('engine.masterMix')">
@@ -130,6 +147,19 @@
       >
         <UIIcon name="activity" :size="14" />
       </button>
+      <button
+        v-if="controlReady"
+        type="button"
+        class="eos__status-btn eos__deck-lock"
+        :class="{ 'eos__status-btn--on': deckControlUnlocked, 'eos__deck-lock--error': !!controlProblem }"
+        :aria-pressed="deckControlUnlocked"
+        :aria-label="lockLabel"
+        v-tippy="{ content: lockLabel, theme: 'ozl', placement: 'left' }"
+        v-ui-interaction
+        @click="deckControlUnlocked = !deckControlUnlocked"
+      >
+        <UIIcon :name="deckControlUnlocked ? 'unlock' : 'lock'" :size="14" />
+      </button>
       <div class="eos__status-spacer" />
       <div class="eos__status-readings" role="list">
         <div v-for="reading in readings" :key="reading.id" class="eos__status-item eos__status-reading" :data-stat="reading.id"
@@ -159,6 +189,7 @@ import EngineDeckOverview from './EngineDeckOverview.vue'
 import EngineCover from './EngineCover.vue'
 import EngineTrackLine from './EngineTrackLine.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
+import { deckBusy, deckControlError, deckControlUnlocked, deckFadersEnabled, sendDeck } from '../../services/deckControl'
 
 const show = useShowStore()
 const { t } = useI18n()
@@ -223,6 +254,38 @@ function waveOf(id: number) {
   return ref ? assetOf(ref) : assetOf.held(id)
 }
 
+// Deck control (0.6.36): only with the helper's capability, a live link and
+// the tab unlocked; faders additionally need the opt-in setting.
+const controlReady = computed(() => show.connected && !!show.status?.capabilities?.deckControl && !!show.status?.deckControlV1?.available)
+const controlLive = computed(() => controlReady.value && deckControlUnlocked.value)
+const fadersLive = computed(() => controlLive.value && deckFadersEnabled.value)
+const controlProblem = computed(() => deckControlError.value || show.status?.deckControlV1?.seekError || '')
+const lockLabel = computed(() => {
+  const base = t(deckControlUnlocked.value ? 'engine.deckControlOpen' : 'engine.deckControlLocked')
+  return controlProblem.value ? base + ' — ' + controlProblem.value : base
+})
+function physical(key: 'crossfader' | 'volume1' | 'volume2'): number | null {
+  return show.status?.deckControlV1?.physical?.[key]?.value ?? null
+}
+// Scrub target per deck, drawn until the deck reports a nearby position.
+const preview = ref<Record<number, { ms: number; at: number; done: boolean }>>({})
+let previewTimer: ReturnType<typeof setTimeout> | undefined
+function seek(id: number, ms: number, done: boolean) {
+  const seconds = waveOf(id)?.wave?.duration
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return
+  const target = Math.min(ms, seconds * 1000)
+  preview.value = { ...preview.value, [id]: { ms: target, at: performance.now(), done } }
+  sendDeck('seek', id, target / (seconds * 1000))
+  clearTimeout(previewTimer)
+  if (done) previewTimer = setTimeout(() => { preview.value = {} }, 2500)
+}
+function previewOf(deck: EngineDeck): number | null {
+  const p = preview.value[deck.id]
+  if (!p) return null
+  if (p.done && deck.positionMs !== null && Math.abs(deck.positionMs - p.ms) < 600) return null
+  return p.ms
+}
+
 function keyBadgeStyle(key: string | null | undefined) {
   const ink = engineKeyInk(key)
   return ink ? { '--eos-key-ink': ink } : undefined
@@ -272,5 +335,5 @@ onMounted(() => {
   tickClock()
   clockTimer = setInterval(tickClock, 15000)
 })
-onBeforeUnmount(() => clearInterval(clockTimer))
+onBeforeUnmount(() => { clearInterval(clockTimer); clearTimeout(previewTimer) })
 </script>

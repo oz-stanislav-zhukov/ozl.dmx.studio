@@ -141,6 +141,13 @@
             </div>
             <div class="settings-group__row">
               <div class="settings-group__text">
+                <strong>{{ t('settings.deckFaders') }}</strong>
+                <span id="studio-deck-faders-desc">{{ t('settings.deckFadersDesc') }}</span>
+              </div>
+              <UISwitch v-model="deckFadersEnabled" :aria-label="t('settings.deckFaders')" aria-describedby="studio-deck-faders-desc" />
+            </div>
+            <div class="settings-group__row">
+              <div class="settings-group__text">
                 <strong>{{ t('status.rtt') }}</strong>
               </div>
               <span class="settings-group__stat is-selectable">
@@ -195,6 +202,7 @@ import { useAppearanceStore, STUDIO_THEMES, type LangId } from '../../stores/app
 import { useShowStore } from '../../stores/show'
 import { VERSION } from '../../services/types'
 import { laneWaveMode } from '../../stores/laneWave'
+import { deckFadersEnabled } from '../../services/deckControl'
 
 type SectionId = 'appearance' | 'effects' | 'lights' | 'shortcuts' | 'connection' | 'ny27' | 'about'
 

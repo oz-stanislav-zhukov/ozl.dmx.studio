@@ -175,3 +175,21 @@
     clip-path: inset(50%);
   }
 }
+
+// Studio deck control (0.6.36): draggable when the tab is unlocked and the
+// fader setting is on. The thin mark shows where the console fader stands.
+.eos-mixer-track[data-mixer-interactive='true'] {
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.eos-mixer-track__physical {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-start: var(--eos-mixer-physical);
+  inline-size: 2px;
+  margin-inline-start: -1px;
+  border-radius: 1px;
+  background: #f0b44a;
+  pointer-events: none;
+}

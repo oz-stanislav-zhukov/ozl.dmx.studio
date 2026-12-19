@@ -20,5 +20,6 @@ export function fixtureSourceAction(data:import('./scopedManualSource').SourceRe
  return request<unknown>('/api/action',data,signal)
 }
 export function fixturePositionAction(data:FixturePositionCommand){return request<unknown>('/api/action',data)}
+export function deckControlAction(data:Record<string,unknown>){return request<unknown>('/api/action',data)}
 export function getCatalog(){return request<Profile[]>('/api/profiles')}
 export function getBridgeInfo(){return request<BridgeInfo>('/api/info')}

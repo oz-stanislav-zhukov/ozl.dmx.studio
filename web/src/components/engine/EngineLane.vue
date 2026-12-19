@@ -1,5 +1,6 @@
 <template>
-  <div class="eos__lane" :class="'eos__lane--' + deck.id" :data-deck="deck.id" :aria-label="t('overview.deck', { n: deck.id })">
+  <div class="eos__lane" :class="['eos__lane--' + deck.id, { 'eos__lane--scrub': interactive && zoomed }]"
+    @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" :data-deck="deck.id" :aria-label="t('overview.deck', { n: deck.id })">
     <svg class="eos__wave" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
       <g v-if="!marks.length" class="eos__grid">
         <line v-for="x in gridX" :key="x" :x1="x" :x2="x" y1="0" y2="100" />
@@ -29,7 +30,44 @@ import { shape, type Envelope } from '../../services/engineWave'
 import type { DetailProgress } from '../../services/engineAssets'
 
 const { t } = useI18n()
-const props = defineProps<{ deck: EngineDeck; nativeWave?: Envelope; detailWave?: Envelope; detailProgress?: DetailProgress }>()
+const props = defineProps<{
+  deck: EngineDeck; nativeWave?: Envelope; detailWave?: Envelope; detailProgress?: DetailProgress
+  // Studio deck control: drag scrubs like the deck screen, a click jumps.
+  interactive?: boolean; previewMs?: number | null
+}>()
+const emit = defineEmits<{ seek: [ms: number, done: boolean] }>()
+// Position drawn: the scrub target while dragging, else the deck's.
+const pos = computed(() => props.previewMs ?? props.deck.positionMs)
+const phase = computed(() => {
+  const d = props.deck
+  if (d.phase === null || props.previewMs == null || d.positionMs === null || !d.msPerBeat) return d.phase
+  return d.phase + (props.previewMs - d.positionMs) / d.msPerBeat
+})
+let drag: { x: number; ms: number; width: number; moved: boolean } | null = null
+function laneMs(): number { return span * (props.deck.msPerBeat ?? 0) }
+function down(e: PointerEvent) {
+  if (!props.interactive || !zoomed.value || e.button !== 0 || pos.value === null) return
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  drag = { x: e.clientX, ms: pos.value, width: Math.max(1, r.width), moved: false }
+  // A click jumps to the clicked point; it centres under the playhead.
+  const clicked = drag.ms + ((e.clientX - r.left) / drag.width - .5) * laneMs()
+  drag.ms = Math.max(0, clicked)
+}
+function move(e: PointerEvent) {
+  if (!drag) return
+  const dx = e.clientX - drag.x
+  if (!drag.moved && Math.abs(dx) < 4) return
+  drag.moved = true
+  // Dragging the wave like a record: left moves forward.
+  emit('seek', Math.max(0, drag.ms - dx / drag.width * laneMs()), false)
+}
+function up(e: PointerEvent) {
+  if (!drag) return
+  const dx = drag.moved ? e.clientX - drag.x : 0
+  emit('seek', Math.max(0, drag.ms - dx / drag.width * laneMs()), true)
+  drag = null
+}
 // Detailed mode: say where the PC is with the mp3 (download n%, analyze n%).
 const hint = computed(() => {
   if (!zoomed.value) return t('engine.nativeOverview')
@@ -54,12 +92,13 @@ const headX = computed(() => {
   return null
 })
 const marks = computed(() => {
-  const phase = props.deck.phase
-  if (phase === null || !props.deck.live) return []
+  const p = phase.value
+  if (p === null || !props.deck.live) return []
   const result: { k: number; x: number; down: boolean }[] = []
-  for (let k = -span / 2 - 4; k <= span / 2 + 4; k++) {
-    const x = 500 + (k - phase) * 1000 / span
-    if (x >= 0 && x <= 1000) result.push({ k, x, down: k % 4 === 0 })
+  const base = Math.floor(p / 4) * 4 // scrub preview can be many bars away
+  for (let k = base - span / 2 - 4; k <= base + span / 2 + 4; k++) {
+    const x = 500 + (k - p) * 1000 / span
+    if (x >= 0 && x <= 1000) result.push({ k, x, down: ((k % 4) + 4) % 4 === 0 })
   }
   return result
 })
@@ -68,7 +107,7 @@ const paths = computed(() => {
   const env = props.nativeWave
   if (!env) return null
   if (!zoomed.value) return wholeOverview.value ? shape(env, 0, env.duration) : null
-  const time = d.positionMs! / 1000, width = span * d.msPerBeat! / 1000
+  const time = pos.value! / 1000, width = span * d.msPerBeat! / 1000
   // Prefer the detailed wave decoded from the track; the coarse overview
   // stays as the fallback while it loads or when a file cannot be decoded.
   const lane = props.detailWave ?? env

@@ -431,3 +431,31 @@
 @keyframes eos-skeleton-advance { to { background-position: -100% 0; } }
 :root[data-ui-motion="reduced"] .eos__skeleton { animation: none; background-position: 50% 0; }
 :root[data-ui-motion="reduced"] .eos__beat-tick { transition: none; }
+
+// Studio deck control (0.6.36): Play/Pause over the cover on hover, seek
+// on the overview and lane. Only rendered while the tab is unlocked.
+.eos__cover-play {
+  grid-area: art;
+  align-self: center;
+  justify-self: start;
+  display: grid;
+  place-items: center;
+  width: var(--eos-cover-size);
+  height: var(--eos-cover-size);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(8, 9, 12, .62);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .2s;
+
+  &:hover, &:focus-visible { opacity: 1; transition-duration: 0s; }
+  &--busy { opacity: 1; color: #c9ad73; }
+}
+
+.eos__deck-overview--seek { cursor: pointer; touch-action: none; }
+.eos__lane--scrub { cursor: grab; touch-action: none; user-select: none; }
+.eos__lane--scrub:active { cursor: grabbing; }
+.eos__deck-lock--error { color: #e0a14a; }
