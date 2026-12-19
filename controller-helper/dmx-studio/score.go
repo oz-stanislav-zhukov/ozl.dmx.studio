@@ -307,6 +307,11 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 			level := 255 * v * (.81 + .19*strength*pulse)
 			if fr.look.soft {
 				level = 60 + 120*fr.response.leds[i]
+				if phase := fr.response.softPhase; phase < 4 {
+					mix := smooth01(unit(3 * math.Min(phase, 4-phase)))
+					crest := .5 + .5*math.Cos(2*math.Pi*(phase-float64(accentSlot%4)/4))
+					level += mix * (60 + 120*crest*crest - level)
+				}
 			} else if fr.spiderDrive.active {
 				// Beat strobe from ordinary LED dimmers only; the score's
 				// pattern still shapes which LEDs read brighter.

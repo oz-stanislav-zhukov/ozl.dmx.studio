@@ -8,6 +8,7 @@ import (
 // All fixtures read the same audio event. Only the audio stream advances
 // the variation source, never the render order, BPM or optical switches.
 type liveResponse struct {
+	softPhase                                       float64
 	motion                                          bool
 	ready, attack, change, laser                    bool
 	level, bass, air, body, flux, elapsed, colorAge float64
@@ -79,6 +80,10 @@ func (r *liveResponse) update(fr *showFrame, a audioSnapshot) {
 		if fr.director.Kick && (r.flux > .055 || a.Bass > r.bass+.055) {
 			r.mask = 255
 		}
+	}
+	if fr.look.soft {
+		// Four traveling waves, then two cycles of the original spectral wash.
+		r.softPhase = math.Mod(r.softPhase+dt*(.28+.24*r.body), 6)
 	}
 	r.updateHue(fr, first, dt)
 	if fr.director.LaserGate && !r.laser {
