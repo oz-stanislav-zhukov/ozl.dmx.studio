@@ -306,6 +306,9 @@ func TestBekDirectCommand145To142(t *testing.T) {
 
 func TestBekPanIntervals(t *testing.T) {
 	// Same destination and distance, different rest for each event.
+	if bekPanDelay(25) != 2 {
+		t.Fatal("short throw floor")
+	}
 	var waits [2]float64
 	for i, event := range []uint64{0, 0xffff000000000000} {
 		var b bekRotation
@@ -315,7 +318,7 @@ func TestBekPanIntervals(t *testing.T) {
 		}
 		waits[i] = b.panWait
 	}
-	if waits != [2]float64{3, 5} {
+	if waits != [2]float64{4, 7} {
 		t.Fatal("unexpected range", waits)
 	}
 	for current := 0; current <= 235; current++ {
@@ -339,14 +342,14 @@ func TestBekPanIntervals(t *testing.T) {
 		}
 		now := float64(i) / frameRate
 		delay := bekPanDelay(next - last)
-		if now+1e-9 < deadline || abs(next-last) < 25 || delay < 1 || delay > 3 {
+		if now+1e-9 < deadline || abs(next-last) < 25 || delay < 2 || delay > 4 {
 			t.Fatal(i, last, next, deadline)
 		}
 		deadline = now + delay
 		last = next
 		changes++
 	}
-	if changes < 12 {
+	if changes < 7 {
 		t.Fatal("pan stalled", changes)
 	}
 	t.Log("pan targets", changes)

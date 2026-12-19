@@ -20,7 +20,7 @@ type bekSpeed struct {
 }
 
 func bekPanDelay(delta int) float64 {
-	return 1 + 2*unit((math.Abs(float64(delta))-25)/210)
+	return 2 + 2*unit((math.Abs(float64(delta))-25)/210)
 }
 
 // Select from both available intervals without clamping a too-close
@@ -42,9 +42,9 @@ func (b *bekRotation) pan(fr *showFrame, previous int) int {
 		return previous
 	}
 	target := bekPanTarget(previous, fr.response.event)
-	// Keep the 1–3 s distance floor and vary the rest by up to
-	// two seconds. Once eligible, wait for the next bass attack.
-	extra := 2 * float64(fr.response.event>>48) / 65535
+	// Keep the 2–4 s distance floor and vary the rest by up to
+	// three seconds. Once eligible, wait for the next bass attack.
+	extra := 3 * float64(fr.response.event>>48) / 65535
 	b.panWait = bekPanDelay(target-previous) + extra
 	return target
 }
