@@ -42,6 +42,7 @@ var showPalettes = [][2][3]float64{
 
 // showFrame is one Render pass: shared show constants for every fixture.
 type showFrame struct {
+	drift           float64
 	style           string
 	period          float64
 	phrase          float64
@@ -82,6 +83,7 @@ func positiveIndex(v, n int) int { return (v%n + n) % n }
 // patch signature and rebuilt on any patch change, so it never grows with
 // stale fixture keys.
 type showEngine struct {
+	quietTime     float64
 	signature     string
 	last          float64
 	pos           map[[2]int]showPos
@@ -108,6 +110,7 @@ func (e *showEngine) reset(signature string) {
 		e.banks = nil
 		e.ledPunch.cancel()
 		e.ledPunch.banks, e.ledPunch.cursor, e.ledPunch.pair = 0, 0, 0
+		e.quietTime = 0
 		e.response = liveResponse{}
 		e.look = phraseLook{}
 		e.spiderDrive.cancel()

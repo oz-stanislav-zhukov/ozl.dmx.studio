@@ -34,7 +34,8 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 		bpm = num(c["bpm"])
 	}
 	playing := f.clock.deck == 0 || f.clock.playing
-	valid := validScoreAudio(s) && playing && !math.IsNaN(beats) && !math.IsInf(beats, 0) && !math.IsNaN(now) && !math.IsInf(now, 0)
+	audioOK := validScoreAudio(s)
+	valid := audioOK && playing && !math.IsNaN(beats) && !math.IsInf(beats, 0) && !math.IsNaN(now) && !math.IsInf(now, 0)
 	if !valid {
 		s = audioSnapshot{}
 	}
@@ -60,6 +61,15 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 	} else {
 		f.perf.response = liveResponse{}
 		f.perf.look = phraseLook{}
+	}
+	// Count silence using real time, since a paused deck stops advancing beats.
+	// A missing audio tap or stale clock is not a musical pause.
+	clockOK := f.clock.deck > 0 && now >= f.clock.updated && now-f.clock.updated <= clockStale
+	if fr.studio && fr.style == "energetic" && f.Running && audioOK && clockOK && !fr.response.motion {
+		f.perf.quietTime = math.Min(7, f.perf.quietTime+math.Min(.1, fr.dt))
+		fr.drift = smooth01((f.perf.quietTime - 5) / 2)
+	} else {
+		f.perf.quietTime = 0
 	}
 	f.perf.directorState = fr.director
 	f.perf.directorState.Stage = fr.cue.section

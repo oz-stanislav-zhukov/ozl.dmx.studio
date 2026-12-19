@@ -8,6 +8,7 @@ import (
 // All fixtures read the same audio event. Only the audio stream advances
 // the variation source, never the render order, BPM or optical switches.
 type liveResponse struct {
+	motion                                          bool
 	ready, attack, change, laser                    bool
 	level, bass, air, body, flux, elapsed, colorAge float64
 	bands                                           [8]float64
@@ -29,6 +30,10 @@ func (r *liveResponse) update(fr *showFrame, a audioSnapshot) {
 	r.elapsed += dt
 	r.colorAge += dt
 	r.attack = fr.cue.onset || fr.director.Kick
+	// Only a real transient can initiate a motor throw. A falling level,
+	// a deck grid tick or a held bass note is not a new attack.
+	r.motion = !first && r.attack && a.Level >= .28 && a.Bass >= .24 && a.Bass >= .60*a.Mid &&
+		(fr.director.Kick || a.Hit >= .6 || a.Bass-r.bass > .055)
 	r.level = approach(r.level, a.Level, dt, .58)
 	r.bass = approach(r.bass, a.Bass, dt, .33)
 	r.body = approach(r.body, a.Mid, dt, .42)
@@ -112,19 +117,21 @@ func bekTravelSeconds(from, to float64) float64 {
 
 // Each axis owns its deadline. Only Spider can redirect on an early attack.
 type liveAxis struct {
-	started, soft                  bool
-	target, position, left, travel float64
-	rng                            rand.PCG
+	drifting                         bool
+	driftGoal, driftWait, driftCarry float64
+	started, soft                    bool
+	target, position, left, travel   float64
+	rng                              rand.PCG
 }
 
 func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) float64 {
-	if !fr.fresh || reach <= 0 {
+	if (!fr.fresh && (id%6 < 2 || fr.drift == 0)) || reach <= 0 {
 		return current
 	}
 	r := &fr.response
 	soft := fr.cue.section == "break" || fr.cue.section != "drop" && fr.cue.section != "build" && (r.bass < .26 || r.elapsed > .85 || fr.trackRank >= 0 && fr.trackRank < overviewSoft)
 	if !a.started {
-		*a = liveAxis{started: true, soft: soft, position: current, rng: *rand.NewPCG(r.event, uint64(id+1))}
+		*a = liveAxis{started: true, soft: soft, position: current, target: current, rng: *rand.NewPCG(r.event, uint64(id+1))}
 		return current
 	}
 	dt := math.Min(fr.dt, .1)
@@ -135,6 +142,16 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 		return a.target
 	}
 	if bek {
+		// Travel time only sets the earliest allowed command. Never queue
+		// an old kick for playback in a quiet passage.
+		if fr.drift > 0 && !r.motion {
+			return a.driftStep(fr, id, current, center, reach, dt)
+		}
+		a.drifting = false
+		if !r.motion {
+			return current
+		}
+		soft = false
 		a.left = 0
 	}
 	if a.soft != soft {
@@ -183,17 +200,13 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 		if id%6 >= 2 && fr.style == "energetic" {
 			// Use the full position domain. A heavy kick favours longer throws,
 			// while softer changes can pick a new angle on the same side.
-			if soft {
-				spread *= .43
-			} else {
-				spread = math.Sqrt(variation)
-				if fr.cue.section == "drop" && r.attack {
-					spread = .72 + .28*variation
-				}
-				if a.rng.Uint64()%5 == 0 && math.Abs(current-center) > .6*reach {
-					sign = -sign
-					spread *= .35
-				}
+			spread = math.Sqrt(variation)
+			if fr.cue.section == "drop" && r.attack {
+				spread = .72 + .28*variation
+			}
+			if a.rng.Uint64()%5 == 0 && math.Abs(current-center) > .6*reach {
+				sign = -sign
+				spread *= .35
 			}
 		}
 		a.target = center + sign*reach*spread
@@ -203,9 +216,7 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 		if bek {
 			a.target = math.Round(a.target)
 			a.travel = bekTravelSeconds(current, a.target)
-			if soft {
-				a.travel = math.Max(a.travel, .52+.48*variation)
-			}
+
 		} else if soft {
 			a.travel = 1.35 + 1.6*variation
 		} else {
@@ -220,4 +231,38 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 		a.position = a.target
 	}
 	return a.position
+}
+
+// Gentle, independent arcs. Accumulate fractional distance between commands
+// and slow down near each turning point. Never jump back inside a narrow
+// vocal window if the previous drop left a leg far outside it.
+func (a *liveAxis) driftStep(fr *showFrame, id int, current, center, reach, dt float64) float64 {
+	if !a.drifting {
+		a.drifting = true
+		a.left, a.travel = 0, 0
+		a.driftGoal, a.driftCarry, a.driftWait = current, 0, 0
+	}
+	a.driftWait -= dt
+	if a.driftWait > 0 {
+		return current
+	}
+	if math.Abs(a.driftGoal-current) < 1 {
+		amount := .28 + .45*float64(a.rng.Uint64()>>11)/(1<<53)
+		sign := math.Copysign(1, center-current)
+		if current == center && id%2 == 1 {
+			sign = -1
+		}
+		a.driftGoal = math.Round(center + sign*reach*amount)
+	}
+	distance := a.driftGoal - current
+	a.driftWait = .18 + .08*float64(a.rng.Uint64()>>11)/(1<<53)
+	a.driftCarry += fr.drift * (2 + 3*float64(a.rng.Uint64()>>11)/(1<<53)) * math.Min(1, math.Sqrt(math.Abs(distance)/18))
+	step := math.Min(5, math.Floor(a.driftCarry))
+	a.driftCarry -= step
+	if step == 0 {
+		return current
+	}
+	a.target = math.Round(slewTo(current, a.driftGoal, step))
+	a.left = bekTravelSeconds(current, a.target)
+	return a.target
 }

@@ -121,6 +121,7 @@ func TestDirectTargetsAndVocalSmoothing(t *testing.T) {
 	}
 	for tick := 0; tick < 300; tick++ {
 		fr.response.attack = tick%14 == 0
+		fr.response.motion = fr.response.attack
 		for id := range axes {
 			v := axes[id].move(&fr, id, values[id], 128, 30)
 			if v != values[id] {
@@ -138,6 +139,8 @@ func TestDirectTargetsAndVocalSmoothing(t *testing.T) {
 		}
 	}
 	fr.cue.section = "break"
+	fr.response.motion = false
+
 	for i := range axes {
 		v := axes[i].move(&fr, i, values[i], 128, 30)
 		if i >= 2 && v != axes[i].target {
@@ -279,6 +282,7 @@ func TestStudioResumesWideSpiderPose(t *testing.T) {
 	pos := showPos{panByte: 78, tiltByte: 182}
 	fr := showFrame{studio: true, style: "energetic", fresh: true, dt: 1 / frameRate, bpm: 128, trackRank: -1, cue: scoreCue{section: "drop"}}
 	for i := 0; i < 10; i++ {
+		fr.response.motion = i == 3
 		fr.holdSpiderPose(&pos, studioAutoControls, 0)
 		pos.panByte, pos.tiltByte = int(pos.pan/256), int(pos.tilt/256)
 	}
@@ -292,7 +296,7 @@ func TestBekDirectCommand145To142(t *testing.T) {
 		fr := showFrame{studio: true, fresh: true, dt: 1 / frameRate, cue: scoreCue{section: section}}
 		pos := showPos{panByte: 145, tiltByte: 128, panelPanByte: 95, panelTiltByte: 95}
 		st := bekHeadCommand{initialized: true, pan: 145, tilt: 128, panel: [2]int{95, 95}}
-		st.live[0] = liveAxis{started: true, soft: section == "break", position: 145, target: 142, left: .4, travel: .4}
+		st.live[0] = liveAxis{started: true, target: 142, left: .4, travel: .4}
 		st.holdTarget(&fr, &pos, [4]manualRange{{95, 161}, {90, 166}, {59, 127}, {59, 127}}, [4]int{98, 98, 69, 69}, [4]int{158, 158, 117, 117}, 0)
 		if got := motorByte(pos.pan, pos.panByte); got != 142 {
 			t.Fatal(section, "expected direct 145 -> 142, got", got)
@@ -327,5 +331,97 @@ func TestBekDistanceDeadlines(t *testing.T) {
 		if changes < 40 {
 			t.Fatalf("A%03d stalled: %d changes", slot+1, changes)
 		}
+	}
+}
+
+// Keep audio fresh and the deck running throughout. A sustained pad,
+// even a loud one with bass, must not cause clock-driven retargets.
+func TestBekWaitsForAnActualAttack(t *testing.T) {
+	f := ledPunchTraceFeature(t, true, "energetic", true)
+	patch, _ := objects(f.Config["patch"])
+	patch[1]["motionEnabled"] = true
+	var prior []byte
+	moves := [4]int{}
+	for i := 0; i < 420; i++ {
+		now := float64(i) / frameRate
+		if i%5 == 0 {
+			f.clock.update(now, now, 120, clockSample{deck: 1, sourceOrigin: "local", sourceID: "rest", playing: true, bpm: 128, beat: math.Mod(now*128/60, 4), position: now * 1000})
+		}
+		a := scoreSample(.63, .53, 0)
+		kick := (i < 90 || i >= 330) && i%14 == 0
+		if kick {
+			a.Hit = 1
+		}
+		if i >= 90 && i < 210 {
+			a = scoreSample(.19, .06, 0)
+		}
+		if i >= 210 && i < 330 {
+			a = scoreSample(.63, .53, 0)
+		}
+		frame := scoreRender(f, i, a)
+		for j, slot := range []int{15, 16, 19, 20} {
+			if prior == nil || frame[slot] == prior[slot] {
+				continue
+			}
+			if i >= 90 && i < 210 || i >= 240 && i < 330 {
+				t.Fatalf("movement without attack at frame %d A%03d", i, slot+1)
+			}
+			if i >= 330 {
+				if !kick {
+					t.Fatalf("late timer movement at %d A%03d", i, slot+1)
+				}
+				moves[j]++
+			}
+		}
+		prior = bytes.Clone(frame)
+	}
+	for _, n := range moves {
+		if n == 0 {
+			t.Fatal("did not resume", moves)
+		}
+	}
+}
+
+func TestDelayedQuietMovement(t *testing.T) {
+	for _, playing := range []bool{false, true} {
+		f := ledPunchTraceFeature(t, true, "energetic", true)
+		patch, _ := objects(f.Config["patch"])
+		patch[1]["motionEnabled"] = true
+		var prior []byte
+		moves := [4]int{}
+		for i := 0; i < 390; i++ {
+			now := float64(i) / frameRate
+			if i%5 == 0 {
+				f.clock.update(now, now, 120, clockSample{deck: 1, sourceOrigin: "local", sourceID: "quiet", playing: playing, bpm: 128, beat: 0, position: 5000})
+			}
+			a := scoreSample(.32, .07, 0)
+			if !playing {
+				a = scoreSample(0, 0, 0)
+				a.State = "silent"
+			}
+			if i >= 330 {
+				a = audioSnapshot{}
+			}
+			frame := scoreRender(f, i, a)
+			if frame[27]|frame[28]|frame[29]|frame[30]|frame[31] != 0 || !playing && (frame[2] != 0 || frame[21] != 0) {
+				t.Fatal("quiet optics", i)
+			}
+			for j, slot := range []int{15, 16, 19, 20} {
+				if prior == nil || frame[slot] == prior[slot] {
+					continue
+				}
+				if now < 5 || i >= 330 || abs(int(frame[slot])-int(prior[slot])) > 5 {
+					t.Fatal("unexpected step", playing, slot, now)
+				}
+				moves[j]++
+			}
+			prior = bytes.Clone(frame)
+		}
+		for _, n := range moves {
+			if n < 3 {
+				t.Fatal("missing drift", playing, moves)
+			}
+		}
+		t.Log("quiet motion", playing, moves)
 	}
 }
