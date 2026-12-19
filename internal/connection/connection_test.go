@@ -10,6 +10,16 @@ import (
 	"testing"
 )
 
+func TestLANChecksSSHWithoutTailscale(t *testing.T) {
+	c := Defaults()
+	c.Host = "192.168.43.156"
+	m := New(c, "", filepath.Join(t.TempDir(), "missing-ssh"), c.WebAddress)
+	checks := m.Test(context.Background(), c).Checks
+	if !checks["tailscale"].Skipped || checks["tailscale"].Details != "LAN IP" || checks["ssh"].Skipped || checks["ssh"].OK || !checks["helper"].Skipped {
+		t.Fatalf("LAN diagnostics: %+v", checks)
+	}
+}
+
 func TestConfigValidationAndRecovery(t *testing.T) {
 	for _, host := range []string{"-oProxyCommand=evil", "http://100.70.117.41", "root@100.70.117.41", "host;cmd", "host with spaces", "a..b"} {
 		c := Defaults()

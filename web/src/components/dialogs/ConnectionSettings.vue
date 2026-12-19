@@ -64,7 +64,7 @@
         >
           {{ t('connection.save') }}
         </UIButton>
-        <UIButton variant="quiet" :busy="busy === 'reconnect'" :disabled="busy !== 'none'" @click="reconnect">
+        <UIButton variant="quiet" :busy="busy === 'reconnect'" :disabled="dirty || busy !== 'none'" @click="reconnect">
           {{ t('connection.reconnect') }}
         </UIButton>
         <UIButton variant="quiet" :busy="busy === 'test'" :disabled="!formValid || busy !== 'none'" @click="test">
@@ -103,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import './ConnectionSettings.scss'
 import UIButton from '../../shared/ui/UIButton.vue'
@@ -130,6 +130,19 @@ const actionError = ref('')
 const diagError = ref('')
 const diagnostics = ref<Diagnostics | null>(null)
 const copied = ref(false)
+
+watch(draft, () => {
+  diagnostics.value = null
+  diagError.value = ''
+  actionError.value = ''
+}, { deep: true })
+
+function sshHint(details: string) {
+  if (/REMOTE HOST IDENTIFICATION HAS CHANGED/i.test(details)) return t('connection.keyChanged')
+  if (/Host key verification failed/i.test(details)) return t('connection.verifyHost')
+  if (/timed out|timeout/i.test(details)) return t('connection.timeoutHint')
+  return details
+}
 
 // One GET on mount; state refreshes only after explicit actions, never on a timer.
 async function load() {
@@ -198,8 +211,21 @@ async function save() {
 
 async function reconnect() {
   busy.value = 'reconnect'
+  diagError.value = ''
+  diagnostics.value = null
   actionError.value = ''
   try {
+    const saved = state.value!.config
+    const active = state.value!.active
+    if (!active || active.host !== saved.host || active.sshPort !== saved.sshPort || active.user !== saved.user) {
+      // Probe the saved destination before reconnect tears down the old tunnel.
+      diagnostics.value = await testConnection(saved)
+      const ssh = diagnostics.value.checks.ssh
+      if (!ssh?.ok) {
+        diagError.value = sshHint(ssh?.details || "SSH unavailable")
+        return
+      }
+    }
     state.value = await reconnectConnection()
   } catch (e) {
     actionError.value = t('connection.reconnectError', { error: message(e) })
@@ -214,6 +240,8 @@ async function test() {
   diagError.value = ''
   try {
     diagnostics.value = await testConnection(clone(draft.value!))
+    const ssh = diagnostics.value.checks.ssh
+    if (ssh && !ssh.ok && sshHint(ssh.details) !== ssh.details) diagError.value = sshHint(ssh.details)
   } catch (e) {
     diagError.value = t('connection.testError', { error: message(e) })
   } finally {

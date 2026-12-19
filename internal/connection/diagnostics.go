@@ -49,7 +49,7 @@ func command(ctx context.Context, binary string, args ...string) (string, error)
 var pingTime = regexp.MustCompile(`\bin ([0-9.]+)ms\b`)
 
 func (m *Manager) Test(ctx context.Context, c Config) Diagnostics {
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.ConnectTimeoutSec+2)*time.Second)
 	defer cancel()
 	result := Diagnostics{CheckedAt: time.Now().UTC().Format(time.RFC3339), Checks: map[string]Check{}}
 	var wg sync.WaitGroup
@@ -69,6 +69,10 @@ func (m *Manager) Test(ctx context.Context, c Config) Diagnostics {
 	go func() {
 		defer wg.Done()
 		start := time.Now()
+		if ip := net.ParseIP(c.Host); ip != nil && ip.To4() != nil && ip.IsPrivate() {
+			put("tailscale", Check{Skipped: true, Details: "LAN IP"})
+			return
+		}
 		binary, err := exec.LookPath("tailscale")
 		if err != nil {
 			candidate := filepath.Join(os.Getenv("ProgramFiles"), "Tailscale", "tailscale.exe")
@@ -96,7 +100,7 @@ func (m *Manager) Test(ctx context.Context, c Config) Diagnostics {
 	go func() {
 		defer wg.Done()
 		start := time.Now()
-		text, err := command(ctx, m.binary, "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", "-o", "ConnectionAttempts=1", "-p", strconv.Itoa(c.SSHPort), c.Destination(), "wget -qO- http://127.0.0.1:"+strconv.Itoa(c.RemotePort)+"/status")
+		text, err := command(ctx, m.binary, "-o", "BatchMode=yes", "-o", "ConnectTimeout="+strconv.Itoa(c.ConnectTimeoutSec), "-o", "ConnectionAttempts=1", "-p", strconv.Itoa(c.SSHPort), c.Destination(), "wget -qO- http://127.0.0.1:"+strconv.Itoa(c.RemotePort)+"/status")
 		duration := time.Since(start).Milliseconds()
 		var exit *exec.ExitError
 		sshOK := err == nil
@@ -107,7 +111,9 @@ func (m *Manager) Test(ctx context.Context, c Config) Diagnostics {
 		ssh := Check{OK: sshOK, DurationMS: duration, Details: "SSH authentication succeeded"}
 		if !sshOK {
 			ssh.Details = strings.TrimSpace(text)
-			if ssh.Details == "" {
+			if ctx.Err() == context.DeadlineExceeded {
+				ssh.Details = "SSH connection timed out"
+			} else if ssh.Details == "" {
 				ssh.Details = fmt.Sprint(err)
 			}
 		}
