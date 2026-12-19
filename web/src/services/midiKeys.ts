@@ -1,0 +1,165 @@
+import { computed, onScopeDispose, ref, shallowReactive, type InjectionKey } from 'vue'
+import { monitorFrames } from '../components/monitor/monitorData'
+import type { useShowStore } from '../stores/show'
+import { manualTargetKey, type FixtureManualControl, type ManualTarget } from './manualControl'
+import type { RawFaders, RawValue } from './rawFaders'
+
+// Keys of a USB keyboard play faders: a press lifts the fader by how hard the
+// key was hit, a release puts the channel back. The sustain button holds.
+// Only a fixture already in Manual listens, so a key never takes one over.
+const STORE = 'ozldmx.midiKeys'
+const REST_MS = 2000
+type Place = Omit<ManualTarget, 'patchRevision'>
+type Slot = { target: ManualTarget; channel: number; max: number; followsSound: boolean }
+
+const place = (t: Place) => t.universe + ':' + t.address + ':' + t.profile
+const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+export const noteName = (note: number) => names[note % 12]! + (Math.floor(note / 12) - 1)
+
+function load(): Map<string, number> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(STORE) ?? '{}')
+    return new Map(Object.entries(raw ?? {}).filter((e): e is [string, number] =>
+      /\|\d+$/.test(e[0]) && Number.isInteger(e[1]) && e[1] >= 0 && e[1] <= 127))
+  } catch { return new Map() }
+}
+
+export function useMidiKeys(show: ReturnType<typeof useShowStore>, control: FixtureManualControl, raw: RawFaders) {
+  const keys = shallowReactive(load())
+  const pressed = shallowReactive(new Map<string, number>())
+  const learning = ref('')
+  const inputs = ref(0)
+  const slots = new Map<string, Slot>()
+  const rest = new Map<string, { value: RawValue; until: number }>()
+  const down = new Set<number>()
+  let held = new Set<number>() // released under the sustain button
+  let sustain = false
+  let access: MIDIAccess | undefined
+  let asked = false
+  let disposed = false
+
+  const id = (target: Place, channel: number) => place(target) + '|' + channel
+  const save = () => {
+    try { localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(keys))) } catch { /* lasts until restart */ }
+  }
+
+  function find(slot: string): Slot | null {
+    const cut = slot.lastIndexOf('|')
+    const fixture = control.fixtures.value.find(f => place(f.target) === slot.slice(0, cut))
+    const channel = Number(slot.slice(cut + 1))
+    const max = fixture?.channelCaps?.[channel - 1]
+    if (!fixture || fixture.owner !== 'manual-self' || max === undefined) return null
+    const patch = show.status?.config.customProfiles?.[fixture.target.profile]?.channels?.[channel - 1]
+    const bound = Object.entries(fixture.audio ?? {}).some(([field]) => field === patch?.source)
+    return { target: fixture.target, channel, max, followsSound: bound && !fixture.channelsHeld?.includes(channel) }
+  }
+
+  function press(note: number, velocity: number) {
+    for (const [slot, key] of keys) {
+      if (key !== note) continue
+      const found = find(slot)
+      if (!found) continue
+      const { target, channel, max } = found
+      if (!pressed.has(slot) && !((rest.get(slot)?.until ?? 0) > performance.now())) {
+        const state = control.fixtures.value.find(f => manualTargetKey(f.target) === manualTargetKey(target))
+        const now = monitorFrames(show.status, show.connected).get(target.universe)?.values[target.address + channel - 2] ?? 0
+        rest.set(slot, { value: state?.channelsFollow?.includes(channel) ? 'auto' : found.followsSound ? null : now, until: 0 })
+      }
+      const value = Math.max(1, Math.round(velocity / 127 * max))
+      slots.set(slot, found)
+      pressed.set(slot, value)
+      raw.set(target, channel, value)
+    }
+  }
+  function release(note: number) {
+    for (const [slot, key] of keys) if (key === note) letGo(slot)
+  }
+  function letGo(slot: string) {
+    const found = slots.get(slot)
+    const back = rest.get(slot)
+    if (!pressed.delete(slot) || !found || !back) return
+    slots.delete(slot)
+    back.until = performance.now() + REST_MS // the status may still show the pressed value
+    raw.set(found.target, found.channel, back.value, true)
+  }
+  function releaseAll() {
+    for (const slot of [...pressed.keys()]) letGo(slot)
+    down.clear()
+    held.clear()
+    sustain = false
+  }
+
+  function message(event: MIDIMessageEvent) {
+    const [status = 0, a = 0, b = 0] = event.data ?? []
+    const kind = status & 0xf0
+    if (kind === 0x90 && b > 0) {
+      if (learning.value) {
+        keys.set(learning.value, a)
+        learning.value = ''
+        save()
+        return
+      }
+      down.add(a)
+      held.delete(a)
+      press(a, b)
+    } else if (kind === 0x80 || kind === 0x90) {
+      if (!down.delete(a)) return
+      if (sustain) held.add(a)
+      else release(a)
+    } else if (kind === 0xb0 && a === 64) {
+      sustain = b >= 64
+      if (sustain) return
+      const notes = held
+      held = new Set()
+      for (const note of notes) release(note)
+    }
+  }
+  function attach() {
+    if (!access || disposed) return
+    let count = 0
+    for (const input of access.inputs.values()) {
+      if (input.state !== 'connected') continue
+      count++
+      input.onmidimessage = message
+    }
+    if (count < inputs.value) releaseAll()
+    inputs.value = count
+  }
+  async function connect() {
+    if (asked || !navigator.requestMIDIAccess) return
+    asked = true
+    try {
+      access = await navigator.requestMIDIAccess()
+      access.onstatechange = attach
+      attach()
+    } catch { asked = false }
+  }
+  if (keys.size) void connect()
+
+  onScopeDispose(() => {
+    disposed = true
+    releaseAll()
+    if (!access) return
+    access.onstatechange = null
+    for (const input of access.inputs.values()) input.onmidimessage = null
+  })
+
+  return {
+    connect, pressed, learning, ready: computed(() => inputs.value > 0), id,
+    note: (slot: string) => keys.get(slot),
+    learn(slot: string) { learning.value = learning.value === slot ? '' : slot },
+    unbind(slot: string) {
+      letGo(slot)
+      keys.delete(slot)
+      save()
+    },
+    // A hand on the fader outranks what the key was going to restore.
+    forget(slot: string) {
+      rest.delete(slot)
+      slots.delete(slot)
+      pressed.delete(slot)
+    },
+  }
+}
+export type MidiKeys = ReturnType<typeof useMidiKeys>
+export const midiKeysKey: InjectionKey<MidiKeys> = Symbol('studio.midiKeys')

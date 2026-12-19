@@ -112,22 +112,32 @@
   }
   &__address { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
 
-  &__source {
+  &__setup { display: flex; gap: 2px; }
+  &__tool {
     display: grid;
     place-items: center;
-    width: 30px;
+    min-width: 25px;
     height: 26px;
-    padding: 0;
+    padding: 0 3px;
     border: 0;
     border-radius: 8px;
+    font-size: 11px;
+    font-weight: 650;
     color: var(--color-text-muted);
     background: transparent;
     cursor: pointer;
-    transition: background-color .2s ease, color .2s ease;
+    transition: background-color .2s ease, color .2s ease, opacity .2s ease;
 
     &:hover:not(:disabled) { color: var(--color-text); background: var(--color-button-hover-bg); transition-duration: 0s; }
     &:focus-visible { outline: 2px solid var(--color-focus); }
     &[data-on] { color: var(--color-link); background: var(--ui-control-selected-bg); }
-    &:disabled { cursor: default; }
+    &--auto { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); }
+    &--key { font-size: 10px; }
+    &[data-wait] { color: var(--color-text-strong); animation: fader-wait 1s ease-in-out infinite alternate; }
+    // In Auto the whole fixture belongs to the show: nothing here to set.
+    &:disabled { opacity: .3; color: var(--color-text-muted); background: transparent; cursor: default; }
   }
 }
+
+@keyframes fader-wait { from { background: transparent; } to { background: var(--ui-control-selected-bg); } }
+[data-ui-motion='reduced'] .fader__tool[data-wait] { animation: none; background: var(--ui-control-selected-bg); }

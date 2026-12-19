@@ -71,6 +71,7 @@ type showFrame struct {
 
 type showPos struct {
 	manualReturn                                   float64
+	recall                                         bool // left outside its window by the owner's fader
 	pan, tilt, panelPan, panelTilt                 float64
 	panV, tiltV, panelPanV, panelTiltV             float64
 	panByte, tiltByte, panelPanByte, panelTiltByte int

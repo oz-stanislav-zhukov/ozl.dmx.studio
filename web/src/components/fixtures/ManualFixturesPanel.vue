@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import ManualBank from './ManualBank.vue'
@@ -19,6 +19,7 @@ import { useManualStrings } from '../../i18n/manualFixtures'
 import { useFixtureManualControl } from '../../services/manualControl'
 import type { HelperStatus } from '../../services/types'
 import { EMPTY_FRAME, monitorFrames } from '../monitor/monitorData'
+import { midiKeysKey } from '../../services/midiKeys'
 import { manualBanks } from './manualStrips'
 import './ManualFixturesPanel.scss'
 
@@ -29,4 +30,17 @@ const { locale } = useI18n()
 const control = useFixtureManualControl()
 const banks = computed(() => manualBanks(props.status, control?.fixtures.value ?? [], locale.value))
 const frames = computed(() => monitorFrames(props.status, props.connected))
+
+const midi = inject(midiKeysKey, null)
+function stopLearning(event?: KeyboardEvent) {
+  if (midi && (!event || event.key === 'Escape')) midi.learning.value = ''
+}
+onMounted(() => {
+  void midi?.connect()
+  window.addEventListener('keydown', stopLearning)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', stopLearning)
+  stopLearning()
+})
 </script>

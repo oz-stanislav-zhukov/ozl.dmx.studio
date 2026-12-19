@@ -2,6 +2,7 @@ package dmxstudio
 
 import (
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/Cd1s/EngineX-OS/docs/mods/src/modkit"
@@ -23,7 +24,7 @@ func (f *Feature) rawChannelCaps(key manualFixture) []int {
 	return caps
 }
 
-func (f *Feature) setRawChannels(spec fixtureManualSpec, m *fixtureManualLease, raw any, now float64) error {
+func (f *Feature) setRawChannels(fx map[string]any, spec fixtureManualSpec, m *fixtureManualLease, raw any) error {
 	values, ok := raw.(map[string]any)
 	caps := f.rawChannelCaps(spec.fixture)
 	if !ok || len(values) == 0 || len(values) > len(caps) {
@@ -34,6 +35,13 @@ func (f *Feature) setRawChannels(spec fixtureManualSpec, m *fixtureManualLease, 
 		n, err := strconv.Atoi(name)
 		if err != nil || n < 1 || n > len(caps) || strconv.Itoa(n) != name {
 			return modkit.Bad("unknown fixture channel %s", name)
+		}
+		if value == "auto" { // let the show drive it
+			if !slices.Contains(f.autoChannels(fx), n) {
+				return modkit.Bad("the show does not drive channel %s", name)
+			}
+			next[n-1] = -2
+			continue
 		}
 		if value == nil { // hand the channel back to its source
 			next[n-1] = -1
@@ -48,7 +56,19 @@ func (f *Feature) setRawChannels(spec fixtureManualSpec, m *fixtureManualLease, 
 	if m.raw == nil {
 		m.raw = map[int]int{}
 	}
+	if m.follow == nil {
+		m.follow = map[int]bool{}
+	}
 	for i, v := range next {
+		if v == -2 {
+			if !m.follow[i] {
+				f.seedShowAxis(fx, i, m)
+			}
+			m.follow[i] = true
+			delete(m.raw, i)
+			continue
+		}
+		delete(m.follow, i)
 		if v < 0 {
 			delete(m.raw, i)
 		} else {
@@ -63,20 +83,35 @@ func (f *Feature) setRawChannels(spec fixtureManualSpec, m *fixtureManualLease, 
 func (f *Feature) renderRawChannels(fx map[string]any, frame []byte, now float64) {
 	key := manualTarget(fx)
 	m := f.manual.leases[key]
-	if m == nil || m.releasing || now >= m.until || len(m.raw) == 0 || len(frame) != 512 {
+	if m == nil || m.releasing || now >= m.until || len(m.raw)+len(m.follow) == 0 || len(frame) != 512 {
 		return
 	}
 	spec, ok := f.fixtureManualSpec(fx)
 	if !ok {
 		return
 	}
+	set := make(map[int]int, len(m.raw)+len(m.follow))
+	for i := range m.follow {
+		if i < len(m.show) {
+			set[i] = int(m.show[i])
+		}
+	}
 	for i, v := range m.raw {
+		set[i] = v
+	}
+	for i, v := range set {
 		frame[key.Address-1+i] = byte(v)
 	}
+	rotates := f.usesBekRotation(fx)
 	follow := func(field string, ch manualChannel) {
-		v, held := m.raw[ch.index-(key.Address-1)]
+		offset := ch.index - (key.Address - 1)
+		v, held := set[offset]
 		if !held {
 			return
+		}
+		if rotates && v >= 128 && (offset == 4 || offset == 5) {
+			// A speed byte is not a place to rest: letting go stops the panel.
+			v = bekStationaryPanel(fx, offset-4)
 		}
 		if ch.motor {
 			if delta := math.Abs(float64(v - m.motorByte[field])); delta > 0 {
@@ -107,4 +142,63 @@ func (m *fixtureManualLease) rawHeld() []int {
 		}
 	}
 	return held
+}
+
+func (m *fixtureManualLease) following() []int {
+	out := []int{}
+	if m != nil && !m.releasing {
+		for i := range m.follow {
+			out = append(out, i+1)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Channels without an audio source of their own that the applied show does
+// drive: motors, and the optics the owner armed in the show settings.
+func (f *Feature) autoChannels(fx map[string]any) []int {
+	out := []int{}
+	switch pyStr(fx["profile"]) {
+	case spiderShowProfile:
+		out = append(out, 1, 2)
+	case panelProfile:
+		if fx["motionEnabled"] == true {
+			if f.usesBekRotation(fx) {
+				out = append(out, 1, 3, 5, 6)
+			} else {
+				out = append(out, 1, 2, 5, 6)
+			}
+		}
+		if f.Config["showProgram"] == "music" {
+			if f.Config["showLasers"] == true {
+				out = append(out, 13, 14, 15, 16)
+			}
+			if f.Config["showYellowStrobe"] == true {
+				out = append(out, 17)
+			}
+		}
+	}
+	return out
+}
+
+// The solver kept moving behind the lease. It must carry on from the byte the
+// fixture really has, or the axis would jump to a hidden place.
+func (f *Feature) seedShowAxis(fx map[string]any, offset int, m *fixtureManualLease) {
+	p, ok := f.perf.pos[showKey(fx)]
+	if !ok {
+		return
+	}
+	switch offset {
+	case 0:
+		if v, ok := m.motorByte["pan"]; ok {
+			p.pan, p.panV, p.panByte = float64(v*256), 0, v
+		}
+	case 1:
+		if v, ok := m.motorByte["tilt"]; ok {
+			p.tilt, p.tiltV, p.tiltByte = float64(v*256), 0, v
+		}
+	}
+	p.recall = true
+	f.perf.pos[showKey(fx)] = p
 }

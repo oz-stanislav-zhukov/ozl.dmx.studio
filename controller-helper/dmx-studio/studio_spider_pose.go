@@ -69,6 +69,20 @@ func (fr *showFrame) holdSpiderPose(pos *showPos, c map[string]any, bank int) {
 		}
 		st.lastPan, st.lastTilt = int(math.Round(st.axes[0])), int(math.Round(st.axes[1]))
 	}
+	if st.outside && pos.recall && fr.studio && fr.fresh {
+		// A fader can leave a leg beyond the show's window: walk it back in.
+		st.outside = false
+		step := 40 * math.Max(0, math.Min(fr.dt, 1/frameRate))
+		for i, keys := range [...][2]string{{"pan", "width"}, {"tilt", "height"}} {
+			off := st.axes[i] - num(c[keys[0]])/256
+			if edge := math.Min(reachCap, 2.2*num(c[keys[1]])/256); math.Abs(off) > edge {
+				st.axes[i] -= math.Copysign(math.Min(step, math.Abs(off)-edge), off)
+				st.outside = st.outside || math.Abs(off)-edge > step
+			}
+		}
+		st.lastPan, st.lastTilt = int(math.Round(st.axes[0])), int(math.Round(st.axes[1]))
+	}
+	pos.recall = pos.recall && st.outside
 	pos.pan, pos.tilt = float64(st.lastPan*256), float64(st.lastTilt*256)
 }
 

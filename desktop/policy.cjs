@@ -27,8 +27,13 @@ function validConsole(raw, fromInfo) {
 }
 
 function secureSession(s, getOrigin) {
-  s.setPermissionRequestHandler((_contents, _permission, cb) => cb(false))
-  s.setPermissionCheckHandler(() => false)
+  // Only Studio's own page may listen to a MIDI keyboard; SysEx stays off.
+  const midi = (permission, url) => {
+    const origin = getOrigin()
+    return permission === 'midi' && !!origin && !!url && sameOrigin(url, origin)
+  }
+  s.setPermissionRequestHandler((_contents, permission, cb, details) => cb(midi(permission, details?.requestingUrl)))
+  s.setPermissionCheckHandler((_contents, permission, requestingOrigin) => midi(permission, requestingOrigin))
   s.setDevicePermissionHandler(() => false)
   s.webRequest.onBeforeRequest((details, cb) => {
     const origin = getOrigin()

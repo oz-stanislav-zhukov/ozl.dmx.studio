@@ -4,13 +4,15 @@ import { readFixtureManualAck, type FixtureManualAck, type FixtureManualWireComm
 
 // Direct faders. Moving one takes its fixture into Manual and then sends the
 // newest byte of every moved channel, one request at a time. null hands a
-// channel back to its source. Nothing is replayed after a lost lease.
+// channel back to its source, 'auto' to the show. Nothing is replayed after a lost lease.
 const SEND_GAP_MS = 40
 const WAIT_MS = 4000
 
+export type RawValue = number | null | 'auto'
 type Queue = {
   target: ManualTarget
-  values: Map<number, number | null>
+  values: Map<number, RawValue>
+  after: Map<number, RawValue> // waits until the value before it was sent
   since: number
   busy: boolean
   timer?: ReturnType<typeof setTimeout>
@@ -39,7 +41,7 @@ export function useRawFaders(control: FixtureManualControl, access: Access) {
 
   async function pump(key: string) {
     const queue = queues.get(key)
-    if (!queue || queue.busy || disposed) return
+    if (!queue || queue.busy || queue.timer !== undefined || disposed) return
     const fixture = control.fixtures.value.find(f => manualTargetKey(f.target) === key)
     const state = control.snapshot.value
     if (!fixture || !state?.connected || !state.running || document.hidden ||
@@ -59,7 +61,8 @@ export function useRawFaders(control: FixtureManualControl, access: Access) {
       action: 'fixture-manual', op: 'raw', patchRevision, fixture: { universe, address, profile },
       leaseToken: lease.token, channels: Object.fromEntries(queue.values),
     }
-    queue.values = new Map()
+    queue.values = queue.after
+    queue.after = new Map()
     queue.busy = true
     try {
       const ack = readFixtureManualAck(await access.send(body), body, lease.owner)
@@ -76,12 +79,17 @@ export function useRawFaders(control: FixtureManualControl, access: Access) {
     } else drop(key)
   }
 
-  function set(target: ManualTarget, channel: number, value: number | null) {
+  function set(target: ManualTarget, channel: number, value: RawValue, later = false) {
     const key = manualTargetKey(target)
     let queue = queues.get(key)
-    if (!queue) queues.set(key, queue = { target: { ...target }, values: new Map(), since: performance.now(), busy: false })
-    queue.values.set(channel, value)
-    if (!queue.busy && queue.timer === undefined) void pump(key)
+    if (!queue) queues.set(key, queue = { target: { ...target }, values: new Map(), after: new Map(), since: performance.now(), busy: false })
+    if (later && queue.values.has(channel)) queue.after.set(channel, value)
+    else {
+      queue.values.set(channel, value)
+      queue.after.delete(channel)
+    }
+    // After this turn, so one key on several channels is one command.
+    if (!queue.busy && queue.timer === undefined) queueMicrotask(() => void pump(key))
   }
 
   onScopeDispose(() => {

@@ -53,6 +53,8 @@ type fixtureManualLease struct {
 	fadeLevel          map[string]float64
 	audioResponse      map[string]*manualSourceResponse
 	raw                map[int]int // channel offset -> fader byte
+	follow             map[int]bool // channel offsets left to the show
+	show               []byte // the show's own bytes behind this lease
 }
 
 type fixtureManualState struct {
@@ -161,7 +163,7 @@ func strictManualInt(raw any, lo, hi int) (int, bool) {
 
 func (m *fixtureManualLease) release(now float64) {
 	m.positionTarget = nil
-	m.raw = nil
+	m.raw, m.follow = nil, nil
 	m.token, m.owner, m.until = "", "", 0
 	m.fadeProgress, m.last, m.releasing = 0, now, true
 	m.fadeLevel = make(map[string]float64, len(m.level))
@@ -300,7 +302,7 @@ func (f *Feature) fixtureManualAction(req map[string]any, now float64) (any, err
 			return reply, nil
 		}
 		if op == "raw" {
-			if err := f.setRawChannels(spec, m, req["channels"], now); err != nil {
+			if err := f.setRawChannels(applied, spec, m, req["channels"]); err != nil {
 				return nil, err
 			}
 			m.until = now + fixtureLeaseSeconds
@@ -388,6 +390,7 @@ func (f *Feature) fixtureManualStatus(now float64) map[string]any {
 			"allowed": map[string]bool{"capture": ready && m == nil, "release": mode == "manual", "write": mode == "manual", "motion": motion},
 		}
 		row["channelCaps"], row["channelsHeld"] = f.rawChannelCaps(key), m.rawHeld()
+		row["channelsAuto"], row["channelsFollow"] = f.autoChannels(fx), m.following()
 		if a := f.autoHeadStatus(spec, signature, now); len(a) != 0 { row["autoHead"] = a }
 		if p := f.panelStatus(fx, now); len(p) != 0 { row["panelAxes"] = p }
 		row["motionPolicy"] = f.studioMotionReport(fx, spec, mode)
@@ -405,5 +408,5 @@ func (f *Feature) fixtureManualStatus(now float64) map[string]any {
 		}
 		rows = append(rows, row)
 	}
-	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1}
+	return map[string]any{"fixtures": rows, "isolatedLightBytes": true, "manualChannelAudio": 1, "manualAudioSourceCommit": 1, "manualDevicePosition": 1, "reviewedPanelAxes": 1, "directHeadManual": 1, "directHeadAuto": 1, "rawChannels": 1, "channelAuto": 1}
 }

@@ -18,12 +18,25 @@
     </div>
     <span v-tippy="{ content: strip.name, theme: 'ozl', placement: 'bottom' }" class="fader__label">{{ strip.label }}</span>
     <span class="fader__address">{{ strip.address }}</span>
-    <button
-      v-if="strip.field" v-tippy="{ content: sourceHint, theme: 'ozl', placement: 'bottom' }"
-      type="button" class="fader__source" :data-on="source !== 'manual' || undefined" :disabled="disabled"
-      :aria-label="strip.name + '. ' + sourceHint" aria-haspopup="menu" @click.stop="openMenu"
-    ><UIIcon :name="sourceIcons[source]" :size="13" /></button>
+    <div class="fader__setup">
+      <button
+        v-if="strip.field" v-tippy="{ content: sourceHint, theme: 'ozl', placement: 'bottom' }"
+        type="button" class="fader__tool" :data-on="source !== 'manual' || undefined" :disabled="locked"
+        :aria-label="strip.name + '. ' + sourceHint" aria-haspopup="menu" @click.stop="openMenu($event, menu)"
+      ><UIIcon :name="sourceIcons[source]" :size="13" /></button>
+      <button
+        v-else-if="auto !== undefined" v-tippy="{ content: auto ? copy.autoOn : copy.autoOff, theme: 'ozl', placement: 'bottom' }"
+        type="button" class="fader__tool fader__tool--auto" :aria-pressed="auto" :data-on="auto || undefined" :disabled="locked"
+        :aria-label="strip.name + '. ' + copy.auto" @click="emit('auto', !auto)"
+      >A</button>
+      <button
+        v-if="keys" v-tippy="{ content: keyHint, theme: 'ozl', placement: 'bottom' }"
+        type="button" class="fader__tool fader__tool--key" :data-on="note !== undefined || undefined" :data-wait="waiting || undefined"
+        :disabled="locked" :aria-label="strip.name + '. ' + keyHint" @click.stop="onKey"
+      ><template v-if="note !== undefined && !waiting">{{ noteName(note) }}</template><UIIcon v-else name="music-note-list" :size="12" /></button>
+    </div>
     <UIContextMenu v-if="strip.field" ref="menu" :items="items" />
+    <UIContextMenu v-if="keys" ref="keyMenu" :items="keyItems" />
   </div>
 </template>
 
@@ -33,11 +46,17 @@ import UIIcon from '../../shared/ui/UIIcon.vue'
 import UIContextMenu from '../../shared/ui/UIContextMenu.vue'
 import { useManualConsoleStrings } from '../../i18n/manualConsole'
 import { manualAudioSources, type ManualSourceChoice } from '../../services/manualChannelAudio'
+import { noteName } from '../../services/midiKeys'
 import type { ManualStrip } from './manualStrips'
 import './ManualFader.scss'
 
-const props = defineProps<{ strip: ManualStrip; value: number; source: ManualSourceChoice; disabled: boolean }>()
-const emit = defineEmits<{ move: [value: number]; source: [choice: ManualSourceChoice] }>()
+const props = withDefaults(defineProps<{
+  strip: ManualStrip; value: number; source: ManualSourceChoice; disabled: boolean
+  locked: boolean // settings under the fader belong to Manual
+  auto?: boolean // undefined: the show cannot drive this channel
+  keys: boolean; note?: number; waiting: boolean
+}>(), { auto: undefined })
+const emit = defineEmits<{ move: [value: number]; source: [choice: ManualSourceChoice]; auto: [on: boolean]; learn: []; unbind: [] }>()
 const copy = useManualConsoleStrings()
 const sourceIcons: Record<ManualSourceChoice, string> = {
   manual: 'sliders2-vertical', level: 'volume-up', bass: 'speaker', mid: 'mic', high: 'music-note', hit: 'lightning-charge',
@@ -76,8 +95,19 @@ const menu = ref<InstanceType<typeof UIContextMenu> | null>(null)
 const items = computed(() => (['manual', ...manualAudioSources] as const).map(id => ({
   label: copy.value.sources[id], icon: id === props.source ? 'check' : sourceIcons[id], action: () => emit('source', id),
 })))
-function openMenu(event: MouseEvent) {
+const keyMenu = ref<InstanceType<typeof UIContextMenu> | null>(null)
+const keyHint = computed(() => props.waiting ? copy.value.keyWait
+  : props.note === undefined ? copy.value.key : copy.value.keyBound.replace('{note}', noteName(props.note)))
+const keyItems = computed(() => [
+  { label: copy.value.keyChange, icon: 'music-note-list', action: () => emit('learn') },
+  { label: copy.value.keyDrop, icon: 'trash', action: () => emit('unbind') },
+])
+function onKey(event: MouseEvent) {
+  if (props.note === undefined || props.waiting) emit('learn')
+  else openMenu(event, keyMenu.value)
+}
+function openMenu(event: MouseEvent, menu: InstanceType<typeof UIContextMenu> | null) {
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  menu.value?.show(box.left, box.bottom + 4)
+  menu?.show(box.left, box.bottom + 4)
 }
 </script>

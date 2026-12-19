@@ -88,6 +88,7 @@ import { useShowStore } from './stores/show'
 import { fixtureManualKey } from './services/manualControl'
 import { lightLooksCopy } from './i18n/lightLooks'
 import { useStudioFixtureManual } from './services/studioFixtureManual'
+import { midiKeysKey, useMidiKeys } from './services/midiKeys'
 import { rawFadersKey } from './services/rawFaders'
 import { scopedManualSourceKey } from './services/scopedManualSource'
 import { useAppearanceStore, type LangId } from './stores/appearance'
@@ -102,6 +103,7 @@ const manual = useStudioFixtureManual(show)
 provide(fixtureManualKey, manual)
 provide(scopedManualSourceKey, manual.sources)
 provide(rawFadersKey, manual.raw)
+provide(midiKeysKey, useMidiKeys(show, manual, manual.raw))
 
 const PANEL_IDS: PanelId[] = ['engineos', 'overview', 'console', 'fixtures', 'looks', 'audio', 'monitor', 'manualfixtures', 'ny27']
 

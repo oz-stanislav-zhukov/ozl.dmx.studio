@@ -48,6 +48,8 @@ export interface ManualFixtureState {
   transitioning?: boolean
   channelCaps?: number[] // top byte of every channel; present when direct faders are supported
   channelsHeld?: number[]
+  channelsAuto?: number[] // the show can drive these one by one inside Manual
+  channelsFollow?: number[]
   reviewedPanels?: PanelReport
   panelMotion?: boolean
   fields: Partial<Record<ManualParameter, ManualRange>>

@@ -19,6 +19,9 @@ func (f *Feature) renderFixtureManual(fx map[string]any, frame []byte, now float
 		delete(f.manual.leases, key)
 		return
 	}
+	if len(m.follow) != 0 {
+		m.show = append(m.show[:0], frame[key.Address-1:key.Address-1+len(f.customProfiles[key.Profile])]...)
+	}
 	if !m.releasing && now >= m.until {
 		m.release(now)
 	}
@@ -120,7 +123,7 @@ func (f *Feature) renderFixtureManual(fx map[string]any, frame []byte, now float
 			// Discard any destination computed behind a manual lease.
 			p.bek = bekCircuits{}
 			p.spider = spiderPoseState{}
-			p.manualReturn = .7
+			p.manualReturn, p.recall = .7, true
 		}
 		f.perf.pos[positionKey] = p
 	} else if motorPending {

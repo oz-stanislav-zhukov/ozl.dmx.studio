@@ -15,7 +15,7 @@ export type FixtureManualWireCommand = {
   fixture: Triplet
   leaseToken?: string
   values?: ManualValues
-  channels?: Record<string, number | null>
+  channels?: Record<string, number | null | 'auto'>
   axisStep?: ManualAxisStep
   axisDrive?: 'fixture'
   deviceTarget?: { from: number }
@@ -161,6 +161,8 @@ export function readFixtureManualStatus(raw: unknown, connected: boolean,
         channelCaps: report?.rawChannels === 1 && Array.isArray(row.channelCaps) && row.channelCaps.every(v => integer(v, 0, 255))
           ? row.channelCaps : undefined,
         channelsHeld: ownedHere && Array.isArray(row.channelsHeld) ? row.channelsHeld.filter(v => integer(v, 1, 512)) : undefined,
+        channelsAuto: report?.channelAuto === 1 && Array.isArray(row.channelsAuto) ? row.channelsAuto.filter(v => integer(v, 1, 512)) : undefined,
+        channelsFollow: ownedHere && Array.isArray(row.channelsFollow) ? row.channelsFollow.filter(v => integer(v, 1, 512)) : undefined,
         target, fields, transitioning, panelMotion, devicePosition, directHead,
         autoHead: auto && live ? { eligible: auto.eligible === true, enabled: auto.enabled === true } : undefined,
         reviewedPanels: report?.reviewedPanelAxes === 1 && fixture.profile === 'BEKBOES DW-8BLL 18CH' &&

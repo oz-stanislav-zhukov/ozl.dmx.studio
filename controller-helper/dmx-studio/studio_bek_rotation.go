@@ -121,14 +121,16 @@ func (f *Feature) renderBekRotation(fr *showFrame, fx map[string]any, frame []by
 	p := f.perf.pos[showKey(fx)]
 	rotation := &p.bek.rotation
 	_, held := f.manual.heldHeads[key]
-	enabled := f.Running && (fr.fresh || fr.drift > 0) && !held && f.manual.leases[key] == nil && f.manual.autoHeads[key] == nil && p.manualReturn <= 0
+	lease := f.manual.leases[key]
+	live := f.Running && (fr.fresh || fr.drift > 0) && p.manualReturn <= 0
+	whole := !held && lease == nil && f.manual.autoHeads[key] == nil
 	channels := f.customProfiles[panelProfile]
 	for i, offset := range [...]int{2, 4, 5} {
 		value := 0
 		if i != 0 {
 			value = bekStationaryPanel(fx, i-1)
 		}
-		if enabled && channels[offset].Max == 255 {
+		if live && (whole || lease != nil && lease.follow[offset]) && channels[offset].Max == 255 {
 			value = rotation.speed[i].tick(fr, i)
 		} else {
 			rotation.speed[i] = bekSpeed{}
