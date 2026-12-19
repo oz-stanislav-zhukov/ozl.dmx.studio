@@ -156,6 +156,30 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 		if current == center && a.rng.Uint64()&1 == 1 {
 			sign = -1
 		}
+		// The two legs share the event but latch it only when their own
+		// travel is due. Mix parallel sweeps, crossings and one short reply.
+		if !bek && !soft && fr.style == "energetic" && fr.cue.section == "drop" && r.ready {
+			side := 1.
+			if r.event&(1<<21) != 0 {
+				side = -1
+			}
+			switch (r.event >> 17) & 3 {
+			case 0, 1:
+				if id%2 == 1 && r.event&(1<<17) != 0 {
+					side = -side
+				}
+				if side != math.Copysign(1, current-center) || math.Abs(current-center) < .4*reach {
+					sign = side
+				} else {
+					spread *= .37
+					sign = side
+				}
+			case 2:
+				if uint64(id%2) == (r.event>>22)&1 {
+					spread *= .45
+				}
+			}
+		}
 		if id%6 >= 2 && fr.style == "energetic" {
 			// Use the full position domain. A heavy kick favours longer throws,
 			// while softer changes can pick a new angle on the same side.
@@ -173,6 +197,9 @@ func (a *liveAxis) move(fr *showFrame, id int, current, center, reach float64) f
 			}
 		}
 		a.target = center + sign*reach*spread
+		if !bek && !soft && math.Abs(a.target-current) < .35*reach {
+			a.target = center + math.Copysign(.83*reach, center-current)
+		}
 		if bek {
 			a.target = math.Round(a.target)
 			a.travel = bekTravelSeconds(current, a.target)

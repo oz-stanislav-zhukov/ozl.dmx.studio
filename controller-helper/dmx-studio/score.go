@@ -268,6 +268,13 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 	if punch > 0 {
 		level = studioLEDPunchLift(level, strength, punch)
 	}
+	if family == scoreHead && fr.spiderDrive.darkBEK && ledAccent && fr.studio {
+		// Only the ordinary RGBW emitters and their master. No motor,
+		// dedicated yellow, laser or macro channel is part of this cut.
+		out["dimmer"], out["intensity"] = 0, 0
+		out["red"], out["green"], out["blue"], out["white"] = 0, 0, 0, 0
+		return
+	}
 	if fr.spiderDrive.active && fr.cue.section == "drop" && fr.style == "energetic" && fr.studio {
 		// The two banks share one clock. Keep the Spider master open so its
 		// individual emitters carry the pattern. Chop BEK via its dimmer only.
@@ -300,7 +307,7 @@ func (fr *showFrame) scoreLight(c map[string]any, out map[string]int, family, ba
 			} else if fr.spiderDrive.active {
 				// Beat strobe from ordinary LED dimmers only; the score's
 				// pattern still shapes which LEDs read brighter.
-				level = 255 * fr.spiderDrive.led(i)
+				level = math.Round(255 * fr.spiderDrive.led(i))
 			} else if fr.look.section != "" {
 				level = 255 * (.22 + .56*fr.response.leds[i] + .17*pulse*strength)
 				if punch > 0 && i%4 == fr.ledPunch.pair {

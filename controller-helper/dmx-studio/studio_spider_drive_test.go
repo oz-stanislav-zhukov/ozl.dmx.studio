@@ -140,3 +140,26 @@ func TestStudioBassOverridesSoftOverview(t *testing.T) {
 		t.Fail()
 	}
 }
+
+func TestSpiderLegFigures(t *testing.T) {
+	for n, row := range spiderFigures {
+		var s spiderDriveState
+		s.cancel()
+		for i, want := range row {
+			r := liveResponse{ready: true, attack: true, event: uint64(n)}
+			for j := 0; j < 6; j++ {
+				cue := s.tick(1/frameRate, true, "drop", r)
+				if j == 0 && cue.mask != want {
+					t.Fatalf("figure %d step %d: %08b", n, i, cue.mask)
+				}
+				for k := 0; k < 8; k++ {
+					value := int(math.Round(cue.led(k) * 255))
+					if want&(1<<k) == 0 && value != 0 || j == 0 && want&(1<<k) != 0 && (value < 50 || value > 255) {
+						t.Fatalf("figure %d LED %d: %d", n, k, value)
+					}
+				}
+				r.attack = false
+			}
+		}
+	}
+}

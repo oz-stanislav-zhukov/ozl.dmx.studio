@@ -157,6 +157,12 @@ func TestStudioLEDPunchRenderKeepsExactProtectedBytes(t *testing.T) {
 					drove++
 				}
 				for j := range a {
+					if on.perf.spiderDrive.cut && on.perf.spiderDrive.section == "drop" && b[21] == 0 && j >= 23 && j <= 26 {
+						if b[j] != 0 {
+							t.Fatal("RGBW leaked during cut", i, j)
+						}
+						continue
+					}
 					if !ledPunchTraceOrdinary(j+1) && a[j] != b[j] {
 						t.Fatalf("t=%d: non-ordinary A%03d changed %d → %d", i, j+1, a[j], b[j])
 					}
@@ -170,7 +176,7 @@ func TestStudioLEDPunchRenderKeepsExactProtectedBytes(t *testing.T) {
 					}
 				}
 				if on.perf.spiderDrive.section == "drop" {
-					if b[2] < 200 || b[21] < 20 {
+					if b[2] < 200 || b[21] < 20 && !(b[21] == 0 && on.perf.spiderDrive.cut) {
 						t.Fatalf("drop master outside limits: %d %d", b[2], b[21])
 					}
 					continue

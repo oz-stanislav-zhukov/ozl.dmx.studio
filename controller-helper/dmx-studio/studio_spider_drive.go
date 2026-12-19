@@ -2,23 +2,89 @@ package dmxstudio
 
 import "math"
 
-// Peak envelope above a continuous bed of ordinary LED light.
 const spiderDriveGap = .14
 
+// Low nibble = first leg, high nibble = second. Bit zero is LED 1.
+// Advance on attacks only. Finish short figures before choosing another.
+var spiderFigures = [...][]uint8{
+	{0xc3, 0x3c}, // 1100/0011, then 0011/1100
+	{0x11, 0x22, 0x44, 0x88},
+	{0x81, 0x42, 0x24, 0x18},
+	{0x55, 0xaa},
+	{0xa5, 0x5a},
+	{0x99, 0x66},
+	{0x0f, 0xf0},
+	{0x33, 0x66, 0xcc},
+	{0x01, 0x20, 0x04, 0x80},
+	{0xff},
+}
+
 type spiderDriveCue struct {
-	active bool
-	level  float64 // graded peak while a flash is on, then a very short tail
-	floor  float64
-	mask   uint8 // LEDs taking the flash; the others keep the bed
+	active, darkBEK bool
+	level           float64
+	mask            uint8
+	brightness      [8]byte
 }
 
 type spiderDriveState struct {
-	section   string
-	age, peak float64
-	mask      uint8
+	section          string
+	age, peak, width float64
+	mask             uint8
+	brightness       [8]byte
+	figure, step     int
+	reverse, cut     bool
+	remaining        int
 }
 
-func (s *spiderDriveState) cancel() { *s = spiderDriveState{age: math.Inf(1)} }
+func (s *spiderDriveState) cancel() { *s = spiderDriveState{age: math.Inf(1), figure: -1} }
+
+func (s *spiderDriveState) accent(r liveResponse) {
+	s.mask = r.mask
+	if r.ready {
+		if s.figure < 0 || s.step == len(spiderFigures[s.figure]) {
+			next := int(r.event % uint64(len(spiderFigures)+1))
+			if next == s.figure {
+				next = (next + 1) % len(spiderFigures)
+			}
+			s.figure, s.step, s.reverse = next, 0, r.event&(1<<15) != 0
+			if next == len(spiderFigures) {
+				s.figure = -1
+			} // free spectral mask
+		}
+		if s.figure >= 0 {
+			row := spiderFigures[s.figure]
+			i := s.step
+			if s.reverse {
+				i = len(row) - 1 - i
+			}
+			s.mask = row[i]
+			s.step++
+		}
+	}
+	s.brightness = [8]byte{}
+	lead := -1
+	for i, v := range r.leds {
+		if s.mask&(1<<i) == 0 {
+			continue
+		}
+		if lead < 0 || v > r.leds[lead] {
+			lead = i
+		}
+		weight := float64(byte(r.event>>(8*i))) / 255
+		s.brightness[i] = byte(50 + math.Round(205*unit(.72*weight+.28*v)))
+	}
+	if lead >= 0 {
+		s.brightness[lead] = 255
+	}
+	s.width = .075 + .07*float64(byte(r.event>>24))/255
+	if s.section == "drop" && r.ready {
+		if s.remaining == 0 {
+			s.cut = !s.cut
+			s.remaining = 2 + int((r.event>>41)%4)
+		}
+		s.remaining--
+	}
+}
 
 // No metronome fill. A missing kick is a real gap in the music.
 func (s *spiderDriveState) tick(dt float64, on bool, section string, r liveResponse) spiderDriveCue {
@@ -32,25 +98,28 @@ func (s *spiderDriveState) tick(dt float64, on bool, section string, r liveRespo
 	}
 	s.age += math.Max(0, math.Min(dt, .1))
 	if r.attack && s.age >= spiderDriveGap {
-		s.age, s.mask, s.peak = 0, r.mask, 1
+		s.age, s.peak = 0, 1
+		s.accent(r)
 		if section == "build" {
 			s.peak = .45 + .55*unit(r.flux*6+r.air)
 		}
 	}
+	cue := spiderDriveCue{active: true, mask: s.mask, brightness: s.brightness}
 	if section == "drop" {
-		level := 0.
-		if s.age < .095 {
-			level = s.peak
+		if s.age < s.width {
+			cue.level = s.peak
 		}
-		return spiderDriveCue{active: true, level: level, mask: s.mask, floor: .035}
+		cue.darkBEK = s.cut && cue.level == 0
+	} else {
+		cue.level = s.peak * math.Exp(-s.age/.085)
 	}
-	return spiderDriveCue{active: true, level: s.peak * math.Exp(-s.age/.085), mask: s.mask, floor: .28}
+	return cue
 }
 
-// For LED i of the Spider bank: masked accents over a steady bed.
 func (cue spiderDriveCue) led(i int) float64 {
-	if cue.mask&(1<<uint(i%8)) != 0 {
-		return cue.floor + (1-cue.floor)*cue.level
+	v := cue.brightness[i]
+	if v == 0 || cue.level < .035 {
+		return 0
 	}
-	return cue.floor
+	return math.Round(50+float64(v-50)*cue.level) / 255
 }

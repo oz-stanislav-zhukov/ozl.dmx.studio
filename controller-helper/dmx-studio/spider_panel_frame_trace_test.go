@@ -239,8 +239,21 @@ func TestEnergeticBassFinalBytes(t *testing.T) {
 			t.Fatal("vocal", i, frame[:33])
 		}
 	}
-	yellow := 0
+	yellow, cuts, bed := 0, 0, 0
 	for _, frame := range frames {
+		if frame[21] == 0 {
+			cuts++
+			if frame[23]|frame[24]|frame[25]|frame[26] != 0 {
+				t.Fatal("RGBW not black")
+			}
+		} else if frame[21] < 50 {
+			bed++
+		}
+		for _, v := range frame[4:12] {
+			if v > 0 && v < 50 {
+				t.Fatal("dim Spider pixel", v)
+			}
+		}
 		if frame[31] == 201 {
 			yellow++
 		} else if frame[31] != 0 {
@@ -250,7 +263,10 @@ func TestEnergeticBassFinalBytes(t *testing.T) {
 	if yellow < 65 || yellow > 110 {
 		t.Fatal("yellow duty", yellow)
 	}
-	t.Log("A032 yellow frames", yellow)
+	t.Log("A032 yellow frames", yellow, "BEK cuts", cuts, "bed", bed)
+	if cuts == 0 || bed == 0 {
+		t.Fatal("missing BEK contrast")
+	}
 	lo, hi, _ := minMax(frames, 0)
 	dark, bright, _ := minMax(frames, 4)
 	t.Logf("Spider pan %d..%d LED %d..%d BEK peak/rest frames %d/%d laser R/G %d/%d", lo, hi, dark, bright, peaks, rests, red, green)
