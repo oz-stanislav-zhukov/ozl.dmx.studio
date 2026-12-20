@@ -91,7 +91,7 @@ function matchingRows(rows, query) {
 }
 
 function catalog({parent,session,WebContentsView,profile,allowed,destination,getBridgeInfo,openLink,library,access}) {
-  const drops = require('./music-drop.cjs').transfers({session,parent,consoleURL,request})
+  const drops = require('./music-drop.cjs').transfers({session,parent,consoleURL,request,backup:library?.backup})
   const listed = new Map()
   const current = new Map(), tickets = new Map(), pending = new Map()
   function stop(id) {

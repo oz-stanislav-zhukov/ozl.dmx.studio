@@ -69,3 +69,32 @@ test('the access code is sealed, stays with its console and a refused one is not
   assert.equal(await access.signIn(base, session, 'deck'), false)
   assert.equal(sent.length, count + 1)
 })
+
+test('pre-upload backups stay separate by library and reject broken copies', async t => {
+  const { backupLibrary } = require('../numark-library.cjs')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ozl-drop-'))
+  const file = path.join(dir, 'm.db')
+  const db = new DatabaseSync(file)
+  t.after(() => { db.close(); fs.rmSync(dir, { recursive: true }) })
+  db.exec(`CREATE TABLE Information(uuid TEXT);
+    INSERT INTO Information VALUES ('11111111-1111-1111-1111-111111111111');
+    CREATE TABLE Track(id INTEGER PRIMARY KEY);
+    CREATE TABLE Playlist(id INTEGER PRIMARY KEY)`)
+  const save = () => backupLibrary(dir, async (known, drive) => {
+    assert.equal(known, '')
+    assert.equal(drive, 'USB')
+    return { data: gzipSync(fs.readFileSync(file)) }
+  }, 'USB')
+  const copies = () => fs.readdirSync(path.join(dir, 'Engine Backups'))
+  await save()
+  await save()
+  assert.equal(copies().length, 1)
+  for (let i = 1; i <= 4; i++) { db.exec('INSERT INTO Track DEFAULT VALUES'); await save() }
+  assert.equal(copies().length, 3)
+  db.exec("UPDATE Information SET uuid='22222222-2222-2222-2222-222222222222'")
+  await save()
+  const before = copies()
+  assert.equal(before.length, 4)
+  await assert.rejects(backupLibrary(dir, async () => ({ data: gzipSync('invalid') }), 'USB'))
+  assert.deepEqual(copies(), before)
+})

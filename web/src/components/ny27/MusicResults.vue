@@ -168,7 +168,7 @@ function label(hit:Hit) {
   if(job.reason==='analysisFailed') return copy.value.analysisFailed
   if(job.reason==='login') return copy.value.connect
   if(job.reason==='playlist'||job.reason==='host') return copy.value.stream+' · '+copy.value.retry
-  if(job.reason && ['ffmpeg','protected','incomplete','stream','ambiguous','size','format','expired','drive'].includes(job.reason))
+  if(job.reason && ['backup','ffmpeg','protected','incomplete','stream','ambiguous','size','format','expired','drive'].includes(job.reason))
     return copy.value[job.reason as keyof typeof copy.value]+' · '+copy.value.retry
   const status = copy.value[job.state as keyof typeof copy.value] || copy.value.unknown
   return status + (job.progress>0 && job.progress<1 ? ' · '+Math.round(job.progress*100)+'%' : '')

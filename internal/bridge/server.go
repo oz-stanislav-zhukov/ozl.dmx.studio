@@ -89,7 +89,20 @@ func New(c Config) http.Handler {
 				http.Error(w, "library unavailable", 503)
 				return
 			}
-			stamp, data, err := c.Library(r.Context(), r.URL.Query().Get("known"))
+			read := c.Library
+			if drive := r.URL.Query().Get("drive"); drive != "" {
+				conn, ok := c.Connection.(interface {
+					LibraryOnDrive(context.Context, string, string) (string, []byte, error)
+				})
+				if !ok {
+					http.Error(w, "drive unavailable", 503)
+					return
+				}
+				read = func(ctx context.Context, known string) (string, []byte, error) {
+					return conn.LibraryOnDrive(ctx, known, drive)
+				}
+			}
+			stamp, data, err := read(r.Context(), r.URL.Query().Get("known"))
 			if err != nil {
 				http.Error(w, err.Error(), 502)
 				return

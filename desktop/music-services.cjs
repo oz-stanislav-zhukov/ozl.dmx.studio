@@ -113,7 +113,8 @@ function registerMusic(parent, origin, bridge) {
     return access
   }
   const catalog = require('./music-catalog.cjs').catalog({
-    library: { find(queries) {
+    library: { backup: drive => require('./numark-library.cjs').backupLibrary(profileDirectory(), loadLibrary(() => origin), drive),
+      find(queries) {
       library ??= createNumarkLibrary({ directory: profileDirectory(), load: loadLibrary(() => origin) })
       return library.find(queries)
     } },

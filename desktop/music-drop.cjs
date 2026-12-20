@@ -35,7 +35,7 @@ async function download(url,progress) {
   }
   return Buffer.concat(chunks)
 }
-function transfers({session,consoleURL,request,load=download}) {
+function transfers({session,consoleURL,request,backup,load=download}) {
   const entries=new Map()
   function register(row,url,resolve) {
     const ticket=randomUUID()
@@ -99,6 +99,9 @@ function transfers({session,consoleURL,request,load=download}) {
     const file=name+' '+randomUUID().slice(0,12)+ext
     const form=new FormData()
     form.append('file',new Blob([data]),file)
+    if(backup) {
+      try { await backup(drive) } catch { throw Error('backup') }
+    }
     const current=await consoleURL()
     if(current.origin!==base.origin || !(await drives(base)).some(d=>d.name===target.name && d.path===target.path && d.total===target.total)) throw Error('target')
     e.status={state:'uploading',progress:0}

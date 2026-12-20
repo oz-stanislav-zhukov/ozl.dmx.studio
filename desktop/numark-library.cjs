@@ -65,12 +65,43 @@ function createNumarkLibrary({ directory, load, read = readTracks, now = Date.no
   return { find }
 }
 
-const loadLibrary = getOrigin => async known => {
-  const response = await fetch(getOrigin() + '/api/library?known=' + encodeURIComponent(known),
+const loadLibrary = getOrigin => async (known,drive="") => {
+  const response = await fetch(getOrigin() + '/api/library?known=' + encodeURIComponent(known) + '&drive=' + encodeURIComponent(drive),
     { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(40_000) })
   if (!response.ok) throw Error('library')
   const stamp = response.headers.get('x-library-stamp') || ''
   return response.status === 204 ? { stamp } : { stamp, data: Buffer.from(await response.arrayBuffer()) }
 }
 
-module.exports = { createNumarkLibrary, loadLibrary, readTracks, fold }
+// A replacement library gets its own UUID and cannot evict the previous one.
+async function backupLibrary(directory, load, drive) {
+  const { DatabaseSync } = require('node:sqlite')
+  const { createHash, randomUUID } = require('node:crypto')
+  const folder = path.join(directory, 'Engine Backups')
+  await fs.mkdir(folder, { recursive: true, mode: 0o700 })
+  const { data } = await load('', drive)
+  const raw = gunzipSync(data, { maxOutputLength: 256 * 1024 * 1024 })
+  const temp = path.join(folder, randomUUID() + '.tmp')
+  const digest = createHash('sha256').update(raw).digest('hex')
+  try {
+    await fs.writeFile(temp, raw, { flag: 'wx', mode: 0o600, flush: true })
+    const db = new DatabaseSync(temp, { readOnly: true })
+    let id
+    try {
+      db.exec('PRAGMA trusted_schema=OFF')
+      if (db.prepare('PRAGMA quick_check(1)').get().quick_check !== 'ok') throw Error('backup')
+      id = db.prepare('SELECT uuid FROM Information').get()?.uuid
+      if (!/^[a-f0-9-]{36}$/i.test(id)) throw Error('backup')
+      db.prepare('SELECT id FROM Track LIMIT 1').get()
+      db.prepare('SELECT id FROM Playlist LIMIT 1').get()
+    } finally { db.close() }
+    const name = id + '_' + digest + '.db'
+    const files = (await fs.readdir(folder)).filter(f => f.startsWith(id + '_') && /^[a-f0-9-]{36}_[a-f0-9]{64}\.db$/i.test(f))
+    if (files.includes(name)) return
+    await fs.rename(temp, path.join(folder, name))
+    const older = await Promise.all(files.map(async f => ({ f, time: (await fs.stat(path.join(folder, f))).mtimeMs })))
+    for (const { f } of older.sort((a,b) => b.time-a.time).slice(2)) await fs.unlink(path.join(folder, f))
+  } finally { await fs.rm(temp, { force: true }) }
+}
+
+module.exports = { backupLibrary, createNumarkLibrary, loadLibrary, readTracks, fold }
