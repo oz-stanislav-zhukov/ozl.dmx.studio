@@ -407,10 +407,14 @@
 }
 .eos__meta-slip[data-slip="unknown"] { opacity: .55; border-style: dashed; }
 // Blinks with the end warning's pace; the redder, the further from the master.
-.eos__meta-bpm--clash { animation: eos-bpm-clash .5s ease-in-out infinite alternate; }
+.eos__meta-bpm--clash { animation: eos-bpm-clash .5s ease-in-out infinite; }
 @keyframes eos-bpm-clash {
-  from { color: #eef0f4; }
-  to { color: color-mix(in srgb, #ff3b3f calc(var(--clash) * 100%), #eef0f4); }
+  0%, 100% { color: #eef0f4; opacity: 1; text-shadow: none; }
+  50% {
+    color: color-mix(in srgb, #ff3b3f calc(35% + var(--clash) * 65%), #eef0f4);
+    opacity: .4;
+    text-shadow: 0 0 10px color-mix(in srgb, #ff3b3f calc(var(--clash) * 90%), transparent);
+  }
 }
 [data-ui-motion='reduced'] .eos__meta-bpm--clash { animation: none; color: color-mix(in srgb, #ff3b3f calc(var(--clash) * 70%), #eef0f4); }
 .eos__end-flash { fill: #ff241c; animation: eos-end .5s linear infinite; } // the owner wants it quicker and softer than the console
