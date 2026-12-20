@@ -20,6 +20,15 @@ test('a frame carries only what the panel draws', () => {
   assert.deepEqual(panelFrame(null).decks, [])
 })
 
+test('hot cues, loops and stems keep positions, numbers and colours only', () => {
+  const marks = [{ kind: 'cue', slot: 1, ms: 38.4, color: '#F4D338', path: 'x' }, { kind: 'saved', slot: 3, ms: 100, endMs: 900, color: 'red' },
+    { kind: 'bad', slot: 1, ms: 1 }, { kind: 'cue', slot: 9, ms: 1 }, { kind: 'active', slot: 0, ms: -5 }]
+  const deck = { ...status.deckPresentationV1.decks[0], marks, stems: { available: true, channels: [{ on: true, color: '#54E5ED', x: 1 }, { on: 'yes' }] } }
+  const [row] = panelFrame({ ...status, deckPresentationV1: { decks: [deck] } }).deckPresentationV1.decks
+  assert.deepEqual(row.marks, [{ kind: 'cue', slot: 1, ms: 38, color: '#F4D338' }, { kind: 'saved', slot: 3, ms: 100, endMs: 900 }])
+  assert.deepEqual(row.stems, { available: true, channels: [{ on: true, color: '#54E5ED' }, { on: null }] })
+})
+
 test('analysis and pictures go out only while somebody watches', async () => {
   const asked = [], sent = []
   let watching = 0

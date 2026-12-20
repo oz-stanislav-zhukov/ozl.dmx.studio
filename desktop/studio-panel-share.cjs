@@ -20,12 +20,31 @@ function publicText(value, max) {
   return (path ? text.split(/[\\/]/).at(-1) : text).slice(0, max)
 }
 
+// Hot cues and loops of a track, and its stems: positions, numbers and colours only.
+const colour = value => typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value) ? value : undefined
+const time = value => Number.isFinite(value) && value >= 0 && value <= 86_400_000 ? Math.round(value) : null
+function marks(list) {
+  if (!Array.isArray(list)) return undefined
+  return list.slice(0, 17).flatMap(row => {
+    const ms = time(row?.ms), end = time(row?.endMs ?? row?.ms)
+    if (!['cue', 'saved', 'active'].includes(row?.kind) || !Number.isInteger(row.slot) || row.slot < 0 || row.slot > 8 || ms === null || end === null) return []
+    return [{ kind: row.kind, slot: row.slot, ms, ...(end !== ms ? { endMs: end } : {}), ...(colour(row.color) ? { color: row.color } : {}) }]
+  })
+}
+function stems(value) {
+  if (typeof value?.available !== 'boolean') return undefined
+  const channels = Array.isArray(value.channels) ? value.channels.slice(0, 4).map(row => ({
+    on: typeof row?.on === 'boolean' ? row.on : null, ...(colour(row?.color) ? { color: row.color } : {}) })) : []
+  return { available: value.available, channels }
+}
+
 // Only what the panel draws. No addresses, other devices or DMX data.
 function panelFrame(status, ageMs = 0) {
   const decks = Array.isArray(status?.decks) ? status.decks.filter(own).slice(0, 4).map(row => pick(row, deckFields)) : []
   const wire = status?.deckPresentationV1
   const tracks = Array.isArray(wire?.decks) ? wire.decks.filter(row => own(row) && generation.test(row.generation)).slice(0, 2)
-    .map(row => ({ ...pick(row, trackFields), title: publicText(row.title, 200), artist: publicText(row.artist, 160) })) : []
+    .map(row => ({ ...pick(row, trackFields), title: publicText(row.title, 200), artist: publicText(row.artist, 160),
+      marks: marks(row.marks), stems: stems(row.stems) })) : []
   const mixer = status?.engine?.deckMixer
   return {
     ageMs, decks, decksAgeMs: status?.decksAgeMs, deckError: status?.deckError ? 'error' : '', capabilities: { deckTelemetry: 1 },
