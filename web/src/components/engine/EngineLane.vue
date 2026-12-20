@@ -50,16 +50,16 @@ const props = defineProps<{
 const emit = defineEmits<{ seek: [ms: number, done: boolean] }>()
 const motion = new LaneMotion()
 watch(() => props.deck, deck => motion.read(deck, performance.now()), { immediate: true, flush: 'sync' })
-let drag: { x: number; ms: number; width: number; moved: boolean } | null = null
+let drag: { x: number; ms: number; clicked: number; width: number; moved: boolean } | null = null
 function laneMs(): number { return SPAN * (props.deck.msPerBeat ?? 0) }
 function down(e: PointerEvent) {
   if (!props.interactive || !zoomed.value || e.button !== 0 || (props.previewMs ?? motion.ms) === null) return
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  drag = { x: e.clientX, ms: (props.previewMs ?? motion.ms)!, width: Math.max(1, r.width), moved: false }
-  // A click jumps to the clicked point; it centres under the playhead.
-  const clicked = drag.ms + ((e.clientX - r.left) / drag.width - .5) * laneMs()
-  drag.ms = Math.max(0, clicked)
+  const ms = (props.previewMs ?? motion.ms)!, width = Math.max(1, r.width)
+  // A drag goes on from where the deck stands; only a plain click jumps to
+  // the clicked point, which then comes under the playhead.
+  drag = { x: e.clientX, ms, width, moved: false, clicked: Math.max(0, ms + ((e.clientX - r.left) / width - .5) * laneMs()) }
 }
 function move(e: PointerEvent) {
   if (!drag) return
@@ -71,8 +71,7 @@ function move(e: PointerEvent) {
 }
 function up(e: PointerEvent) {
   if (!drag) return
-  const dx = drag.moved ? e.clientX - drag.x : 0
-  emit('seek', Math.max(0, drag.ms - dx / drag.width * laneMs()), true)
+  emit('seek', drag.moved ? Math.max(0, drag.ms - (e.clientX - drag.x) / drag.width * laneMs()) : drag.clicked, true)
   drag = null
 }
 // Detailed mode: say where the PC is with the mp3 (download n%, analyze n%).
