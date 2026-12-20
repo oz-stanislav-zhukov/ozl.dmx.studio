@@ -241,6 +241,10 @@ func frontCover(r io.Reader) (string, []byte) {
 // EXIF, labels and paths. Never stream the full file or the whole tag.
 func embeddedArtwork(r io.Reader) []byte {
 	mime, data := frontCover(r)
+	return thumbnail(mime, data)
+}
+
+func thumbnail(mime string, data []byte) []byte {
 	if len(data) == 0 {
 		return nil
 	}

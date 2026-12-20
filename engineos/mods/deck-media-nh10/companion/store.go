@@ -19,20 +19,20 @@ import (
 const freshFor = 2800 * time.Millisecond
 
 type sample struct {
-	Version        int     `json:"version"`
-	Deck           int     `json:"deck"`
-	State          string  `json:"state"`
-	ObservedAt     int64   `json:"observedAt"`
-	Title          string  `json:"title"`
-	Artist         string  `json:"artist"`
-	Key            string  `json:"key"`
-	DeckColor      deckRGB `json:"deckColor,omitempty"`
-	Duration       float64 `json:"durationMs"`
-	MediaRef       string  `json:"mediaRef"`
-	LocalTrackURI  string  `json:"localTrackUri"`
-	LocalNetworkID string  `json:"localNetworkId,omitempty"`
-	DeckUniversalID string `json:"deckUniversalId,omitempty"`
-	DeckLibraryURI string `json:"deckLibraryUri,omitempty"`
+	Version         int     `json:"version"`
+	Deck            int     `json:"deck"`
+	State           string  `json:"state"`
+	ObservedAt      int64   `json:"observedAt"`
+	Title           string  `json:"title"`
+	Artist          string  `json:"artist"`
+	Key             string  `json:"key"`
+	DeckColor       deckRGB `json:"deckColor,omitempty"`
+	Duration        float64 `json:"durationMs"`
+	MediaRef        string  `json:"mediaRef"`
+	LocalTrackURI   string  `json:"localTrackUri"`
+	LocalNetworkID  string  `json:"localNetworkId,omitempty"`
+	DeckUniversalID string  `json:"deckUniversalId,omitempty"`
+	DeckLibraryURI  string  `json:"deckLibraryUri,omitempty"`
 }
 
 type deckMedia struct {
@@ -52,13 +52,14 @@ type deckMedia struct {
 type row struct {
 	deckMedia
 	id                                                     [32]byte
+	apple, hasRef                                          bool
 	received, firstSeen                                    time.Time
 	art                                                    []byte
 	wave                                                   waveState
 	eligible, queued, attempted                            bool
 	networkMediaRef, networkOwnerMatches, localURIRecorded bool
 	networkPathHasPercent, networkPathHasEscape            bool
-	universalIDPresent, resolverReturned, resolverPinned bool
+	universalIDPresent, resolverReturned, resolverPinned   bool
 }
 
 type coverJob struct {
@@ -144,6 +145,7 @@ func (s *store) ingest(v sample, now time.Time) (map[string]any, error) {
 			Generation: hex.EncodeToString(gen[:]), Deck: v.Deck, SourceID: "local:" + strconv.Itoa(v.Deck),
 		}}
 	}
+	r.apple, r.hasRef = strings.HasPrefix(ref, "streaming://AppleMusic/"), ref != ""
 	r.received = now
 	r.Title, r.Artist, r.Key, r.Duration = title, artist, key, duration
 	r.DeckColor = v.DeckColor // a missing value clears the previous heartbeat immediately
@@ -164,7 +166,7 @@ func (s *store) ingest(v sample, now time.Time) (map[string]any, error) {
 	track := nativewave.LocalTrack{
 		MediaRef: ref, TrackURI: local, DurationMS: duration,
 		OwnNetworkID: bounded(v.LocalNetworkID, 80),
-		UniversalID: v.DeckUniversalID, LibraryURI: v.DeckLibraryURI,
+		UniversalID:  v.DeckUniversalID, LibraryURI: v.DeckLibraryURI,
 	}
 	r.universalIDPresent, r.resolverReturned, r.resolverPinned = nativewave.LibraryPinStatus(track)
 	r.networkMediaRef = strings.HasPrefix(ref, "net://")
@@ -183,6 +185,7 @@ func (s *store) status(now time.Time) []deckMedia {
 		r := &s.decks[i]
 		if fresh(r, now) {
 			v := r.deckMedia
+			v.Artwork = v.Artwork || len(r.wave.cover) > 0
 			v.AgeMS = now.Sub(r.received).Milliseconds()
 			out = append(out, v)
 		}
@@ -197,8 +200,13 @@ func (s *store) image(deck int, rev string, now time.Time) []byte {
 		return nil
 	}
 	r := &s.decks[deck-1]
-	if fresh(r, now) && rev == r.Generation && r.eligible {
-		return r.art
+	if fresh(r, now) && rev == r.Generation {
+		if len(r.wave.cover) > 0 {
+			return r.wave.cover
+		}
+		if r.eligible {
+			return r.art
+		}
 	}
 	return nil
 }
@@ -246,7 +254,7 @@ func (s *store) diagnostics(now time.Time) []map[string]any {
 		r := &s.decks[i]
 		if fresh(r, now) {
 			details := map[string]any{"deck": r.Deck, "localArtworkEligible": r.eligible,
-				"attempted": r.attempted, "artworkReady": r.Artwork, "ageMs": now.Sub(r.received).Milliseconds(),
+				"attempted": r.attempted, "artworkReady": r.Artwork || len(r.wave.cover) > 0, "mediaRefPresent": r.hasRef, "apple": r.apple, "ageMs": now.Sub(r.received).Milliseconds(),
 				"localOverviewIdentity": r.wave.track != nil, "nativeOverviewAttempted": r.wave.attempts != 0,
 				"nativeOverviewReady": r.Waveform, "nativeOverviewOutcome": r.wave.outcome,
 				"nativeOverviewAttempts": r.wave.attempts,

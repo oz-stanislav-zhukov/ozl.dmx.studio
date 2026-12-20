@@ -14,6 +14,7 @@ type nativeOverviewLoader func(context.Context, nativewave.LocalTrack) (nativewa
 type waveState struct {
 	track       *nativewave.LocalTrack
 	body        []byte
+	cover       []byte
 	audio       nativewave.AudioFile
 	pending     bool
 	attempts    int
@@ -82,6 +83,7 @@ func (s *store) loadNativeOverview(ctx context.Context, job waveJob, clock func(
 	}
 
 	asset, err := s.readWave(ctx, *job.track)
+	cover := thumbnail("image/jpeg", asset.CoverJPEG)
 	count := len(asset.Bands) / 3
 	duration, coverage, rate := asset.DurationMS(), asset.CoverageMS(), asset.BinsPerSecond()
 	var body []byte
@@ -112,6 +114,7 @@ func (s *store) loadNativeOverview(ctx context.Context, job waveJob, clock func(
 	case len(body) == 0:
 		r.wave.outcome = nativewave.OutcomeAssetShape
 	default:
+		r.wave.cover = cover
 		r.wave.body, r.wave.audio, r.Waveform = body, asset.Audio, true
 		r.wave.outcome = nativewave.OutcomeReady
 	}

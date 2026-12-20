@@ -23,18 +23,21 @@ const catalogPath = "Engine Library/Database2/m.db"
 var ErrUnavailable = errors.New("no saved Engine overview for the exact local track")
 
 // LocalTrack carries only the already-observed private identity from a current
-// Deck Media sample. A title, streaming URI or a remote Link owner is never enough.
+// Deck Media sample. Apple Music requires an exact internal catalog match
+// and matching analysis duration. A title or remote Link owner is never enough.
 type LocalTrack struct {
 	MediaRef     string
 	TrackURI     string
 	DurationMS   float64
 	OwnNetworkID string
-	UniversalID string
-	LibraryURI string
+	UniversalID  string
+	LibraryURI   string
 }
 
 type MatchedOverview struct {
-	TrackID int64 `json:"-"`
+	artKey    []byte
+	CoverJPEG []byte `json:"-"`
+	TrackID   int64  `json:"-"`
 	Overview
 	// 0.2.12: the exact audio file proven above (same inode, size and mtime
 	// as the catalog row), so the PC can draw the detailed wave from it.
@@ -53,7 +56,9 @@ func mountedTrackParts(track LocalTrack) ([]string, bool) {
 	}
 	if strings.HasPrefix(track.MediaRef, "net://") {
 		parts, valid := localNetworkParts(track)
-		if !valid || track.LibraryURI == "" { return parts, valid }
+		if !valid || track.LibraryURI == "" {
+			return parts, valid
+		}
 		pin, ok := resolveLibraryPin(track, parts)
 		return pin.parts, ok
 	}
@@ -105,6 +110,9 @@ func checkedMediaParts(relative string) ([]string, bool) {
 
 // Eligible checks syntax and identity without filesystem I/O.
 func Eligible(track LocalTrack) bool {
+	if appleTrack(track) {
+		return true
+	}
 	_, valid := mountedTrackParts(track)
 	return valid
 }
@@ -228,13 +236,19 @@ func catalogOverview(ctx context.Context, name, relative string, checkJournal fu
 	if err != nil {
 		return MatchedOverview{}, err
 	}
-	return MatchedOverview{TrackID: id, Overview: decoded}, nil
+	var key []byte
+	// Older libraries may have analysis without an artwork table.
+	_ = tx.QueryRowContext(ctx, "SELECT substr(a.hash,1,2049) FROM Track t JOIN AlbumArt a ON a.id=t.albumArtId WHERE t.id=?", id).Scan(&key)
+	return MatchedOverview{TrackID: id, Overview: decoded, artKey: key}, nil
 }
 
 // ReadLocal resolves one owned mount and exact catalog row without scanning,
 // reading audio contents, or matching display metadata. The caller must
 // still revalidate the deck generation and freshness before publishing.
 func ReadLocal(ctx context.Context, mediaRoot string, track LocalTrack) (MatchedOverview, error) {
+	if appleTrack(track) {
+		return readApple(ctx, mediaRoot, track)
+	}
 	return readLocal(ctx, mediaRoot, track, readMountedVolume)
 }
 
@@ -315,9 +329,13 @@ func readLocal(ctx context.Context, mediaRoot string, track LocalTrack, verifyVo
 	var pins []libraryPin
 	if track.LibraryURI != "" {
 		netParts, valid := localNetworkParts(track)
-		if !valid { return MatchedOverview{}, fail(OutcomeIneligible) }
+		if !valid {
+			return MatchedOverview{}, fail(OutcomeIneligible)
+		}
 		pin, valid := resolveLibraryPin(track, netParts)
-		if !valid { return MatchedOverview{}, fail(OutcomeIneligible) }
+		if !valid {
+			return MatchedOverview{}, fail(OutcomeIneligible)
+		}
 		pins = []libraryPin{pin}
 	}
 	result, err := catalogOverview(ctx, dbPath, filepath.ToSlash(relative), func() error { return guard.verify(root) }, pins...)
@@ -360,6 +378,7 @@ func readLocal(ctx context.Context, mediaRoot string, track LocalTrack, verifyVo
 	if ctx.Err() != nil {
 		return MatchedOverview{}, fail(OutcomeDeadline)
 	}
+	result.CoverJPEG = cachedCover(recheck, parts[0], result.artKey, false)
 	result.Audio = AudioFile{Path: filepath.Join(base, filepath.Join(parts...)), Size: newAudio.Size(), ModTime: newAudio.ModTime()}
 	return result, nil
 }
