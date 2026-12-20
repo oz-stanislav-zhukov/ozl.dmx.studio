@@ -148,7 +148,7 @@ func TestEngineGeneratedCoverBrowserFixture(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 70*time.Second)
 	defer stop()
-	cmd := exec.CommandContext(ctx, "node", "QA/engine-cover-parity-browser.mjs", product.URL, legacy.URL, dir)
+	cmd := exec.CommandContext(ctx, "node", "tests/engine-cover-parity-browser.mjs", product.URL, legacy.URL, dir)
 	cmd.Dir = root
 	o, err := cmd.CombinedOutput()
 	if err != nil {

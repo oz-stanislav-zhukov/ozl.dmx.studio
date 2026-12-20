@@ -50,3 +50,6 @@ QA/.panel-cache/
 
 # Recovery codes of studio accounts, local only
 accounts-recovery.txt
+
+# Local reports, agent logs and build scratch; tests live in tests/
+QA/

@@ -13,4 +13,4 @@ The desktop bridge allows only these read-only same-origin routes, with Host/Ori
 
 Assets are fetched only while the active Engine OS tab has fresh metadata. Asset validation refuses an external URL, unexpected image kind, mismatched generation, wrongly sized buffers and oversized content. New generations invalidate the prior artwork/waveform. Existing beat/position/mix telemetry and manual per-deck file mode work unchanged when the producer has no asset. No changes to device FX/playback/lighting state are permitted for this integration.
 
-Validation: `node --test QA/engine-media.test.mjs QA/engine-telemetry.test.mjs QA/engine-wave.test.mjs`. Model fixtures validate the rendering contract only, not a live hardware source.
+Validation: `node --test tests/engine-media.test.mjs tests/engine-telemetry.test.mjs tests/engine-wave.test.mjs`. Model fixtures validate the rendering contract only, not a live hardware source.

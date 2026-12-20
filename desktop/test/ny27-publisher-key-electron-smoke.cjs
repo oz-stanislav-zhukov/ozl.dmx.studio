@@ -24,7 +24,7 @@ assert.equal(path.dirname(stage).toLowerCase(), temp.toLowerCase())
 assert.match(path.basename(stage), /^ozl-ny27-publisher-intake-[0-9a-f]+$/)
 const profile = fs.mkdtempSync(path.join(stage,'publisher-window-'))
 const web = path.join(stage,'web')
-const syntheticStatus = JSON.parse(fs.readFileSync(path.join(stage,'QA/installed-060-status.json'),'utf8'))
+const syntheticStatus = JSON.parse(fs.readFileSync(path.join(stage,'tests/installed-060-status.json'),'utf8'))
 const token = randomBytes(36).toString('base64url')
 let server, vite, origin, dispose, fixtureWindow
 const wrongTraffic = [], windows = []

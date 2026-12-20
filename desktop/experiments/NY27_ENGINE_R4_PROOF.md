@@ -20,8 +20,8 @@
 В нативном тесте только специально аттестованный **локальный симулятор** принимает один `multipart/form-data` файл с фиксированным плейлистом и настройкой Origin этого же окна. После подтверждения записи ответ `imported: 1` ещё означает очередь. Только новый строго совпавший job (источник Wi-Fi Drop, совпадают каноническая запись и **NY27 Requests**), `done` и положительный `trackId` подтверждают импорт сервисом. Пропажа ответа не отправляет файл снова и не помечает импорт завершённым. Настоящий плейлист Numark, его содержимое и аппаратная совместимость не проверялись.
 
 ~~~text
-node QA/ny27-console-r4-native-smoke.cjs
-node --test QA/ny27-engine-console-session-mock.test.mjs QA/ny27-requests.test.mjs
+node tests/ny27-console-r4-native-smoke.cjs
+node --test tests/ny27-engine-console-session-mock.test.mjs tests/ny27-requests.test.mjs
 ~~~
 
 Тесты исполнялись на синтетическом файле и локальном fixture server, без контакта с контроллером. Для пользователя до разрешения gate остаются локальный список/M3U8 и штатный ручной Wi-Fi Drop или Engine DJ Desktop из основной инструкции.

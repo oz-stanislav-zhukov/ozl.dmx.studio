@@ -39,10 +39,10 @@
 Проверки работают на сгенерированных аудиозаголовках и отдельной сборке, которую не надо внедрять в релиз:
 
 ~~~text
-node --test QA/ny27-requests.test.mjs QA/ny27-engine-console-session-mock.test.mjs
+node --test tests/ny27-requests.test.mjs tests/ny27-engine-console-session-mock.test.mjs
 node --test desktop/test/ny27.test.cjs desktop/test/ny27-track-prefill.test.cjs
-node QA/ny27-requests-ui-smoke.mjs <isolated-studio-dist> [screens-directory]
-node QA/ny27-prefill-electron-smoke.cjs <isolated-studio-dist> <isolated-ny27-site-dist>
+node tests/ny27-requests-ui-smoke.mjs <isolated-studio-dist> [screens-directory]
+node tests/ny27-prefill-electron-smoke.cjs <isolated-studio-dist> <isolated-ny27-site-dist>
 ~~~
 
 Автотесты не используют библиотеку пользователя, настоящую админку, сеть EngineX и реальный контроллер. Browser smoke проверяет настоящее скачивание из временной папки. Electron smoke открывает обе сборки с локальными заглушками и перекрытым внешним HTTPS. Mock Console выполняет только фиктивный авторизованный multipart и проверяет подтверждение по новому job, без переноса реального файла. На выходе нет релизного EXE или обновления модов.

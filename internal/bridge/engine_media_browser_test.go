@@ -63,7 +63,7 @@ func TestEngineMediaBrowserFixture(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 35*time.Second)
 	defer stop()
-	cmd := exec.CommandContext(ctx, "node", "QA/engine-companion-live.mjs", app.URL, "--fixture")
+	cmd := exec.CommandContext(ctx, "node", "tests/engine-companion-live.mjs", app.URL, "--fixture")
 	cmd.Dir = root
 	o, err := cmd.CombinedOutput()
 	if err != nil {

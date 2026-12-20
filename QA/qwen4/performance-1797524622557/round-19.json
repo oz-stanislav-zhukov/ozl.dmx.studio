@@ -1,1 +1,0 @@
-{"model":"qwen/qwen4","usage":{"prompt_tokens":41255,"completion_tokens":33,"total_tokens":41288,"cost_usd":0.00258552},"finish_reason":"tool_calls","message":{"content":null,"role":"assistant","tool_calls":[{"id":"chatcmpl-tool-8c7755c5717fb9e1","type":"function","function":{"name":"read_file","arguments":"{\"path\": \"web/src/components/console/ConsolePanel.vue\"}"}}]}}

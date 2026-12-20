@@ -124,7 +124,7 @@ Wi-Fi Drop сохраняет файл в «Wi-Fi Drop/NY27 Requests». EngineX 
 | [controller-helper/dmx-studio](controller-helper/dmx-studio/) | Анализ музыки, логика движения и света, ручное управление и формирование DMX-кадров на пульте |
 | [profiles](profiles/) | JSON-профили приборов |
 | [operator-web](operator-web/README.md) | Экспериментальный браузерный интерфейс второго оператора с отдельным запуском |
-| [QA](QA/) | Проверки и отчёты по версиям |
+| [tests](tests/) | Проверки интерфейса и логики |
 
 Для проверки моста выполните `go test ./cmd/... ./internal/...` из корня проекта. Для тестов оболочки выполните `npm test` в `desktop/`. Хелпер имеет собственный Go-модуль. Его тесты запускаются в Linux из `controller-helper/` командой `go test ./dmx-studio`.
 

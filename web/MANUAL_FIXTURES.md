@@ -46,9 +46,9 @@ to a real controller.
 Windows offline verification from repo root:
 
 ```powershell
-node --test QA/manual-fixtures.test.mjs QA/manual-fixture-wire.test.mjs
-node QA/manual-fixtures-ui-smoke.mjs
-node QA/manual-fixtures-production-smoke.mjs <isolated-Vite-dist>
+node --test tests/manual-fixtures.test.mjs tests/manual-fixture-wire.test.mjs
+node tests/manual-fixtures-ui-smoke.mjs
+node tests/manual-fixtures-production-smoke.mjs <isolated-Vite-dist>
 ```
 
 The Edge smoke uses an isolated build and mock, asserts zero API requests, and
