@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { beam, box, darkInk, glow, shellInk, stage } from './stageScene'
 
 // BEKBOES DW-8BLL drawn from the values the Studio sends, nothing more:
 // base turns with pan (A016), the head spins with A018, the half-heads with
@@ -27,32 +27,15 @@ function panelMove(v: number): { angle: number | null; speed: number } {
   return { angle: null, speed: -(255 - v) / 63 }
 }
 
-const shellInk = new THREE.MeshStandardMaterial({ color: 0x30333d, roughness: .45, metalness: .35 })
-const darkInk = new THREE.MeshStandardMaterial({ color: 0x0c0d11, roughness: .8 })
-const glow = (color: number) => new THREE.MeshBasicMaterial({
-  color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-})
-
-function box(w: number, h: number, d: number, r: number, ink = shellInk) {
-  return new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), ink)
-}
 
 // A faceted crystal ball with its soft cone of light pointing outwards (+Y).
 function ball() {
   const group = new THREE.Group()
   const glass = new THREE.MeshStandardMaterial({ color: 0x20232b, roughness: .15, metalness: .6, flatShading: true, emissive: 0x000000 })
   group.add(new THREE.Mesh(new THREE.IcosahedronGeometry(.15, 1), glass))
-  // Bright at the ball, fading out along the beam (additive: black is clear).
-  const cone = new THREE.ConeGeometry(.42, 1.9, 24, 6, true).translate(0, -.95, 0).rotateX(Math.PI)
-  const along = cone.attributes.position!
-  const fade = new Float32Array(along.count * 3)
-  for (let i = 0; i < along.count; i++) fade.fill(Math.pow(1 - along.getY(i) / 1.9, 2), i * 3, i * 3 + 3)
-  cone.setAttribute('color', new THREE.BufferAttribute(fade, 3))
-  const ink = glow(0xffffff)
-  ink.vertexColors = true
-  const beam = new THREE.Mesh(cone, ink)
-  group.add(beam)
-  return { group, glass, beam }
+  const light = beam(.42, 1.9)
+  group.add(light)
+  return { group, glass, beam: light }
 }
 
 // Laser aperture: a ringed dark disc on the +Y face of its parent.
@@ -79,17 +62,7 @@ function laserFan(color: number) {
 }
 
 export function bekScene(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' })
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
-  renderer.setClearColor(0x000000, 0)
-  const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(32, 1, .1, 60)
-  camera.position.set(4.4, 3.6, 8.2)
-  camera.lookAt(0, 1.35, 0)
-  scene.add(new THREE.HemisphereLight(0xd4daff, 0x1a1c24, 2.2))
-  const sun = new THREE.DirectionalLight(0xffffff, 2.6)
-  sun.position.set(3, 6, 5)
-  scene.add(sun)
+  return stage<BekLevels>(canvas, [4.4, 3.6, 8.2], [0, 1.35, 0], scene => {
 
   // Base with its little red display.
   const base = box(1.9, .55, 1.3, .1)
@@ -126,28 +99,30 @@ export function bekScene(canvas: HTMLCanvasElement) {
     return { lamp, flare }
   })
 
-  // Two half-heads in front and behind, each turning around Z with two balls.
+  // Two half-heads in front and behind: drums along the tilt axis (X),
+  // each turning around it with two balls on opposite sides of its body.
   const halves = [1, -1].map(side => {
     const turn = new THREE.Group()
-    turn.position.z = side * .7
+    turn.position.z = side * .72
     head.add(turn)
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .62, 8).rotateX(Math.PI / 2), shellInk)
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 1.15, 16).rotateZ(Math.PI / 2), shellInk)
     turn.add(drum)
-    const balls = [0, -Math.PI / 2].map(angle => {
+    // Two balls on opposite sides of each drum, as on the fixture.
+    const balls = [0, Math.PI].map(angle => {
       const b = ball()
       const holder = new THREE.Group()
-      holder.rotation.z = angle
-      b.group.position.y = .5
+      holder.rotation.x = angle
+      b.group.position.y = .42
       holder.add(b.group)
       turn.add(holder)
       return b
     })
     return { turn, balls, angle: 0 }
   })
-  // The second laser looks out of the front half-head's end face.
+  // The green laser looks out of the front half-head's end face.
   const laserB = aperture()
-  laserB.rotation.x = Math.PI / 2
-  laserB.position.z = .32
+  laserB.rotation.z = -Math.PI / 2
+  laserB.position.x = .58
   halves[0]!.turn.add(laserB)
 
   // As the owner marked them: the red laser looks out of the head top,
@@ -156,8 +131,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
   laserA.add(...red.map(fan => fan.lines))
   laserB.add(...green.map(fan => fan.lines))
 
-  let levels: BekLevels | null = null
-  let pan = 0, spin = 0, last = performance.now(), frame = 0, running = false, size = 0
+  let pan = 0, spin = 0
 
   function sweep(fan: ReturnType<typeof laserFan>, value: number, t: number, offset: number) {
     const on = value > 0
@@ -173,10 +147,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
     fan.geometry.attributes.position!.needsUpdate = true
   }
 
-  function draw(now: number) {
-    const dt = Math.min(.1, (now - last) / 1000), t = now / 1000
-    last = now
-    const v = levels
+  return (v, dt, t) => {
     const ease = 1 - Math.exp(-dt / .14)
     pan += (((v?.pan ?? 128) - 128) / 255 * PAN_RANGE - pan) * ease
     yoke.rotation.y = pan
@@ -186,7 +157,8 @@ export function bekScene(canvas: HTMLCanvasElement) {
       const move = panelMove(i ? v?.panel2 ?? 0 : v?.panel1 ?? 0)
       if (move.angle === null) half.angle += move.speed * PANEL_TOP * dt
       else half.angle += (move.angle - half.angle) * ease
-      half.turn.rotation.z = half.angle
+      // The two half-heads are mirror images: the back one turns the other way.
+      half.turn.rotation.x = i ? -half.angle : half.angle
     })
 
     const dim = (v?.dim ?? 0) / 255
@@ -196,9 +168,9 @@ export function bekScene(canvas: HTMLCanvasElement) {
     const level = Math.max(colour.r, colour.g, colour.b) * dim
     for (const half of halves) for (const b of half.balls) {
       b.glass.emissive.copy(colour).multiplyScalar(dim * 1.4)
-      const beam = b.beam.material as THREE.MeshBasicMaterial
-      beam.color.copy(colour)
-      beam.opacity = level * .7
+      const ink = b.beam.material as THREE.MeshBasicMaterial
+      ink.color.copy(colour)
+      ink.opacity = level * .7
     }
 
     sweep(red[0]!, v?.red1 ?? 0, t, 0)
@@ -213,36 +185,6 @@ export function bekScene(canvas: HTMLCanvasElement) {
       ;(s.flare.material as THREE.MeshBasicMaterial).opacity = flash ? .55 : 0
     }
 
-    const width = canvas.clientWidth
-    if (width && width !== size) {
-      size = width
-      renderer.setSize(width, canvas.clientHeight, false)
-      camera.aspect = width / canvas.clientHeight
-      camera.updateProjectionMatrix()
-    }
-    renderer.render(scene, camera)
-    if (running) frame = requestAnimationFrame(draw)
   }
-
-  return {
-    set(next: BekLevels | null) { levels = next },
-    // Draws only while on screen: the stage plan may sit in a hidden tab.
-    play(on: boolean) {
-      if (on === running) return
-      running = on
-      cancelAnimationFrame(frame)
-      if (on) { last = performance.now(); frame = requestAnimationFrame(draw) }
-    },
-    dispose() {
-      running = false
-      cancelAnimationFrame(frame)
-      scene.traverse(item => {
-        const mesh = item as THREE.Mesh
-        mesh.geometry?.dispose()
-        const material = mesh.material as THREE.Material | THREE.Material[] | undefined
-        for (const m of Array.isArray(material) ? material : material ? [material] : []) m.dispose()
-      })
-      renderer.dispose()
-    },
-  }
+  })
 }

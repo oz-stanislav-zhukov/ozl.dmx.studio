@@ -1,25 +1,31 @@
 <template>
-  <span class="stage-bek" aria-hidden="true">
-    <canvas ref="canvas" class="stage-bek__scene" />
-    <span class="stage-bek__address">{{ address }}</span>
+  <span class="stage-model" :class="'stage-model--' + kind" aria-hidden="true">
+    <canvas ref="canvas" class="stage-model__scene" />
+    <span class="stage-model__address">{{ address }}</span>
   </span>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { bekScene, type BekLevels } from './bekScene'
+import { spiderScene, type SpiderMotion } from './spiderScene'
+import type { Stage } from './stageScene'
 
-// The BEKBOES moving head in 3D, moving and glowing with the sent values.
-const props = defineProps<{ levels: BekLevels | null; address: string }>()
+// A fixture in 3D on the stage plan, moving and glowing with the sent values.
+// three.js is loaded with this file only, when a 3D fixture is on the plan.
+const props = defineProps<
+  | { kind: 'bek'; levels: BekLevels | null; address: string }
+  | { kind: 'spider'; levels: SpiderMotion | null; address: string }
+>()
 const canvas = ref<HTMLCanvasElement>()
-let scene: ReturnType<typeof bekScene> | null = null
+let scene: Stage<any> | null = null
 let seen: IntersectionObserver | null = null
 
 watch(() => props.levels, levels => scene?.set(levels))
 
 onMounted(() => {
   if (!canvas.value) return
-  try { scene = bekScene(canvas.value) } catch { return } // no WebGL: the plan stays flat
+  try { scene = props.kind === 'bek' ? bekScene(canvas.value) : spiderScene(canvas.value) } catch { return } // no WebGL: the plan stays flat
   scene.set(props.levels)
   seen = new IntersectionObserver(([entry]) => scene?.play(!!entry?.isIntersecting))
   seen.observe(canvas.value)
@@ -31,11 +37,13 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
-.stage-bek {
+.stage-model {
   position: relative;
   display: block;
   width: 96px;
   height: 120px;
+
+  &--spider { width: 92px; height: 140px; }
 
   &__scene {
     position: absolute;

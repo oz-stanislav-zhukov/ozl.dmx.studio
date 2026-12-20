@@ -165,6 +165,12 @@ export function spiderLevels(profile: string, cells: readonly MonitorCell[]): nu
   return Array.from({ length: 8 }, (_, i) => (sent(cells, 'led' + (i + 1)) ?? 0) / 255 * master / 255)
 }
 
+// Where the two Spider legs are turned: its pan and tilt channels.
+export function spiderMotion(profile: string, cells: readonly MonitorCell[]): { a: number; b: number } | null {
+  if (profile !== SPIDER) return null
+  return { a: Number(sent(cells, 'pan') ?? 128), b: Number(sent(cells, 'tilt') ?? 128) }
+}
+
 // BEKBOES DW-8BLL 18CH by its local channels, for the 3D picture on the plan.
 const BEK = 'BEKBOES DW-8BLL 18CH'
 const BEK_LOCAL = { pan: 1, spin: 3, panel1: 5, panel2: 6, dim: 7, r: 9, g: 10, b: 11, w: 12, red1: 13, red2: 14, green1: 15, green2: 16, strobe: 17 } as const

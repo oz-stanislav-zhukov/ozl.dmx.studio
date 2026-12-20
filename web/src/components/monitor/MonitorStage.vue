@@ -30,8 +30,9 @@
             @click="click($event, pin.next, pin.fixture)"
             @keydown="key($event, pin.fixture)"
           >
-            <StageSpider v-if="lights.get(pin.fixture.index)?.spider" :levels="lights.get(pin.fixture.index)!.spider!" :address="formatAddress(pin.fixture.address)" :flipped="isFlipped(pin.fixture, 0)" />
-            <StageBek v-else-if="lights.get(pin.fixture.index)?.bek" :levels="lights.get(pin.fixture.index)!.bek!" :address="formatAddress(pin.fixture.address)" />
+            <StageModel v-if="stage3d && lights.get(pin.fixture.index)?.spider" kind="spider" :levels="spiderLook(pin.fixture.index, isFlipped(pin.fixture, 0))" :address="formatAddress(pin.fixture.address)" />
+            <StageModel v-else-if="stage3d && lights.get(pin.fixture.index)?.bek" kind="bek" :levels="lights.get(pin.fixture.index)!.bek!" :address="formatAddress(pin.fixture.address)" />
+            <StageSpider v-else-if="lights.get(pin.fixture.index)?.spider" :levels="lights.get(pin.fixture.index)!.spider!" :address="formatAddress(pin.fixture.address)" :flipped="isFlipped(pin.fixture, 0)" />
             <span v-else class="monitor-stage__mark" aria-hidden="true">
               <span class="studio-monitor__dot" />
               <span>{{ formatAddress(pin.fixture.address) }}</span>
@@ -47,8 +48,9 @@
             :aria-label="copy.label" v-tippy="{ content: copy.label, theme: 'ozl', placement: 'top' }"
             @pointerdown="grabCopy($event, copy)" @keydown="nudgeCopy($event, copy)"
           >
-            <StageSpider v-if="copy.light?.spider" :levels="copy.light.spider" :address="formatAddress(copy.fixture.address)" :flipped="isFlipped(copy.fixture, copy.i + 1)" />
-            <StageBek v-else-if="copy.light?.bek" :levels="copy.light.bek" :address="formatAddress(copy.fixture.address)" />
+            <StageModel v-if="stage3d && copy.light?.spider" kind="spider" :levels="spiderLook(copy.fixture.index, isFlipped(copy.fixture, copy.i + 1))" :address="formatAddress(copy.fixture.address)" />
+            <StageModel v-else-if="stage3d && copy.light?.bek" kind="bek" :levels="copy.light.bek" :address="formatAddress(copy.fixture.address)" />
+            <StageSpider v-else-if="copy.light?.spider" :levels="copy.light.spider" :address="formatAddress(copy.fixture.address)" :flipped="isFlipped(copy.fixture, copy.i + 1)" />
             <span v-else class="monitor-stage__mark" aria-hidden="true"><span class="studio-monitor__dot" />{{ formatAddress(copy.fixture.address) }}</span>
           </div>
           <div v-if="preview" class="monitor-stage__pin monitor-stage__preview studio-monitor__button"
@@ -66,6 +68,12 @@
       </div>
       <div v-if="pins.length" class="monitor-stage__view-details monitor-stage__foot">
         <p id="monitor-layout-note" class="studio-monitor__hint">{{ t('layoutLocalOnly') }}</p>
+        <div class="monitor-stage__copies-step" role="group" :aria-label="t('view3dLabel')">
+          <span class="monitor-stage__flips">
+            <button v-for="on in [false, true]" :key="String(on)" type="button" class="studio-monitor__button"
+              :aria-pressed="stage3d === on" v-ui-interaction @click="setStage3d(on)">{{ on ? '3D' : '2D' }}</button>
+          </span>
+        </div>
         <div v-if="chosen" class="monitor-stage__copies-step" role="group" :aria-label="t('copies')">
           <span>{{ t('copies') }}</span>
           <UIIcon name="info-circle" :size="12" class="monitor-stage__copies-info" v-tippy="{ content: t('copiesHint'), theme: 'ozl', maxWidth: 260 }" />
@@ -134,17 +142,17 @@ import { computed, defineAsyncComponent, shallowRef } from 'vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import StageSpider from './StageSpider.vue'
 // three.js loads only when a BEKBOES is on the plan.
-const StageBek = defineAsyncComponent(() => import('./StageBek.vue'))
+const StageModel = defineAsyncComponent(() => import('./StageModel.vue'))
 import { useMonitorI18n } from './monitorStrings'
 import { useMonitorStageDrag } from './useMonitorStageDrag'
 import type { LayoutAvailability, LayoutFeedback } from './useMonitorPositionSave'
 import type { StageViewMove } from './stageViewLayout'
 import './monitor-stage-layout.scss'
 import { fixturePins, fixtureRange, formatAddress, type BekValues, type Coverage, type MonitorFixture } from './monitorData'
-import { copyCount, copyPoint, isFlipped, MAX_COPIES, placeCopy, setCopyCount, toggleFlip, type CopyPoint } from './stageCopies'
+import { copyCount, copyPoint, isFlipped, MAX_COPIES, placeCopy, setCopyCount, setStage3d, stage3d, toggleFlip, type CopyPoint } from './stageCopies'
 
 const props = defineProps<{
-  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null; bek?: BekValues | null }>
+  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null; legs?: { a: number; b: number } | null; bek?: BekValues | null }>
   fixtures: readonly MonitorFixture[]
   coverage: ReadonlyMap<number, Coverage>
   selected: number | null
@@ -174,6 +182,11 @@ const pins = computed(() => {
       description: count > 1 ? caption + '. ' + t('samePosition', { n: count }) : caption }
   })
 })
+
+function spiderLook(index: number, flipped: boolean) {
+  const light = props.lights.get(index)
+  return light?.spider ? { levels: light.spider, a: light.legs?.a ?? 128, b: light.legs?.b ?? 128, flipped } : null
+}
 
 // The selected fixture can say how many of it hang on its address.
 const chosen = computed(() => props.fixtures.find(f => f.index === props.selected && f.position) ?? null)

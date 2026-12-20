@@ -35,6 +35,16 @@ function save(next: Record<string, Entry>) {
 }
 window.addEventListener('storage', event => { if (event.key === KEY) stageCopies.value = read() })
 
+// Fixtures on the plan in 3D (default) or the older flat pictures.
+const VIEW_KEY = 'ozldmx.stage-3d'
+const readView = () => { try { return localStorage.getItem(VIEW_KEY) !== 'off' } catch { return true } }
+export const stage3d = ref(readView())
+export function setStage3d(on: boolean) {
+  stage3d.value = on
+  try { localStorage.setItem(VIEW_KEY, on ? 'on' : 'off') } catch { /* this session only */ }
+}
+window.addEventListener('storage', event => { if (event.key === VIEW_KEY) stage3d.value = readView() })
+
 export const copyKey = (f: Fixture) => f.universe + ':' + f.address + ':' + f.profile
 export const copyCount = (f: Fixture) => stageCopies.value[copyKey(f)]?.count ?? 1
 
