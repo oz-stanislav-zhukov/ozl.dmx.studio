@@ -69,7 +69,10 @@
         </p>
       </div>
       <div v-if="pins.length" class="monitor-stage__view-details monitor-stage__foot">
-        <p id="monitor-layout-note" class="studio-monitor__hint">{{ t('layoutLocalOnly') }}</p>
+        <!-- The note lives in a tooltip, not as a line of text under the plan. -->
+        <span class="monitor-stage__note" tabindex="0" v-tippy="{ content: t('layoutLocalOnly'), theme: 'ozl', maxWidth: 260 }">
+          <UIIcon name="info-circle" :size="13" /><span id="monitor-layout-note" class="sr-only">{{ t('layoutLocalOnly') }}</span>
+        </span>
         <div class="monitor-stage__copies-step" role="group" :aria-label="t('stageZoom')">
           <span>{{ t('stageZoom') }}</span>
           <button type="button" class="studio-monitor__button" :aria-label="t('zoomOut')" :disabled="stageZoom <= SIZE_STEPS[0]!"

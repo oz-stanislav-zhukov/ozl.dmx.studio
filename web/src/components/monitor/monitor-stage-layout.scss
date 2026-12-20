@@ -63,6 +63,8 @@
   }
   &__copies-info { color: var(--color-text-subtle); cursor: help; }
 
+  &__note { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: auto; color: var(--color-text-subtle); cursor: help; }
+
   &__layout-hint { display: inline-flex; gap: 5px; align-items: center; }
   &__layout-hint--error { color: var(--color-error-text); }
 
