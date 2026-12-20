@@ -152,9 +152,26 @@ export function fixtureRange(f: MonitorFixture): string {
   return formatAddress(f.address) + (f.end !== null && f.end !== f.address ? '–' + formatAddress(f.end) : '')
 }
 
-// The colour of the sent red, green, blue and white values, for fixtures that have them.
-export function sentColour(cells: readonly MonitorCell[]): string | undefined {
-  const of = (name: string) => cells.find(cell => cell.label.trim().toLowerCase() === name)?.value ?? null
+const sent = (cells: readonly MonitorCell[], name: string) => cells.find(cell => cell.label.trim().toLowerCase() === name)?.value ?? null
+
+// Both Spider legs carry the same colour order: LED 1-4 and LED 5-8.
+const SPIDER = 'LED Mini Spider 15CH Show'
+export const SPIDER_ORDER = ['red', 'green', 'blue', 'white'] as const
+
+// How bright each Spider lens is (0..1) with its master; null without its values.
+export function spiderLevels(profile: string, cells: readonly MonitorCell[]): number[] | null {
+  const master = profile === SPIDER ? sent(cells, 'intensity') : null
+  if (master === null) return null
+  return Array.from({ length: 8 }, (_, i) => (sent(cells, 'led' + (i + 1)) ?? 0) / 255 * master / 255)
+}
+
+// The colour a fixture is sent: red, green, blue and white together.
+export function sentColour(cells: readonly MonitorCell[], profile = ''): string | undefined {
+  const of = (name: string) => {
+    const n = SPIDER_ORDER.findIndex(ink => ink === name) + 1
+    const pair = profile === SPIDER ? [sent(cells, 'led' + n), sent(cells, 'led' + (n + 4))] : [sent(cells, name)]
+    return pair.some(value => value === null) ? null : Math.max(...pair.map(Number))
+  }
   const rgb = [of('red'), of('green'), of('blue')]
   if (rgb.some(value => value === null)) return undefined
   const white = of('white') ?? 0

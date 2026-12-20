@@ -22,15 +22,10 @@
             x1="0" :x2="240" :y1="dbToY(db)" :y2="dbToY(db)" />
           <line v-for="x in TIME_TICKS" :key="`v${x}`" class="lhistory__grid"
             :x1="x" :x2="x" y1="0" y2="56" />
-          <polygon v-if="points" class="lhistory__area" :points="area" />
-          <polyline
-            v-if="points"
-            :points="points"
-            fill="none"
-            stroke="var(--color-accent)"
-            stroke-width="1"
-            vector-effect="non-scaling-stroke"
-          />
+          <g v-if="trace" ref="track" class="lhistory__trace">
+            <path class="lhistory__area" :d="trace.area" />
+            <path :d="trace.line" fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+          </g>
         </svg>
         <div class="lhistory__axis" aria-hidden="true">
           <span v-for="tick in TIME_TICKS" :key="tick">{{ secondsAgo(tick) }}</span>
@@ -43,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AudioStatus } from '../../services/types'
 
@@ -59,6 +54,9 @@ const { t } = useI18n()
 
 const WINDOW_MS = 24000
 const GAP_MS = 3000
+// Drawn a little late, so the next reading is already there when it slides in.
+const LAG_MS = 400
+const KEEP_MS = WINDOW_MS + LAG_MS + 2000
 const DB_MIN = -72
 const PLOT_W = 240
 const PLOT_H = 56
@@ -69,7 +67,9 @@ interface Sample { t: number; db: number }
 
 const samples = ref<Sample[]>([])
 const stale = ref(false)
-const now = ref(performance.now())
+const track = ref<SVGGElement | null>(null)
+let origin = performance.now()
+let frame = 0
 let lastRef: AudioStatus | null = null
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -91,18 +91,17 @@ watch(() => props.audio, (audio) => {
   const previous = samples.value[samples.value.length - 1]
   // Gap: break the trace, start clean with the fresh sample.
   if (previous && time - previous.t > GAP_MS) samples.value = []
+  if (!samples.value.length) origin = time
   const db = Number.isFinite(audio.dbFS) ? audio.dbFS : DB_MIN
   samples.value = [
     ...samples.value,
     { t: time, db: Math.min(0, Math.max(DB_MIN, db)) },
-  ].filter((s) => time - s.t <= WINDOW_MS)
-  now.value = time
+  ].filter((s) => time - s.t <= KEEP_MS)
   stale.value = false
 }, { immediate: true })
 
 function tick() {
   const time = performance.now()
-  now.value = time
   const previous = samples.value[samples.value.length - 1]
   if (previous && time - previous.t > GAP_MS) {
     samples.value = []
@@ -110,25 +109,32 @@ function tick() {
     return
   }
   if (samples.value.length) {
-    samples.value = samples.value.filter((s) => time - s.t <= WINDOW_MS)
+    samples.value = samples.value.filter((s) => time - s.t <= KEEP_MS)
   }
 }
 
-onMounted(() => { timer = setInterval(tick, 500) })
-onBeforeUnmount(() => { if (timer) clearInterval(timer) })
+function slide() {
+  frame = requestAnimationFrame(slide)
+  const x = PLOT_W - ((performance.now() - LAG_MS - origin) / WINDOW_MS) * PLOT_W
+  track.value?.setAttribute('transform', `translate(${x.toFixed(3)} 0)`)
+}
+const rest = () => cancelAnimationFrame(frame)
+const run = () => { rest(); slide() }
+onMounted(() => { timer = setInterval(tick, 500); run() })
+onActivated(run)
+onDeactivated(rest)
+onBeforeUnmount(() => { clearInterval(timer); rest() })
 
-const points = computed(() => {
-  const time = now.value
-  return samples.value
-    .filter((s) => time - s.t <= WINDOW_MS)
-    .map((s) => {
-      const x = PLOT_W - ((time - s.t) / WINDOW_MS) * PLOT_W
-      return `${x.toFixed(1)},${dbToY(s.db).toFixed(1)}`
-    })
-    .join(' ')
-})
-const area = computed(() => {
-  const first = points.value.split(',')[0], last = points.value.split(' ').at(-1)!.split(',')[0]
-  return `${first},${PLOT_H} ${points.value} ${last},${PLOT_H}`
+const trace = computed(() => {
+  const points = samples.value.map(s => [((s.t - origin) / WINDOW_MS) * PLOT_W, dbToY(s.db)] as const)
+  if (points.length < 2) return null
+  const at = ([x, y]: readonly [number, number]) => `${x.toFixed(2)} ${y.toFixed(1)}`
+  const first = points[0]!, last = points[points.length - 1]!
+  // Rounded through the middles between readings.
+  const line = `M${at(first)}` + points.slice(1).map((p, i) => {
+    const before = points[i]!
+    return `Q${at(before)} ${at([(before[0] + p[0]) / 2, (before[1] + p[1]) / 2])}`
+  }).join('') + `L${at(last)}`
+  return { line, area: `${line}L${last[0].toFixed(2)} ${PLOT_H}L${first[0].toFixed(2)} ${PLOT_H}Z` }
 })
 </script>

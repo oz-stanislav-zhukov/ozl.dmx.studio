@@ -27,6 +27,6 @@ const frames = computed(() => monitorFrames(props.show.status, props.show.connec
 const cards = computed(() => fixtures.value
   .map(fixture => ({ fixture, cells: assignedCells(fixture, frames.value.get(fixture.universe) ?? EMPTY_FRAME) }))
   .filter(card => card.cells.length)
-  .map(card => ({ ...card, colour: sentColour(card.cells) })))
+  .map(card => ({ ...card, colour: sentColour(card.cells, card.fixture.profile) })))
 const manyUniverses = computed(() => new Set(fixtures.value.map(f => f.universe)).size > 1)
 </script>

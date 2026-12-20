@@ -103,7 +103,7 @@
   .lhistory__grid { stroke: var(--ov-track); vector-effect: non-scaling-stroke; }
   .lhistory__grid[y1='0'][y2='56'] { display: none; }
   .lhistory__area { fill: color-mix(in srgb, var(--color-accent) 16%, transparent); }
-  .lhistory polyline { stroke-width: 2; stroke-linejoin: round; }
+  .lhistory svg { mask-image: linear-gradient(to right, transparent, #000 9%); }
 
   &__gain { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ov-track);
     .gain-control { margin: 0; padding: 0; border: 0; }

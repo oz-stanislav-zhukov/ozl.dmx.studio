@@ -16,8 +16,8 @@
           <button
             v-for="pin in pins" :key="pin.key" type="button"
             class="monitor-stage__pin studio-monitor__button"
-            :class="{ 'monitor-stage__pin--edge': pin.y > 0.74 }"
-            :style="{ left: pin.x * 100 + '%', top: pin.y * 100 + '%', '--light': colours.get(pin.fixture.index) }"
+            :class="{ 'monitor-stage__pin--edge': pin.y > 0.74, 'monitor-stage__pin--spider': lights.get(pin.fixture.index)?.spider }"
+            :style="{ left: pin.x * 100 + '%', top: pin.y * 100 + '%', '--light': lights.get(pin.fixture.index)?.colour }"
             v-tippy="{ content: pin.description, theme: 'ozl', placement: 'top' }"
             :aria-label="pin.description"
             :aria-pressed="pin.selected"
@@ -30,7 +30,8 @@
             @click="click($event, pin.next, pin.fixture)"
             @keydown="key($event, pin.fixture)"
           >
-            <span class="monitor-stage__mark" aria-hidden="true">
+            <StageSpider v-if="lights.get(pin.fixture.index)?.spider" :levels="lights.get(pin.fixture.index)!.spider!" :address="formatAddress(pin.fixture.address)" />
+            <span v-else class="monitor-stage__mark" aria-hidden="true">
               <span class="studio-monitor__dot" />
               <span>{{ formatAddress(pin.fixture.address) }}</span>
               <span v-if="pin.fixtures.length > 1" class="monitor-stage__copies">×{{ pin.fixtures.length }}</span>
@@ -38,10 +39,11 @@
             <span v-if="!pin.dense || pin.selected" class="monitor-stage__name" aria-hidden="true">{{ pin.fixture.name }}</span>
           </button>
           <div v-if="preview" class="monitor-stage__pin monitor-stage__preview studio-monitor__button"
-            :class="{ 'monitor-stage__pin--edge': preview.position.y > 0.74 }"
-            :style="{ left: preview.position.x * 100 + '%', top: preview.position.y * 100 + '%', '--light': colours.get(preview.fixture.index) }"
+            :class="{ 'monitor-stage__pin--edge': preview.position.y > 0.74, 'monitor-stage__pin--spider': lights.get(preview.fixture.index)?.spider }"
+            :style="{ left: preview.position.x * 100 + '%', top: preview.position.y * 100 + '%', '--light': lights.get(preview.fixture.index)?.colour }"
             :data-coverage="coverage.get(preview.fixture.index)?.state" aria-hidden="true">
-            <span class="monitor-stage__mark"><span class="studio-monitor__dot" />{{ formatAddress(preview.fixture.address) }}</span>
+            <StageSpider v-if="lights.get(preview.fixture.index)?.spider" :levels="lights.get(preview.fixture.index)!.spider!" :address="formatAddress(preview.fixture.address)" />
+            <span v-else class="monitor-stage__mark"><span class="studio-monitor__dot" />{{ formatAddress(preview.fixture.address) }}</span>
             <span class="monitor-stage__name">{{ preview.fixture.name }}</span>
           </div>
         </div>
@@ -80,7 +82,7 @@
           :aria-pressed="selected === fixture.index" :data-coverage="coverage.get(fixture.index)?.state"
           @click="emit('select', fixture.index)"
         >
-          <span class="ov-glow" :style="{ '--light': colours.get(fixture.index) }" aria-hidden="true" />
+          <span class="ov-glow" :style="{ '--light': lights.get(fixture.index)?.colour }" aria-hidden="true" />
           <span class="monitor-fixtures__identity">
             <strong>{{ fixture.name }}</strong>
             <span v-if="fixture.profile !== fixture.name">{{ fixture.profile }}</span>
@@ -100,6 +102,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
+import StageSpider from './StageSpider.vue'
 import { useMonitorI18n } from './monitorStrings'
 import { useMonitorStageDrag } from './useMonitorStageDrag'
 import type { LayoutAvailability, LayoutFeedback } from './useMonitorPositionSave'
@@ -108,7 +111,7 @@ import './monitor-stage-layout.scss'
 import { fixturePins, fixtureRange, formatAddress, type Coverage, type MonitorFixture } from './monitorData'
 
 const props = defineProps<{
-  colours: ReadonlyMap<number, string | undefined>
+  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null }>
   fixtures: readonly MonitorFixture[]
   coverage: ReadonlyMap<number, Coverage>
   selected: number | null

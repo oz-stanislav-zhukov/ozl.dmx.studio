@@ -47,7 +47,7 @@
               type="button" class="monitor-channels__group-title studio-monitor__button"
               :aria-pressed="group.fixture.index === selected" @click="emit('select', group.fixture.index)"
             >
-              <span class="ov-glow" :style="{ '--light': sentColour(group.cells) }" aria-hidden="true" /><strong>{{ group.fixture.name }}</strong>
+              <span class="ov-glow" :style="{ '--light': sentColour(group.cells, group.fixture.profile) }" aria-hidden="true" /><strong>{{ group.fixture.name }}</strong>
               <span>A{{ fixtureRange(group.fixture) }}</span>
             </button>
             <MonitorSlotGrid v-if="group.cells.length" :cells="group.cells" :label="group.fixture.name" show-labels />

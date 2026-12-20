@@ -11,6 +11,7 @@
         <span>{{ noteName(first) }}–{{ noteName(first + 24) }}</span>
       </span>
       <span class="chord">{{ chord }}</span>
+      <slot />
     </header>
     <div class="keys" aria-hidden="true">
       <EngineMidiKey

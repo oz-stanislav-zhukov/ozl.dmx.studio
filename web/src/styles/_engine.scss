@@ -197,92 +197,20 @@
   }
 
   &__mix {
-    --eos-mix-background: #101116;
-
     grid-column: 1;
     grid-row: 3;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 8px 12px;
-    background: var(--eos-mix-background);
-    border-top: 1px solid #1d1f26;
-  }
-
-  &__mix-head {
-    display: flex;
-    align-items: baseline;
     gap: 8px;
-  }
-
-  &__mix-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: #d6d8dc;
+    padding: 12px 16px;
+    container: eos-bottom / inline-size;
+    background: #101116;
+    border-top: 1px solid #1d1f26;
   }
 
   &__mix-empty {
     font-size: 12px;
     color: #7d838d;
-  }
-
-  &__mix-bars {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  &__mix-row {
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr) 56px;
-    align-items: center;
-    gap: 8px;
-    font-size: 11px;
-  }
-
-  &__mix-label { color: #9aa0ab; }
-
-  &__mix-track {
-    --eos-mix-ink: var(--color-accent);
-    --eos-mix-pitch: 7px;
-    --eos-mix-segment: 4px;
-
-    min-width: 0;
-    height: 8px;
-
-    &--hit { --eos-mix-ink: var(--color-warning, #d9a441); }
-  }
-
-  // One mask for both states keeps every 4px LED aligned. Leave any
-  // fractional cell unpainted; the fill eases between whole-cell targets.
-  &__mix-segments {
-    display: block;
-    width: 100%;
-    width: round(down, 100%, var(--eos-mix-pitch));
-    height: 100%;
-    background: color-mix(in srgb, var(--eos-mix-ink) 23%, var(--eos-mix-background));
-    mask-image: repeating-linear-gradient(
-      to right,
-      #000 0 var(--eos-mix-segment),
-      transparent var(--eos-mix-segment) var(--eos-mix-pitch)
-    );
-  }
-
-  &__mix-fill {
-    display: block;
-    width: var(--eos-mix-level);
-    width: round(nearest, var(--eos-mix-level), var(--eos-mix-pitch));
-    max-width: 100%;
-    height: 100%;
-    background: var(--eos-mix-ink);
-    @include meter-motion.meter-fill-motion;
-  }
-
-  &__mix-value {
-    text-align: right;
-    color: #9aa0ab;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   &__status {
@@ -436,12 +364,6 @@
   .eos__deck-rhythm { gap: 5px; }
   .eos__meta-bpm { font-size: 16px; }
   .eos__meta-slip { padding-inline: 4px; }
-}
-
-// Paper's accent is selected for a light canvas; mix a brighter shade only
-// for its unchanging dark meter panel.
-:root[data-theme='paper'] .eos__mix-track:not(.eos__mix-track--hit) {
-  --eos-mix-ink: color-mix(in srgb, var(--color-accent) 74%, #fff);
 }
 
 @keyframes eos-skeleton-advance { to { background-position: -100% 0; } }

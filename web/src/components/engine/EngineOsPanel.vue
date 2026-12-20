@@ -105,37 +105,12 @@
       />
     </section>
 
-    <section v-if="mixVisible" id="eos-mix" class="eos__mix" :aria-label="t('engine.masterMix')">
-      <div class="eos__mix-head">
-        <span class="eos__mix-title">{{ t('engine.masterMix') }}</span>
-      </div>
-      <div v-if="audio || audioSeen" class="eos__mix-bars">
-        <div v-for="row in mixRows" :key="row.key" class="eos__mix-row">
-          <span class="eos__mix-label">{{ t(row.label) }}</span>
-          <span
-            class="eos__mix-track"
-            :class="{ 'eos__mix-track--hit': row.hit }"
-            role="meter"
-            :aria-label="t(row.label)"
-            :aria-valuemin="0"
-            :aria-valuemax="100"
-            :aria-valuenow="Math.round(pct(row) * 100)"
-            :aria-valuetext="val(row)"
-          >
-            <span class="eos__mix-segments" aria-hidden="true">
-              <span
-                class="eos__mix-fill"
-                :style="{ '--eos-mix-level': pct(row) * 100 + '%' }"
-              />
-            </span>
-          </span>
-          <span class="eos__mix-value">{{ val(row) }}</span>
-        </div>
-      </div>
+    <section v-if="mixVisible" id="eos-mix" class="eos__mix">
+      <EngineMix v-if="audio || audioSeen" :audio="audio" />
       <div v-else class="eos__mix-empty">{{ t('audio.unavailable') }}</div>
     </section>
 
-    <EngineMidi v-if="bottom === 'midi'" />
+    <EngineMidi v-if="bottom === 'midi'"><EngineMix compact :audio="audio" /></EngineMidi>
     <aside class="eos__status">
       <button
         type="button"
@@ -197,6 +172,7 @@ import { engineKeyInk } from '../../services/engineKeyInk'
 import { useEngineAssets } from '../../services/engineAssets'
 import { batteryIcon, engineSystem, statusPercent } from '../../services/engineSystem'
 import EngineMidi from './EngineMidi.vue'
+import EngineMix from './EngineMix.vue'
 import { deckLights, nearTrackEnd } from '../../services/engineMixer'
 import EngineMixerTrack from './EngineMixerTrack.vue'
 import EngineLane from './EngineLane.vue'
@@ -210,7 +186,7 @@ import { deckBusy, deckControlError, deckControlUnlocked, deckFadersEnabled, sen
 const show = awakeStore(useShowStore())
 const { t } = useI18n()
 const audio = computed(() => show.connected && show.audioView?.available && show.audioView.state !== 'stale' ? show.audioView : null)
-// Keep the meter rows in place (empty, no values) through a short link gap.
+// Keep the meters in place (empty, no values) through a short link gap.
 const audioSeen = ref(false)
 watch(audio, value => { if (value) audioSeen.value = true }, { immediate: true })
 
@@ -236,38 +212,6 @@ watch(bottom, next => {
   try { localStorage.setItem(BOTTOM, next ?? 'none') } catch { /* lasts until restart */ }
 })
 const mixVisible = computed(() => bottom.value === 'mix')
-
-// Engine OS master mix: use only the existing helper readings.
-type MixRow = { key: 'level' | 'bass' | 'mid' | 'high' | 'hit'; label: string; hit?: boolean }
-const mixRows: MixRow[] = [
-  { key: 'level', label: 'audio.level' },
-  { key: 'bass', label: 'audio.bass' },
-  { key: 'mid', label: 'audio.mid' },
-  { key: 'high', label: 'audio.high' },
-  { key: 'hit', label: 'audio.hit', hit: true },
-]
-
-function clamp01(v: number): number {
-  return Math.min(1, Math.max(0, Number.isFinite(Number(v)) ? Number(v) : 0))
-}
-
-function pct(row: MixRow): number {
-  if (!audio.value) return 0
-  if (row.key === 'level') {
-    const db = Number.isFinite(audio.value.dbFS) ? audio.value.dbFS : -120
-    return Math.min(1, Math.max(0, (db + 72) / 72))
-  }
-  return clamp01(audio.value[row.key])
-}
-
-function val(row: MixRow): string {
-  if (!audio.value) return t('common.na')
-  if (row.key === 'level') {
-    const db = audio.value.dbFS
-    return Number.isFinite(db) ? `${db.toFixed(1)} dB` : t('common.na')
-  }
-  return `${Math.round(clamp01(audio.value[row.key]) * 100)}%`
-}
 
 const presentationCache = new EnginePresentationCache()
 const presentation = computed(() => presentationCache.read(show.status, show.connected, show.statusElapsedMs, show.rtt, performance.now()))

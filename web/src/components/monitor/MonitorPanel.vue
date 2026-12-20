@@ -11,7 +11,7 @@
     </p>
 
     <MonitorStage
-      :fixtures="stageFixtures" :coverage="coverage" :colours="colours" :selected="selected"
+      :fixtures="stageFixtures" :coverage="coverage" :lights="lights" :selected="selected"
       :loading="show.loading" :historical="!show.connected && !!show.status"
       :edit-revision="editRevision" :availability="availability" :can-reset="canReset" :feedback="feedback"
       @select="selectFixture" @move="move" @reset="reset"
@@ -32,7 +32,7 @@ import MonitorStage from './MonitorStage.vue'
 import MonitorChannels from './MonitorChannels.vue'
 import MonitorReadout from './MonitorReadout.vue'
 import { monitorReadout } from './monitorReadout'
-import { EMPTY_FRAME, assignedCells, fixtureCoverage, sentColour, monitorFixtures, monitorFrames, monitorUniverses } from './monitorData'
+import { EMPTY_FRAME, assignedCells, fixtureCoverage, sentColour, spiderLevels, monitorFixtures, monitorFrames, monitorUniverses } from './monitorData'
 import { useMonitorI18n } from './monitorStrings'
 import { useMonitorPositionSave } from './useMonitorPositionSave'
 import './studio-monitor.scss'
@@ -55,7 +55,10 @@ const frame = computed(() => universe.value === null ? EMPTY_FRAME : frames.valu
 const universeFixtures = computed(() => fixtures.value.filter(item => item.universe === universe.value))
 const coverage = computed(() => new Map(fixtures.value.map(f => [f.index, fixtureCoverage(f, frames.value.get(f.universe) ?? EMPTY_FRAME)])))
 
-const colours = computed(() => new Map(fixtures.value.map(f => [f.index, sentColour(assignedCells(f, frames.value.get(f.universe) ?? EMPTY_FRAME))])))
+const lights = computed(() => new Map(fixtures.value.map(f => {
+  const cells = assignedCells(f, frames.value.get(f.universe) ?? EMPTY_FRAME)
+  return [f.index, { colour: sentColour(cells, f.profile), spider: spiderLevels(f.profile, cells) }]
+})))
 const running = computed(() => show.connected && show.status?.running === true)
 const expired = computed(() => show.statusElapsedMs > 1500)
 const readout = computed(() => monitorReadout(show.status, show.audioView, show.connected, show.loading, expired.value))
