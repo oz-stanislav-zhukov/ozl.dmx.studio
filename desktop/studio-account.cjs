@@ -34,7 +34,7 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     await save({ list: book.list.filter(row => row.login !== login), ...(book.active === login ? { active: null } : {}) })
   }
   const accounts = () => book.list.map(row => ({ login: row.login, nick: row.profile?.nick || row.login, avatar: row.profile?.avatar ?? '',
-    record: row.record !== false, active: row.login === book.active, player: row.login === book.player }))
+    record: row.record !== false, active: row.login === book.active, player: row.login === book.player, light: row.login === book.light }))
   const current = async () => {
     await open()
     if (!session) throw fail('signed-out')
@@ -148,6 +148,13 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
       if (login !== book.player) { await save({ player: login }); handle.playerChanged?.() }
       return { accounts: accounts() }
     },
+    // Who runs the light. Nobody until marked; a second click takes the mark off.
+    async light({ login }) {
+      await open()
+      if (!find(login)) throw fail('signed-out')
+      await save({ light: login === book.light ? null : login })
+      return { accounts: accounts() }
+    },
     async upload({ force, ...input }) {
       await current()
       let next = await document.collect(input)
@@ -207,6 +214,10 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     const row = find(book.player)
     return row && row.record !== false ? row.login : null
   }
+  handle.lighting = async () => {
+    await open()
+    return find(book.light)?.login ?? null
+  }
   const owner = async login => {
     await open()
     const row = find(login)
@@ -223,6 +234,7 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   handle.sendLive = async (login, live) => {
     await callAs(await owner(login), 'POST', '/live', { live })
   }
+  handle.sendLight = async (login, on) => { await callAs(await owner(login), 'POST', '/light', { on }) }
   handle.sendPanel = async (login, body, asset = false) => callAs(await owner(login), 'POST', asset ? '/panel/asset' : '/panel', body)
   return handle
 }

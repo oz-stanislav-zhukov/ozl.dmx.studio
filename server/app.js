@@ -64,6 +64,7 @@ export function createApp({ directory, now = Date.now }) {
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
       return live.put(session, body)
     },
+    'POST /light': (session, body) => { take('light:' + session.account, 1800, HOUR); return live.putLight(session, body) },
     'POST /panel': (session, body) => {
       take('panel:' + session.account, 12_000, HOUR)
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')

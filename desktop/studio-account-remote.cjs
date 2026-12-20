@@ -17,7 +17,7 @@ function createAccountRemote({ origin = NY27_ORIGIN, request = fetch } = {}) {
     let response, text
     try {
       response = await request(origin + base + path, {
-        method, redirect: 'error', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(path === '/live' || path === '/panel' ? 8000 : 45_000),
+        method, redirect: 'error', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(['/live', '/panel', '/light'].includes(path) ? 8000 : 45_000),
         headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         body: body ? JSON.stringify(body) : undefined,

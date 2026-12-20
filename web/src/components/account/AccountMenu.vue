@@ -5,6 +5,7 @@
         <div class="account-menu__head">
           <span>{{ copy.menu.accounts }}</span>
           <span v-tippy="{ content: copy.menu.hint, theme: 'ozl' }">{{ copy.menu.player }}</span>
+          <span v-tippy="{ content: copy.menu.lightHint, theme: 'ozl' }">{{ copy.menu.light }}</span>
         </div>
         <div v-for="row in accounts" :key="row.login" class="account-menu__row">
           <button type="button" class="ui-context-menu__item account-menu__who" :class="{ 'account-menu__who--active': row.active }" :aria-current="row.active || undefined" :disabled="busy" @click="pick(row)">
@@ -13,6 +14,9 @@
           </button>
           <button type="button" class="ui-context-menu__item account-menu__player" role="radio" :aria-checked="row.player" :aria-label="fill(copy.menu.plays, { name: row.nick })" :disabled="busy" @click="run(() => accountCall('player', { login: row.login }))">
             <span><UIIcon v-if="row.player" name="check" :size="12" /></span>
+          </button>
+          <button type="button" class="ui-context-menu__item account-menu__player" role="checkbox" :aria-checked="row.light" :aria-label="fill(copy.menu.lights, { name: row.nick })" :disabled="busy" @click="run(() => accountCall('light', { login: row.login }))">
+            <span><UIIcon v-if="row.light" name="check" :size="12" /></span>
           </button>
         </div>
         <div class="ui-context-menu__separator" role="separator" />

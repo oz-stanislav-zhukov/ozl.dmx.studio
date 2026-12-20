@@ -130,4 +130,28 @@ function createLiveShare({ rpc, account, poll = 700, repeat = 20_000, slowest = 
   return { start: loop, run, close() { stopped = true; clearTimeout(timer) } }
 }
 
-module.exports = { createPlaysRPC, createPlayDelivery, createLiveShare }
+// The marked account runs the light while the DMX output is really on.
+function createLightShare({ running, account, poll = 2500, repeat = 20_000, slowest = 15_000 }) {
+  let told = null, at = 0, failed = 0, timer, stopped = false // told: whose page says so now
+  async function step() {
+    const login = await account.lighting()
+    const next = login && await running() ? login : null
+    if (told && told !== next) {
+      // The page also forgets by itself, so an account that left is no trouble.
+      await account.sendLight(told, false).catch(error => { if (error.code !== 'signed-out') throw error })
+      told = null
+    }
+    if (!next || told === next && Date.now() - at < repeat) return
+    await account.sendLight(next, true)
+    told = next
+    at = Date.now()
+  }
+  const run = () => step().then(() => { failed = 0 }, () => { failed++ })
+  function loop() {
+    if (stopped) return
+    void run().finally(() => { if (!stopped) timer = setTimeout(loop, failed ? Math.min(slowest, poll * 2 ** failed) : poll) })
+  }
+  return { start: loop, run, close() { stopped = true; clearTimeout(timer) } }
+}
+
+module.exports = { createPlaysRPC, createPlayDelivery, createLiveShare, createLightShare }

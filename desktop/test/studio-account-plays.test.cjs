@@ -7,7 +7,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
-const { createLiveShare, createPlayDelivery, createPlaysRPC } = require('../studio-account-plays.cjs')
+const { createLightShare, createLiveShare, createPlayDelivery, createPlaysRPC } = require('../studio-account-plays.cjs')
 
 const play = title => ({ id: randomUUID(), title, playedMs: 40_000 })
 
@@ -96,4 +96,22 @@ test('what plays now is told on change, repeated while it plays and told again a
   login = null; live = [{ title: 'Two', artist: '' }]
   await share.run()
   assert.equal(sent.length, 3, 'nothing leaves while recording is off')
+})
+
+test('the light mark shows only while the output runs', async () => {
+  const sent = []
+  let login = null, on = false
+  const share = createLightShare({ running: async () => on, account: { lighting: async () => login, sendLight: async (...row) => { sent.push(row) } } })
+  await share.run()
+  login = 'oz'
+  await share.run()
+  assert.deepEqual(sent, [])
+  on = true
+  await share.run(); await share.run()
+  assert.deepEqual(sent, [['oz', true]])
+  login = 'friend'
+  await share.run()
+  on = false
+  await share.run(); await share.run()
+  assert.deepEqual(sent.slice(1), [['oz', false], ['friend', true], ['friend', false]])
 })

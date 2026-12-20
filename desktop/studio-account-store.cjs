@@ -18,7 +18,7 @@ function createAccountStore(profile, safeStorage) {
   const missing = error => { if (error.code === 'ENOENT') return null; throw error }
   return {
     async available() { try { return await safeStorage.isAsyncEncryptionAvailable() === true } catch { return false } },
-    // { active, player, list }: who is signed in, who plays the set, all accounts.
+    // { active, player, light, list }: who is signed in, who plays, who runs the light, all accounts.
     async load() {
       const data = await fs.readFile(file).catch(missing)
       let value

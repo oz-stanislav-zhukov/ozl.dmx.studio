@@ -16,7 +16,10 @@
       </g>
       <line v-if="headX !== null" class="eos__playhead" :x1="headX" :x2="headX" y1="0" y2="100" />
     </svg>
-    <span v-if="paths" class="eos__lane-hint" data-native-wave>{{ hint }}</span>
+    <span v-if="paths" class="eos__lane-hint" data-native-wave>
+      {{ hint }}
+      <span v-if="percent !== null" class="eos__lane-progress" aria-hidden="true"><span :key="detailProgress?.phase" :style="{ width: percent + '%' }" /></span>
+    </span>
     <span v-else-if="!deck.live" class="eos__lane-hint">{{ t('overview.noTelemetry') }}</span>
     <span v-else-if="nativeWave" class="eos__lane-hint">{{ t('engine.nativeNoPosition') }}</span>
   </div>
@@ -75,6 +78,10 @@ const hint = computed(() => {
   const p = props.detailProgress
   if (p) return t('engine.detail_' + p.phase, { n: p.percent })
   return t('engine.nativeWave')
+})
+const percent = computed(() => {
+  const p = props.detailProgress
+  return zoomed.value && !props.detailWave && p && (p.phase === 'download' || p.phase === 'analyze') ? p.percent : null
 })
 const gridX = Array.from({ length: 21 }, (_, i) => i * 50)
 const span = 16

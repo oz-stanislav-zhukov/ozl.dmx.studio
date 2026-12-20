@@ -6,13 +6,14 @@ import { Refusal } from './validate.js'
 const FORGET = 45_000, BEAT = 12_000, READERS = 200
 
 export function createLive(now, owner) {
-  const rows = new Map(), readers = new Set()
+  const rows = new Map(), lights = new Map(), readers = new Set()
   let timer
 
   const get = account => {
     const row = rows.get(account)
     return !row ? null : row.at > now() - FORGET ? row.live : []
   }
+  const lit = account => lights.get(account) > now() - FORGET
   // A page closed by its owner stops at once, not at the next visit.
   function send(reader, text) {
     if (reader.account && owner(reader.handle) !== reader.account) return reader.res.end()
@@ -27,6 +28,8 @@ export function createLive(now, owner) {
   function state(reader) {
     const live = JSON.stringify(reader.handles ? several(reader.handles) : get(reader.account))
     if (live !== reader.sent) { reader.sent = live; send(reader, 'event: live\ndata: ' + live + '\n\n') }
+    const light = JSON.stringify(reader.handles ? Object.fromEntries(reader.handles.map(handle => [handle, lit(owner(handle))])) : lit(reader.account))
+    if (light !== reader.light) { reader.light = light; send(reader, 'event: light\ndata: ' + light + '\n\n') }
   }
   const each = (account, work) => { for (const reader of readers) if (reader.account === account) work(reader) }
   const tell = account => { for (const reader of readers) if (reader.handles || reader.account === account) state(reader) }
@@ -44,6 +47,15 @@ export function createLive(now, owner) {
 
   return {
     get,
+    lit,
+    // Who runs the light of the party now.
+    putLight(session, { on }) {
+      if (typeof on !== 'boolean') throw new Refusal(400, 'invalid-live')
+      if (on) lights.set(session.account, now())
+      else lights.delete(session.account)
+      tell(session.account)
+      return {}
+    },
     put(session, body) {
       if (!Array.isArray(body.live) || body.live.length > 2) throw new Refusal(400, 'invalid-live')
       const live = body.live.map(row => ({ title: check.line(row?.title, 160, 'title'), artist: check.line(row?.artist ?? '', 120, 'artist') }))

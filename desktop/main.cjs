@@ -21,7 +21,7 @@ const { createAccountRemote } = require('./studio-account-remote.cjs')
 const { createAccountSsh } = require('./studio-account-ssh.cjs')
 const { createAccountStore } = require('./studio-account-store.cjs')
 const { createDocument } = require('./studio-account-document.cjs')
-const { createLiveShare, createPlayDelivery } = require('./studio-account-plays.cjs')
+const { createLightShare, createLiveShare, createPlayDelivery } = require('./studio-account-plays.cjs')
 
 // Only the Go bridge receives this explicit opt-in, never a renderer or admin window.
 let nowPlayingLaunch = consumeNowPlayingEnv()
@@ -296,7 +296,12 @@ async function start() {
     return image.isEmpty() ? null : image.resize({ width: 144, quality: 'best' }).toJPEG(84)
   } })
   panelShare.start()
-  w.once('closed', () => { removeAccountIpc(); playDelivery.close(); liveShare.close(); panelShare.close() })
+  const lightShare = createLightShare({ account, running: async () => {
+    const reply = await fetch(origin + '/api/status/recent', { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(4500) }).catch(() => null)
+    return reply?.ok ? (await reply.json()).running === true : false
+  } })
+  lightShare.start()
+  w.once('closed', () => { removeAccountIpc(); playDelivery.close(); liveShare.close(); panelShare.close(); lightShare.close() })
   contents.setWindowOpenHandler(({ url, referrer, postBody }) => {
     if (sameOrigin(contents.getURL(), origin) && (!referrer?.url || sameOrigin(referrer.url, origin))) {
       if (isNy27AdminLink(url)) {

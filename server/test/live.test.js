@@ -42,7 +42,13 @@ test('an open page hears at once what plays, and a closed one stops', async t =>
   assert.deepEqual((await call('GET', '/people/oz_dj')).body.live, two)
   for (const live of [[{}], [two[0], two[0], two[0]], 'x']) assert.equal((await call('POST', '/live', { live }, token)).status, 400)
   assert.equal((await call('POST', '/live', { live: two })).status, 401)
+  assert.equal((await call('POST', '/light', { on: 1 }, token)).status, 400)
+  await call('POST', '/light', { on: true }, token)
+  assert.ok(await until('event: light\ndata: true'))
+  await seen('event: light\ndata: {"oz_dj":true,"nobody":false}')
+  assert.equal((await call('GET', '/people/oz_dj')).body.light, true)
   time += 60_000
+  assert.equal((await call('GET', '/people/oz_dj')).body.light, false)
   assert.deepEqual((await call('GET', '/people/oz_dj')).body.live, [], 'a computer that went away is forgotten')
   await call('PATCH', '/me', { open: false, record: false }, token)
   assert.equal(await until('never'), false, 'the stream of a closed page ends')

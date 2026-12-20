@@ -11,7 +11,7 @@ export interface AccountState {
   devices?: Device[]; snapshots?: Version[]; base?: string; undo?: number | null; sshLocked?: boolean; offline?: string
   accounts?: KnownAccount[]
 }
-export interface KnownAccount { login: string; nick: string; avatar: string; record: boolean; active: boolean; player: boolean }
+export interface KnownAccount { login: string; nick: string; avatar: string; record: boolean; active: boolean; player: boolean; light: boolean }
 export type Local = Record<string, string>
 export interface Mine { local: Local; show: ShowConfig | null }
 export interface Loaded {
@@ -31,6 +31,7 @@ interface Calls {
   logout: [object, object]
   switch: [{ login: string }, object]
   player: [{ login: string }, { accounts: KnownAccount[] }]
+  light: [{ login: string }, { accounts: KnownAccount[] }]
   upload: [Mine & { force?: boolean }, { conflict?: Version; snapshots?: Version[] }]
   download: [Mine & { id: string }, Loaded]
   undo: [Mine, Loaded]

@@ -1,14 +1,16 @@
 .account-menu {
-  width: 290px;
+  width: 320px;
 
   &__head {
-    display: flex;
-    justify-content: space-between;
-    padding: 6px 10px 4px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 56px 56px;
+    padding-block: 6px 4px;
     color: var(--color-text-secondary);
     font-size: 11px;
+    span { text-align: center; }
+    span:first-child { padding-left: 10px; text-align: left; }
   }
-  &__row { display: grid; grid-template-columns: minmax(0, 1fr) 64px; }
+  &__row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px; }
   .account-menu__who {
     gap: 10px;
     min-height: 40px;
