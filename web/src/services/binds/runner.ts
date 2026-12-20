@@ -8,6 +8,7 @@ import type { MixKeys } from '../mixKeys'
 import type { RawFaders, RawValue } from '../rawFaders'
 import type { useScopedManualSource } from '../scopedManualSource'
 import { fixturePlace, type Bind, type BindItem, type BindPart, type ChannelWish } from './model'
+import { groupIdOf, stepPlaces } from '../fixtureGroups'
 
 export type BindError = 'offline' | 'stopped' | 'missing' | 'failed'
 export type Run = {
@@ -216,22 +217,27 @@ export function createRunner({ show, control, raw, mix, sources, looks, entry, f
       if (run.signal.aborted) throw new Aborted()
       if (step.direct && run.nested) continue
       let task: Promise<void> | undefined
+      // One fixture, or every present member of a group, side by side.
+      const places = 'fixture' in step ? stepPlaces(step.fixture, step.kind !== 'mode')
+        .filter(p => groupIdOf(step.fixture) === null || control.fixtures.value.some(f => fixturePlace(f.target) === p)) : []
+      if ('fixture' in step && !places.length) { run.fail(new BindFailure('missing')); continue }
+      const all = (work: (place: string) => Promise<void>) => Promise.all(places.map(work)).then(() => undefined)
       if (step.kind === 'mode') {
-        inLane(run, step.fixture, () => {
-          const wanted = step.value === 'toggle' ? look(step.fixture).owner === 'music' ? 'manual' : 'auto' : step.value
-          giveBack(run, step.fixture)
-          return ensure(run, step.fixture, wanted)
+        for (const place of places) inLane(run, place, () => {
+          const wanted = step.value === 'toggle' ? look(place).owner === 'music' ? 'manual' : 'auto' : step.value
+          giveBack(run, place)
+          return ensure(run, place, wanted)
         })
       } else if (step.kind === 'channel') {
-        inLane(run, step.fixture, () => setChannel(run, step.fixture, step.channel, step.value))
+        for (const place of places) inLane(run, place, () => setChannel(run, place, step.channel, step.value))
       } else if (step.kind === 'look') {
-        inLane(run, step.fixture, () => setLook(run, step.fixture, step.look))
+        for (const place of places) inLane(run, place, () => setLook(run, place, step.look))
       } else if (step.kind === 'wait') await pause(step.ms, run.signal)
       else if (step.kind === 'fader') {
         const to = step.velocity ? Math.round(step.to * run.velocity) : step.to
-        task = slide(run, step.fixture, [{ channel: step.channel, from: step.from, to }], step.ms)
+        task = all(place => slide(run, place, [{ channel: step.channel, from: step.from, to }], step.ms))
       } else if (step.kind === 'preset') {
-        task = slide(run, step.fixture, step.values.map((to, i) => ({ channel: i + 1, from: null, to })), step.ms)
+        task = all(place => slide(run, place, step.values.map((to, i) => ({ channel: i + 1, from: null, to })), step.ms))
       } else task = part(run, step)
       if (!task) continue
       const safe = task.catch(run.fail)

@@ -51,6 +51,7 @@ import { lookName, useBindStrings } from '../../i18n/binds'
 import { useManualConsoleStrings } from '../../i18n/manualConsole'
 import { fixturePlace, MAX_MS, type Bind, type BindItem } from '../../services/binds/model'
 import { manualAudioSources } from '../../services/manualChannelAudio'
+import { fixtureGroups, groupIdOf, groupPlace, stepPlaces } from '../../services/fixtureGroups'
 import type { ManualBankView } from '../fixtures/manualStrips'
 import { stepIcons, switchable, type FrameReader } from './bindSteps'
 
@@ -68,19 +69,24 @@ type Patch = Partial<{
 const put = (patch: Patch) => emit('change', { ...props.step, ...patch } as BindItem)
 
 const place = computed(() => 'fixture' in props.step ? props.step.fixture : '')
-const view = computed(() => props.banks.find(b => fixturePlace(b.fixture) === place.value))
+// A group shows the channels and looks of its first member.
+const lead = (at: string) => groupIdOf(at) === null ? at : stepPlaces(at, true)[0] ?? ''
+const view = computed(() => props.banks.find(b => fixturePlace(b.fixture) === lead(place.value)))
 type Option = { value: string; label: string; disabled?: boolean }
 const known = (options: Option[], value: string, missing: string): Option[] =>
   options.some(o => o.value === value) ? options : [{ value, label: missing, disabled: true }, ...options]
 
 const fixtureOptions = computed(() =>
-  known(props.banks.map(b => ({ value: fixturePlace(b.fixture), label: b.fixture.name })), place.value, copy.value.none))
+  known([
+    ...props.banks.map(b => ({ value: fixturePlace(b.fixture), label: b.fixture.name })),
+    ...fixtureGroups.value.map(g => ({ value: groupPlace(g.id), label: copy.value.group.replace('{name}', g.name || copy.value.groupUnnamed) })),
+  ], place.value, copy.value.none))
 const strips = computed(() => view.value ? props.step.kind === 'channel' ? switchable(view.value) : view.value.strips : [])
 const channelOptions = computed(() => known(strips.value.map(s => ({ value: String(s.channel), label: s.name })), channel.value, copy.value.none))
 const fixture = computed({
   get: () => place.value,
   set: next => {
-    const bank = props.banks.find(b => fixturePlace(b.fixture) === next)
+    const bank = props.banks.find(b => fixturePlace(b.fixture) === lead(next))
     if (!bank || next === place.value) return
     if (props.step.kind === 'preset') put({ fixture: next, values: props.read(bank) })
     else if (props.step.kind === 'channel') put({ fixture: next, channel: switchable(bank)[0]?.channel ?? 1, value: 'manual' })

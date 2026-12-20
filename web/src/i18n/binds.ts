@@ -24,7 +24,7 @@ const ru = {
   from: 'от', to: 'до', now: 'сейчас', over: 'за', sec: 'с', velocity: 'По силе удара', together: 'Не ждать: следующее действие сразу',
   direct: 'Только когда нажал сам: из другого бинда пропускать',
   remember: 'Запомнить как сейчас', remembered: '{n} кан.', partOn: 'включение', partOff: 'выключение',
-  up: 'Выше', down: 'Ниже', drop: 'Убрать', none: 'Нет в патче', missingBind: 'Бинд удалён',
+  up: 'Выше', down: 'Ниже', drop: 'Убрать', none: 'Нет в патче', missingBind: 'Бинд удалён', group: 'Группа: {name}', groupUnnamed: 'без названия',
   errors: {
     offline: 'Нет связи', stopped: 'Выход остановлен', missing: 'Прибор, канал или бинд из сценария не найден',
     failed: 'Прибор не ответил, сценарий не доигран',
@@ -53,7 +53,7 @@ const en: typeof ru = {
   from: 'from', to: 'to', now: 'now', over: 'in', sec: 's', velocity: 'By key velocity', together: 'Do not wait: next action at once',
   direct: 'Only when pressed by you: skip when another bind plays it',
   remember: 'Store current values', remembered: '{n} ch', partOn: 'on', partOff: 'off',
-  up: 'Up', down: 'Down', drop: 'Remove', none: 'Not in the patch', missingBind: 'Deleted bind',
+  up: 'Up', down: 'Down', drop: 'Remove', none: 'Not in the patch', missingBind: 'Deleted bind', group: 'Group: {name}', groupUnnamed: 'unnamed',
   errors: {
     offline: 'No link', stopped: 'Output stopped', missing: 'A fixture, channel or bind of the scenario is missing',
     failed: 'The fixture did not answer, scenario stopped',

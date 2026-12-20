@@ -102,6 +102,7 @@
                 <UIIcon name="plus" :size="13" />{{ t('fixtures.add') }}
               </UIButton>
             </div>
+            <FixtureGroups />
           </div>
         </div>
       </section>
@@ -123,6 +124,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import FixtureGroups from './FixtureGroups.vue'
 import type { Instance, Props } from 'tippy.js'
 import WorkspaceHeader from '../overview/WorkspaceHeader.vue'
 import UIButton from '../../shared/ui/UIButton.vue'

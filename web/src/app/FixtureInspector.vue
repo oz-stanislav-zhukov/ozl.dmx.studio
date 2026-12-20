@@ -4,10 +4,14 @@
       <UIIcon name="lamp" :size="16" />
       <div class="studio-inspector__name">
         <p>{{ t('workbench.fixtureEdit') }}</p>
-        <h2 id="studio-fixture-name">{{ fixture.profile || t('workbench.item') }}</h2>
+        <h2 id="studio-fixture-name">{{ fixture.name || fixture.profile || t('workbench.item') }}</h2>
       </div>
       <code v-if="dmxAddress" class="studio-inspector__address">{{ dmxAddress }}</code>
     </header>
+    <div class="studio-inspector__field">
+      <label for="studio-inspector-name">{{ t('fixtures.name') }}</label>
+      <UIInput id="studio-inspector-name" :model-value="fixture.name ?? ''" :placeholder="fixture.profile" @update:model-value="setName" />
+    </div>
     <div class="studio-inspector__field">
       <label for="studio-inspector-profile">{{ t('fixtures.profile') }}</label>
       <UISelect id="studio-inspector-profile" v-model="fixture.profile" :options="profileOptions" @update:model-value="onProfileChange" />
@@ -38,6 +42,14 @@
           <UIInputNumber id="studio-inspector-y" :model-value="fixture.y ?? 0.5" @update:model-value="fixture.y = $event" :min="0" :max="1" :step="0.05" />
         </div>
       </div>
+    </div>
+
+    <!-- Repeat another fixture of the same profile, byte for byte. -->
+    <div v-if="syncOptions.length > 1" class="studio-inspector__field">
+      <label for="studio-inspector-sync">{{ t('fixtures.syncWith') }}</label>
+      <UISelect id="studio-inspector-sync" :model-value="fixture.syncWith ?? ''" :options="syncOptions"
+        aria-describedby="studio-inspector-sync-note" @update:model-value="setSync" />
+      <p id="studio-inspector-sync-note" class="inspector__hint">{{ t('fixtures.syncHint') }}</p>
     </div>
 
     <!-- A Spider can hang as the mirror image of another one. -->
@@ -92,6 +104,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UIIcon from '../shared/ui/UIIcon.vue'
 import UISelect from '../shared/ui/UISelect.vue'
+import UIInput from '../shared/ui/UIInput.vue'
 import UIInputNumber from '../shared/ui/UIInputNumber.vue'
 import UISwitch from '../shared/ui/UISwitch.vue'
 import UIButton from '../shared/ui/UIButton.vue'
@@ -127,6 +140,20 @@ const profileOptions = computed(() => show.profiles.map(p => ({ value: p.name, l
 // Motor movement control only for the canonical BEKBOES DW-8BLL 18CH and
 // only when the helper reports motor parking support (capabilities flag).
 const isBek = computed(() => isCanonicalBekboes(fixture.value.profile))
+const syncOptions = computed(() => [
+  { value: '', label: t('fixtures.syncNone') },
+  ...show.draft.patch.filter((other, i) => i !== props.index && other.profile === fixture.value.profile && !other.syncWith)
+    .map(other => ({ value: other.universe + ':' + other.address, label: (other.name || other.profile) + ' · ' + other.universe + '.' + String(other.address).padStart(3, '0') })),
+])
+function setSync(value: string | number) {
+  if (value) fixture.value.syncWith = String(value)
+  else delete fixture.value.syncWith
+}
+function setName(value: string | number) {
+  const name = String(value).slice(0, 40)
+  if (name.trim()) fixture.value.name = name
+  else delete fixture.value.name
+}
 const isSpider = computed(() => fixture.value.profile === 'LED Mini Spider 15CH Show')
 const motorParkingSupported = computed(() => show.status?.capabilities?.motorParking === 1)
 const motionEnabled = computed(() => fixture.value.motionEnabled === true)

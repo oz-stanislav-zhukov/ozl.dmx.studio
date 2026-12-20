@@ -348,6 +348,11 @@ func (f *Feature) Validated(config map[string]any) (map[string]any, error) {
 		}
 		name, _ := p.(string)
 		width := profileWidth(name, custom)
+		if lead, exists := fx["syncWith"]; exists {
+			if s, ok := lead.(string); !ok || len(s) > 16 {
+				return nil, modkit.Bad("syncWith must be universe:address")
+			}
+		}
 		if mirror, exists := fx["mirror"]; exists {
 			if _, ok := mirror.(bool); !ok {
 				return nil, modkit.Bad("mirror must be boolean")
@@ -520,6 +525,7 @@ func (f *Feature) Render(now float64) map[int][]byte {
 			frame[address-1+offset] = byte(v)
 		}
 	}
+	f.syncFollowers(patch, frames)
 	f.manual.ready = f.manual.revision
 	return frames
 }

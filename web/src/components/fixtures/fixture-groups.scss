@@ -1,0 +1,58 @@
+.fixture-groups {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    h3 { margin: 0; }
+    > :last-child { margin-left: auto; }
+  }
+  &__info { color: var(--color-text-subtle); cursor: help; }
+  &__empty { margin: 0; color: var(--color-text-secondary); font-size: 12px; }
+
+  &__card {
+    display: grid;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 10px;
+  }
+  &__row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+
+    > :first-child { flex: 1; min-width: 0; }
+  }
+  &__members { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  &__member {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 26px;
+    padding: 0 9px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 999px;
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: background-color .2s, color .2s, border-color .2s, transform .2s;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover { transition: 0s; background: var(--color-chrome-hover, rgb(255 255 255 / .06)); color: var(--color-text); }
+    }
+    &:active { transition: 0s; transform: scale(.97); }
+    &[aria-pressed='true'] { border-color: var(--color-accent); color: var(--color-text-strong); }
+    &.is-gone { cursor: default; opacity: .6; }
+    &.is-gone button { display: inline-grid; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+
+    @media (pointer: coarse) { min-height: 44px; }
+  }
+}
