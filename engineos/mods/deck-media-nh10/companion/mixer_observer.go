@@ -26,7 +26,20 @@ type deckLights struct {
 	PhaseMS        int      `json:"phaseMs"`
 }
 
+type padCell struct {
+	Label  string `json:"label"`
+	Color  string `json:"color"`
+	Active bool   `json:"active"`
+}
+
+type padBank struct {
+	Mode   string    `json:"mode"`
+	Offset int       `json:"offset"`
+	Cells  []padCell `json:"cells"`
+}
+
 type mixerSample struct {
+	Pads   []*padBank  `json:"pads,omitempty"`
 	Lights *deckLights `json:"lights,omitempty"`
 	mixerValues
 	Version    int   `json:"version"`
@@ -39,6 +52,7 @@ type mixerState struct {
 }
 
 type mixerStatus struct {
+	Pads   []*padBank  `json:"-"`
 	Lights *deckLights `json:"-"`
 	mixerValues
 	Source string `json:"source"`
@@ -81,7 +95,7 @@ func (s *store) mixerRead(now time.Time) *mixerStatus {
 	if age < 0 || age >= mixerFresh || receiptAge < 0 || receiptAge >= mixerFresh {
 		return nil
 	}
-	return &mixerStatus{Lights: s.mixer.Lights, mixerValues: s.mixer.mixerValues, Source: "nh10-planck", AgeMS: age.Milliseconds()}
+	return &mixerStatus{Pads: s.mixer.Pads, Lights: s.mixer.Lights, mixerValues: s.mixer.mixerValues, Source: "nh10-planck", AgeMS: age.Milliseconds()}
 }
 
 // Called only from the same loopback/Host/Origin-guarded private publisher as
@@ -92,11 +106,14 @@ func (s *store) publishMixer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in mixerSample
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512))
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	d.DisallowUnknownFields()
-	if d.Decode(&in) != nil || d.Decode(new(any)) != io.EOF || !s.mixerWrite(in, time.Now()) {
+	err := d.Decode(&in)
+	if err != nil || d.Decode(new(any)) != io.EOF ||
+		(len(in.Pads) == 0 && r.ContentLength > 512) || (len(in.Pads) != 0 && len(in.Pads) != 2) ||
+		!s.mixerWrite(in, time.Now()) {
 		http.Error(w, "invalid mixer snapshot", http.StatusBadRequest)
 		return
 	}
-	jsonReply(w, map[string]any{"version": 1, "deckLightsV1": true})
+	jsonReply(w, map[string]any{"version": 1, "deckLightsV1": true, "deckPadsV1": true})
 }

@@ -46,6 +46,26 @@ export function engineMixer(status: unknown, connected: boolean, elapsedMs: numb
   }
 }
 
+export function deckPads(status: unknown, connected: boolean, elapsed: number) {
+  const mix = record(record(record(status)?.engine)?.deckMixer)
+  if (!connected || !age(elapsed) || mix?.source !== 'nh10-planck' || !age(mix.ageMs)
+    || mix.ageMs + elapsed >= maxAgeMs || !Array.isArray(mix.pads) || mix.pads.length !== 2) return null
+  const banks = mix.pads.map(value => {
+    const bank = record(value)
+    if (!bank || typeof bank.mode !== 'string' || !bank.mode || !Array.isArray(bank.cells) || bank.cells.length !== 4) return null
+    const cells = bank.cells.map(value => {
+      const cell = record(value)
+      return {
+        label: typeof cell?.label === 'string' ? cell.label : '',
+        color: typeof cell?.color === 'string' && /^#[0-9a-f]{6}$/i.test(cell.color) ? cell.color : '',
+        active: cell?.active === true,
+      }
+    })
+    return { mode: bank.mode, second: bank.offset === 4, cells }
+  })
+  return banks.some(Boolean) ? banks : null
+}
+
 // Read the current report directly. Never retain Slip across a lost link.
 export function deckLights(status: unknown, connected: boolean, elapsed: number) {
   const mix = record(record(record(status)?.engine)?.deckMixer)

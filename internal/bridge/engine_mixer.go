@@ -16,7 +16,20 @@ type deckLights struct {
 	PhaseMS        int      `json:"phaseMs"`
 }
 
+type padCell struct {
+	Label  string `json:"label"`
+	Color  string `json:"color"`
+	Active bool   `json:"active"`
+}
+
+type padBank struct {
+	Mode   string    `json:"mode"`
+	Offset int       `json:"offset"`
+	Cells  []padCell `json:"cells"`
+}
+
 type deckMixerFrame struct {
+	Pads    []*padBank  `json:"pads,omitempty"`
 	Lights  *deckLights `json:"lights,omitempty"`
 	Source  string      `json:"source"`
 	AgeMS   *float64    `json:"ageMs"`

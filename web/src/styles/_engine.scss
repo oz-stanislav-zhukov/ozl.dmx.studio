@@ -147,6 +147,8 @@
     color: #b9bcc2;
   }
 
+  &__waves--pads.eos__waves { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; }
+
   &__waves {
     grid-column: 1;
     display: grid;

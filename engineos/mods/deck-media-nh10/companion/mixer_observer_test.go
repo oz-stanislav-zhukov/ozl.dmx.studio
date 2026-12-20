@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -101,7 +103,7 @@ func TestMixerDeckLightsNegotiation(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 	out := httptest.NewRecorder()
-	s.reader(readAddress).ServeHTTP(out, localRequest("GET", readAddress, "/status", nil))
+	s.reader(readAddress).ServeHTTP(out, localRequest("GET", readAddress, "/status", strings.NewReader("")))
 	for _, field := range []string{`"deckLightsV1"`, `"slip1":true`, `"slip2":false`, `"warningSeconds":0`, `"periodMs":960`} {
 		if !strings.Contains(out.Body.String(), field) {
 			t.Fatal(out.Body.String())
@@ -109,5 +111,35 @@ func TestMixerDeckLightsNegotiation(t *testing.T) {
 	}
 	if strings.Contains(out.Body.String(), `"lights":`) {
 		t.Fatal("unexpected field on legacy mixer wire")
+	}
+}
+
+func TestMixerPadBanksWithoutLoadedTracks(t *testing.T) {
+	s := newStore(nil)
+	now := time.Now().UnixMilli()
+	frame := mixerSample{Version: 1, ObservedAt: now, Pads: []*padBank{
+		{Mode: "ROLL", Cells: []padCell{{Label: "1/8"}, {Label: "1/4T"}, {Label: "1/4"}, {Label: "1/2T"}}},
+		{Mode: "CUES", Offset: 4, Cells: []padCell{{Label: "Cue 5", Color: "#F4D338", Active: true}, {}, {}, {}}},
+	}}
+	pos := 0.5
+	frame.Cross = &pos
+	b, err := json.Marshal(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := localRequest("POST", publishAddress, "/snapshot-mixer", strings.NewReader(string(b)))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.publisher(publishAddress).ServeHTTP(w, r)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"deckPadsV1":true`) {
+		t.Fatal(w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	s.reader(readAddress).ServeHTTP(w, localRequest("GET", readAddress, "/status", strings.NewReader("")))
+	var out struct {
+		Pads []*padBank `json:"deckPadsV1"`
+	}
+	if json.Unmarshal(w.Body.Bytes(), &out) != nil || !reflect.DeepEqual(frame.Pads, out.Pads) {
+		t.Fatal(w.Body.String())
 	}
 }

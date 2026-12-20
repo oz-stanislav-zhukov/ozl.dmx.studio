@@ -96,6 +96,9 @@ func (s *store) reader(address string) http.Handler {
 			out := map[string]any{"deckMediaV1": map[string]any{"decks": s.status(now)}}
 			if mix := s.mixerRead(now); mix != nil {
 				out["deckMixerV1"] = mix
+				if len(mix.Pads) == 2 {
+					out["deckPadsV1"] = mix.Pads
+				}
 				if mix.Lights != nil {
 					out["deckLightsV1"] = mix.Lights
 				}

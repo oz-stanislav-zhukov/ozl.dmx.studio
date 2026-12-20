@@ -100,10 +100,11 @@
       </div>
     </section>
 
-    <section class="eos__waves">
+    <section class="eos__waves" :class="{ 'eos__waves--pads': pads }">
       <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :points="media[deck.id]?.marks" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" :detail-progress="waveOf(deck.id)?.detailProgress"
         :interactive="deckLive(deck)" :preview-ms="previewOf(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
       />
+      <EnginePads v-if="pads" :banks="pads" />
     </section>
 
     <section v-if="mixVisible" id="eos-mix" class="eos__mix">
@@ -175,7 +176,8 @@ import { useEngineAssets } from '../../services/engineAssets'
 import { batteryIcon, engineSystem, statusPercent } from '../../services/engineSystem'
 import EngineMidi from './EngineMidi.vue'
 import EngineMix from './EngineMix.vue'
-import { deckLights, nearTrackEnd } from '../../services/engineMixer'
+import EnginePads from './EnginePads.vue'
+import { deckPads, deckLights, nearTrackEnd } from '../../services/engineMixer'
 import EngineMixerTrack from './EngineMixerTrack.vue'
 import EngineLane from './EngineLane.vue'
 import EngineSource from './EngineSource.vue'
@@ -224,6 +226,7 @@ const masterBpm = computed(() => decks.value.find(deck => deck.master && deck.li
 const clash = (deck: EngineDeck) => deck.master || !deck.live ? 0 : tempoClash(deck.bpm, masterBpm.value)
 const media = computed(() => presentation.value.media)
 const mixer = computed(() => presentation.value.mixer)
+const pads = computed(() => deckPads(show.status, show.connected, show.statusElapsedMs + Math.max(0, show.rtt || 0) / 2))
 const lights = computed(() => deckLights(show.status, show.connected, show.statusElapsedMs + Math.max(0, show.rtt || 0) / 2))
 function slip(deck: EngineDeck) {
   return deck.live && deck.source === 'local' && !presentation.value.stale.has(deck.id)

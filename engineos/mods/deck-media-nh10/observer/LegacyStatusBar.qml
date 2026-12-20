@@ -1,4 +1,5 @@
 import QtQuick 2.9
+import QtQml.Models 2.12
 import QtQuick.Controls 2.12
 import QtQuick.Layouts 1.12
 import EngineOS.UI.Style 1.0
@@ -132,6 +133,55 @@ AbstractStatusBar {
             return lights
         }
 
+        // Mirror the same four PadView models as Embedded/Items/Pads/Pads.qml.
+        // Instantiator observes the model roles without creating visual controls.
+        property bool padsSupported: false
+        readonly property Instantiator padDecks: Instantiator {
+            model: ozlDeckMedia.ready && ozlDeckMedia.padsSupported ? 2 : 0
+            delegate: QtObject {
+                id: padDeck
+                readonly property int number: index + 1
+                readonly property var selector: PlanckGUI.views.performanceViewController.padViewController.getPadViewDeckModeSelect(number)
+                readonly property var offset: Planck.getProperty("/Engine/Deck" + number + "/Pads/IndexOffset")
+                readonly property Instantiator cells: Instantiator {
+                    model: padDeck.selector ? Math.min(4, padDeck.selector.padViews.length) : 0
+                    delegate: QtObject {
+                        id: padCell
+                        readonly property var view: padDeck.selector.padViews[index]
+                        readonly property Instantiator parts: Instantiator {
+                            model: padCell.view ? padCell.view.model : null
+                            delegate: QtObject {
+                                readonly property string label: String(model.label || "").trim().slice(0, 36)
+                                readonly property string ink: String(model.color || "")
+                                readonly property bool filled: !model.empty
+                                readonly property bool outline: !!model.colorizeBorder
+                                readonly property bool lit: !!model.backgroundActive
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function padFrame(deck) {
+            try {
+                const d = padDecks.objectAt(deck - 1)
+                if (!d || !d.selector || !d.selector.padsEnabled || d.cells.count !== 4) return null
+                const mode = String(d.selector.padViewMode || "").slice(0, 32)
+                const offset = d.offset && d.offset.translator ? Math.round(d.offset.translator.unnormalized) : 0
+                const result = {mode: mode, offset: offset, cells: []}
+                for (let i = 0; i < 4; ++i) {
+                    const part = d.cells.objectAt(i).parts.objectAt(0)
+                    if (!part) return null
+                    let label = part.label
+                    if (!label && part.filled && (mode === "CUES" || mode === "LOOPS"))
+                        label = (mode === "CUES" ? "Cue " : "Loop ") + (offset + i + 1)
+                    result.cells.push({label: label, color: part.outline || part.lit ? part.ink : "", active: part.lit && part.filled})
+                }
+                return result
+            } catch (e) { return null }
+        }
+
         function physicalMixerFrame() {
             const values = {version: 1, observedAt: Date.now(), ch1: null, ch2: null,
                 crossfader: null, crossfaderEnabled: null}
@@ -148,6 +198,7 @@ AbstractStatusBar {
                 const mode = lookup("/Engine/Mixer/EnableXfader").state
                 if (typeof mode === "boolean") values.crossfaderEnabled = mode
             } catch (e) {} // Position is not conditional on the optional mode field.
+            if (padsSupported) values.pads = [padFrame(1), padFrame(2)]
             if (deckLightsSupported) values.lights = deckLights(values.observedAt)
             return values
         }
@@ -176,9 +227,13 @@ AbstractStatusBar {
                     mixerTimeout.stop()
                     if (xhr.status === 200) {
                         mixerReported = any
-                        try { deckLightsSupported = JSON.parse(xhr.responseText).deckLightsV1 === true }
+                        try {
+                            const caps = JSON.parse(xhr.responseText)
+                            deckLightsSupported = caps.deckLightsV1 === true
+                            padsSupported = caps.deckPadsV1 === true
+                        }
                         catch (e) { deckLightsSupported = false }
-                    } else if (xhr.status === 400) deckLightsSupported = false
+                    } else if (xhr.status === 400) { deckLightsSupported = false; padsSupported = false }
                 }
                 mixerTimeout.restart()
                 xhr.send(JSON.stringify(sample))
