@@ -30,7 +30,7 @@
             @click="click($event, pin.next, pin.fixture)"
             @keydown="key($event, pin.fixture)"
           >
-            <StageSpider v-if="lights.get(pin.fixture.index)?.spider" :levels="lights.get(pin.fixture.index)!.spider!" :address="formatAddress(pin.fixture.address)" />
+            <StageSpider v-if="lights.get(pin.fixture.index)?.spider" :levels="lights.get(pin.fixture.index)!.spider!" :address="formatAddress(pin.fixture.address)" :flipped="isFlipped(pin.fixture, 0)" />
             <span v-else class="monitor-stage__mark" aria-hidden="true">
               <span class="studio-monitor__dot" />
               <span>{{ formatAddress(pin.fixture.address) }}</span>
@@ -46,7 +46,7 @@
             :aria-label="copy.label" v-tippy="{ content: copy.label, theme: 'ozl', placement: 'top' }"
             @pointerdown="grabCopy($event, copy)" @keydown="nudgeCopy($event, copy)"
           >
-            <StageSpider v-if="copy.light?.spider" :levels="copy.light.spider" :address="formatAddress(copy.fixture.address)" />
+            <StageSpider v-if="copy.light?.spider" :levels="copy.light.spider" :address="formatAddress(copy.fixture.address)" :flipped="isFlipped(copy.fixture, copy.i + 1)" />
             <span v-else class="monitor-stage__mark" aria-hidden="true"><span class="studio-monitor__dot" />{{ formatAddress(copy.fixture.address) }}</span>
           </div>
           <div v-if="preview" class="monitor-stage__pin monitor-stage__preview studio-monitor__button"
@@ -72,6 +72,14 @@
           <b aria-live="polite">{{ copyCount(chosen) }}</b>
           <button type="button" class="studio-monitor__button" :aria-label="t('copiesMore')" :disabled="copyCount(chosen) >= MAX_COPIES"
             v-ui-interaction @click="setCopyCount(chosen, copyCount(chosen) + 1)"><UIIcon name="plus" :size="13" /></button>
+          <span class="monitor-stage__flips">
+            <button v-for="n in copyCount(chosen)" :key="n" type="button" class="studio-monitor__button"
+              :aria-pressed="isFlipped(chosen, n - 1)" :aria-label="t('flip') + (copyCount(chosen) > 1 ? ' ' + n : '')"
+              v-tippy="{ content: t('flip') + (copyCount(chosen) > 1 ? ' ' + n : ''), theme: 'ozl' }"
+              v-ui-interaction @click="toggleFlip(chosen, n - 1)">
+              <UIIcon name="arrow-down-up" :size="12" /><span v-if="copyCount(chosen) > 1">{{ n }}</span>
+            </button>
+          </span>
         </div>
         <button v-if="canReset" type="button" class="monitor-stage__reset studio-monitor__button"
           data-layout-reset v-ui-interaction @click="emit('reset')">
@@ -129,7 +137,7 @@ import type { LayoutAvailability, LayoutFeedback } from './useMonitorPositionSav
 import type { StageViewMove } from './stageViewLayout'
 import './monitor-stage-layout.scss'
 import { fixturePins, fixtureRange, formatAddress, type Coverage, type MonitorFixture } from './monitorData'
-import { copyCount, copyPoint, MAX_COPIES, placeCopy, setCopyCount, type CopyPoint } from './stageCopies'
+import { copyCount, copyPoint, isFlipped, MAX_COPIES, placeCopy, setCopyCount, toggleFlip, type CopyPoint } from './stageCopies'
 
 const props = defineProps<{
   lights: ReadonlyMap<number, { colour?: string; spider: number[] | null }>

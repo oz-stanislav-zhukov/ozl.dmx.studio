@@ -5,6 +5,7 @@
         <stop offset="0" :stop-color="ink" stop-opacity=".9" /><stop offset=".35" :stop-color="ink" stop-opacity=".38" /><stop offset="1" :stop-color="ink" stop-opacity="0" />
       </radialGradient>
     </defs>
+    <g :transform="flipped ? 'rotate(180 32 53.5)' : undefined">
     <path class="stage-spider__body" d="M3 19Q3 4 17 4Q26 4 32 10Q38 4 47 4Q61 4 61 19V96Q61 103 54 103H10Q3 103 3 96Z" />
     <circle
       v-for="lens in shown" :key="'halo' + lens.n" class="stage-spider__halo" :cx="lens.x + 8.5" :cy="lens.y + 7.5" r="44"
@@ -16,6 +17,7 @@
       <path class="stage-spider__facets" d="M0 0 17 15M17 0 0 15M4 3.5h9v8H4z" />
       <ellipse cx="8.5" cy="7.5" rx="4.5" ry="4" fill="#fff" :opacity="lens.level * .75" />
     </g>
+    </g>
     <text x="32" y="96">{{ address }}</text>
   </svg>
 </template>
@@ -26,7 +28,8 @@ import { SPIDER_ORDER } from './monitorData'
 
 // LED Mini Spider as it stands on the floor: two legs of four square lenses,
 // the second leg mounted the other way round. Levels are the sent values.
-const props = defineProps<{ levels: readonly number[]; address: string }>()
+// flipped: hung upside down, the lenses turn, the address stays readable.
+const props = defineProps<{ levels: readonly number[]; address: string; flipped?: boolean }>()
 const INKS = { red: '#ff2a2a', green: '#12e67a', blue: '#2f5bff', white: '#eef4ff' }
 const shown = computed(() => props.levels.map((level, n) => ({
   // The eye sees half the DMX value as much more than half the light.

@@ -45,6 +45,22 @@
       @media (pointer: coarse) { width: 44px; height: 44px; }
     }
   }
+  &__flips {
+    display: inline-flex;
+    gap: 3px;
+    margin-left: 4px;
+
+    .studio-monitor__button {
+      width: auto;
+      min-width: 24px;
+      padding: 0 5px;
+      gap: 3px;
+      grid-auto-flow: column;
+      font-size: 10.5px;
+
+      &[aria-pressed='true'] { background: var(--ov-track); color: var(--color-text-strong); }
+    }
+  }
   &__copies-info { color: var(--color-text-subtle); cursor: help; }
 
   &__layout-hint { display: inline-flex; gap: 5px; align-items: center; }
