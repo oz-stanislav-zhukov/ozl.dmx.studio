@@ -8,7 +8,7 @@ const every = 15_000, batch = 40, kept = 3000
 
 // Private pipe to the bridge the app itself started. One question at a time.
 function createPlaysRPC(input, lines) {
-  let pending, serial = 0, ended = false
+  let pending, serial = 0, ended = false, queue = Promise.resolve()
   const finish = value => {
     if (!pending) return
     clearTimeout(pending.timer)
@@ -19,20 +19,20 @@ function createPlaysRPC(input, lines) {
     if (!pending || typeof line !== 'string' || !line.startsWith(channel) || line.length > 200_000) return
     try {
       const reply = JSON.parse(line.slice(channel.length))
-      if (reply.id === pending.id && Number.isSafeInteger(reply.cursor) && Array.isArray(reply.plays)) finish(reply)
+      if (reply.id === pending.id && (Array.isArray(reply.live) || Number.isSafeInteger(reply.cursor) && Array.isArray(reply.plays))) finish(reply)
     } catch {}
   }
+  const ask = body => ended ? null : new Promise(resolve => {
+    const id = ++serial
+    pending = { id, resolve, timer: setTimeout(() => finish(null), 3000) }
+    try { input.write(channel + JSON.stringify({ id, ...body }) + '\n', error => { if (error && pending?.id === id) finish(null) }) } catch { finish(null) }
+  })
+  const line = body => queue = queue.then(() => ask(body))
   lines.on('line', onLine)
   return {
     // null: no answer, ask again later.
-    read(on, after) {
-      if (ended || pending) return Promise.resolve(null)
-      return new Promise(resolve => {
-        const id = ++serial
-        pending = { id, resolve, timer: setTimeout(() => finish(null), 3000) }
-        try { input.write(channel + JSON.stringify({ id, on, after }) + '\n', error => { if (error && pending?.id === id) finish(null) }) } catch { finish(null) }
-      })
-    },
+    read: (on, after) => line({ on, after }),
+    live: () => line({ on: true, live: true }),
     close() { ended = true; lines.removeListener('line', onLine); finish(null) },
   }
 }
@@ -86,4 +86,28 @@ function createPlayDelivery({ profile, rpc, account }) {
   return { start: loop, run, close() { stopped = true; clearTimeout(timer) } }
 }
 
-module.exports = { createPlaysRPC, createPlayDelivery }
+// What plays right now goes out the moment it changes. While something plays it
+// is repeated, so the page forgets a computer that went away. A lost link is
+// tried again by itself, sooner first, then every 15 seconds.
+function createLiveShare({ rpc, account, poll = 700, repeat = 20_000, slowest = 15_000 }) {
+  let told = '[]', at = 0, failed = 0, timer, stopped = false
+  async function step() {
+    const login = await account.recording()
+    const reply = login && await rpc.live()
+    if (!reply?.live) return
+    const text = JSON.stringify(reply.live)
+    if (text === told && (text === '[]' || Date.now() - at < repeat)) return
+    told = undefined // until the server confirms it
+    await account.sendLive(login, reply.live)
+    told = text
+    at = Date.now()
+  }
+  const run = () => step().then(() => { failed = 0 }, () => { failed++ })
+  function loop() {
+    if (stopped) return
+    void run().finally(() => { if (!stopped) timer = setTimeout(loop, failed ? Math.min(slowest, poll * 2 ** failed) : poll) })
+  }
+  return { start: loop, run, close() { stopped = true; clearTimeout(timer) } }
+}
+
+module.exports = { createPlaysRPC, createPlayDelivery, createLiveShare }

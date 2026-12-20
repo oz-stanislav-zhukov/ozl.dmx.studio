@@ -20,6 +20,7 @@ const (
 	abandoned   = 2 * time.Minute // the app stopped asking
 	maxRows     = 512
 	pageRows    = 40
+	liveHold    = 4 * time.Second // one lost sample is not a stop
 )
 
 type Source func(context.Context) playhistory.Frame
@@ -38,6 +39,12 @@ type Play struct {
 	seq       int64
 }
 
+// Track is what a deck plays right now, counted as a play or not.
+type Track struct {
+	Title  string `json:"title"`
+	Artist string `json:"artist"`
+}
+
 type Recorder struct {
 	mu       sync.Mutex
 	tracker  *playhistory.Tracker // nil while nobody records
@@ -46,6 +53,8 @@ type Recorder struct {
 	lastSpan time.Time
 	rows     map[string]*Play
 	seq      int64
+	live     []Track
+	liveAt   time.Time
 }
 
 func New() *Recorder { return &Recorder{rows: map[string]*Play{}} }
@@ -80,6 +89,23 @@ func (r *Recorder) Read(on bool, after int64, now time.Time) ([]Play, int64) {
 	return out, r.seq
 }
 
+// Live tells what plays at this moment, without waiting for it to count.
+func (r *Recorder) Live(on bool, now time.Time) []Track {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !on {
+		return []Track{}
+	}
+	r.asked = now
+	if r.tracker == nil {
+		r.begin()
+	}
+	if now.Sub(r.liveAt) > liveHold {
+		return []Track{}
+	}
+	return append([]Track{}, r.live...)
+}
+
 func (r *Recorder) begin() {
 	r.tracker, r.set, r.lastSpan = playhistory.New(), playhistory.UUID(), time.Time{}
 }
@@ -107,6 +133,14 @@ func (r *Recorder) sample(f playhistory.Frame) {
 		}
 	}
 	f.Inputs = inputs
+	if f.Epoch != 0 && len(inputs) > 0 {
+		r.live, r.liveAt = nil, f.At
+		for _, v := range inputs {
+			if v.Mode == playhistory.Playing && !v.Cue && !v.Muted {
+				r.live = append(r.live, Track{v.Title, v.Artist})
+			}
+		}
+	}
 	if !r.lastSpan.IsZero() && f.At.Sub(r.lastSpan) > setBreak {
 		r.begin()
 	}

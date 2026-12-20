@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { createAccounts } from './accounts.js'
 import { openDB } from './db.js'
 import { createLimits, remote } from './limits.js'
+import { createLive } from './live.js'
 import { createParts } from './parts.js'
 import { createPeople } from './people.js'
 import { createPlays } from './plays.js'
@@ -30,7 +31,9 @@ export function createApp({ directory, now = Date.now }) {
   const db = openDB(directory)
   const accounts = createAccounts(db, now), snapshots = createSnapshots(db, now)
   const take = createLimits(now), parts = createParts(now)
-  const plays = createPlays(db, now), people = createPeople(db, plays)
+  const plays = createPlays(db, now), 
+    handle = db.prepare('SELECT id FROM accounts WHERE handle = ?')
+  const live = createLive(now, name => handle.get(name.toLowerCase())?.id), people = createPeople(db, plays, live)
 
   // A guess costs the address and the login it is aimed at.
   function guess(req, body) {
@@ -46,24 +49,34 @@ export function createApp({ directory, now = Date.now }) {
   const own = {
     'POST /parts': (session, body) => { take('part:' + session.account, 3000, HOUR); return parts.add(session, body) },
     'GET /me': session => ({ ...accounts.me(session), ...snapshots.list(session) }),
-    'PATCH /me': (session, body) => accounts.edit(session, body),
+    'PATCH /me': (session, body) => {
+      const reply = accounts.edit(session, body)
+      if (body.record === false) live.forget(session.account)
+      return reply
+    },
     'POST /password': (session, body) => { take('pw:' + session.account, 10, 10 * MINUTE); return accounts.password(session, body) },
     'POST /logout': session => accounts.drop(session, session.device),
-    'POST /plays': (session, body) => { take('play:' + session.account, 900, HOUR); return plays.add(session, body) },
+    'POST /plays': (session, body) => { take('play:' + session.account, 900, HOUR); const reply = plays.add(session, body); live.changed(session.account); return reply },
+    'POST /live': (session, body) => {
+      take('live:' + session.account, 3600, HOUR)
+      if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
+      return live.put(session, body)
+    },
     'GET /plays': (session, before) => plays.list(session.account, before),
     'GET /activity': session => ({ stats: plays.stats(session.account), ...plays.list(session.account) }),
     'POST /snapshots': (session, body) => { take('put:' + session.account, 60, HOUR); return snapshots.put(session, body) },
   }
 
-  async function answer(req) {
+  async function answer(req, res) {
     const [path, query = ''] = (req.url ?? '').split('?'), before = new URLSearchParams(query).get('before') ?? undefined
     if (!path.startsWith(PREFIX + '/')) throw new Refusal(404, 'not-found')
     const route = path.slice(PREFIX.length), key = req.method + ' ' + route
     if (key === 'GET /health') return { status: 'ok' }
     if (Object.hasOwn(open, key)) return open[key](await readBody(req, 8192), req)
-    const page = /^\/people\/([a-z0-9_.-]{2,32})(\/plays)?$/i.exec(route)
+    const page = /^\/people\/([a-z0-9_.-]{2,32})(\/plays|\/live)?$/i.exec(route)
     if (page && req.method === 'GET') {
       take('people:' + remote(req), 240, MINUTE)
+      if (page[2] === '/live') { people.profile(page[1]); return void live.open(page[1], res) }
       return page[2] ? people.plays(page[1], before) : people.profile(page[1])
     }
     const session = accounts.session(/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? '')?.[1])
@@ -79,7 +92,8 @@ export function createApp({ directory, now = Date.now }) {
   const server = createServer({ requestTimeout: 60_000, headersTimeout: 5000, keepAliveTimeout: 3500 }, async (req, res) => {
     let status = 200, value
     try {
-      value = await answer(req)
+      value = await answer(req, res)
+      if (res.headersSent) return
     } catch (error) {
       const known = error instanceof Refusal
       if (!known) console.error('request failed:', error.code ?? error.name)
@@ -92,5 +106,5 @@ export function createApp({ directory, now = Date.now }) {
       'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(status >= 400 ? { Connection: 'close' } : {}) })
     res.end(text)
   })
-  return { server, db, close: () => new Promise(done => server.close(() => { db.close(); done() })) }
+  return { server, db, close: () => new Promise(done => { live.close(); server.close(() => { db.close(); done() }) }) }
 }

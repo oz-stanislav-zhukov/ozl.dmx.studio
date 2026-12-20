@@ -21,12 +21,18 @@ func playsPipeReply(line string, plays *deckplays.Recorder) string {
 		ID    int   `json:"id"`
 		On    bool  `json:"on"`
 		After int64 `json:"after"`
+		Live  bool  `json:"live"`
 	}
 	if json.Unmarshal([]byte(payload), &in) != nil || in.ID < 1 {
 		return ""
 	}
-	rows, cursor := plays.Read(in.On, in.After, time.Now())
-	body, err := json.Marshal(map[string]any{"id": in.ID, "cursor": cursor, "plays": rows})
+	reply := map[string]any{"id": in.ID}
+	if in.Live {
+		reply["live"] = plays.Live(in.On, time.Now())
+	} else {
+		reply["plays"], reply["cursor"] = plays.Read(in.On, in.After, time.Now())
+	}
+	body, err := json.Marshal(reply)
 	if err != nil {
 		return ""
 	}

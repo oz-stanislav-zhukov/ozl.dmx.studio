@@ -54,4 +54,22 @@ func TestPlaysAreReadOnceAndGrow(t *testing.T) {
 	}
 }
 
+func TestLiveDoesNotWait(t *testing.T) {
+	r, at := New(), time.Now()
+	if len(r.Live(true, at)) != 0 {
+		t.Fatal("nothing plays yet")
+	}
+	at = deck(r, at, "One", "a", 1)
+	if live := r.Live(true, at); len(live) != 1 || live[0] != (Track{"One", "A"}) {
+		t.Fatal(live)
+	}
+	if len(r.Live(false, at)) != 0 || len(r.Live(true, at.Add(time.Minute))) != 0 {
+		t.Fatal("off or a lost console must not look live")
+	}
+	r.sample(playhistory.Frame{At: at, Epoch: 1, Inputs: []playhistory.Input{{Deck: 1, Kind: playhistory.DeckTrack, Mode: playhistory.Paused, Title: "One"}}})
+	if len(r.Live(true, at)) != 0 {
+		t.Fatal("paused is not live")
+	}
+}
+
 func first(rows []Play, _ int64) []Play { return rows }

@@ -7,7 +7,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
-const { createPlayDelivery, createPlaysRPC } = require('../studio-account-plays.cjs')
+const { createLiveShare, createPlayDelivery, createPlaysRPC } = require('../studio-account-plays.cjs')
 
 const play = title => ({ id: randomUUID(), title, playedMs: 40_000 })
 
@@ -40,13 +40,43 @@ test('plays wait on disk without a link and stay with their account', async t =>
 test('the pipe ignores foreign lines and gives up after closing', async () => {
   const lines = new EventEmitter(), wrote = []
   const rpc = createPlaysRPC({ write: text => wrote.push(text) }, lines)
-  const answer = rpc.read(true, 3)
+  const turn = () => new Promise(setImmediate)
+  const answer = rpc.read(true, 3), second = rpc.live()
+  await turn()
   assert.equal(wrote[0], 'ozl.studio.plays/v1 {"id":1,"on":true,"after":3}\n')
-  assert.equal(await rpc.read(true, 3), null)
+  assert.equal(wrote.length, 1, 'one question at a time')
   lines.emit('line', 'ozl.studio.plays/v1 {"id":9,"cursor":1,"plays":[]}')
   lines.emit('line', 'ozl.studio.plays/v1 {"id":1,"cursor":4,"plays":[]}')
   assert.equal((await answer).cursor, 4)
+  await turn()
+  assert.equal(wrote[1], 'ozl.studio.plays/v1 {"id":2,"on":true,"live":true}\n')
+  lines.emit('line', 'ozl.studio.plays/v1 {"id":2,"live":[]}')
+  assert.deepEqual((await second).live, [])
   const last = rpc.read(true, 4)
+  await turn()
   rpc.close()
   assert.equal(await last, null)
+})
+
+test('what plays now is told on change, repeated while it plays and told again after a lost link', async () => {
+  const sent = []
+  let live = [], online = true, login = 'oz'
+  const share = createLiveShare({ rpc: { live: async () => ({ live }) }, repeat: 50, account: { recording: async () => login,
+    sendLive: async (who, rows) => { if (!online) throw Error('offline'); sent.push(rows.length) } } })
+  await share.run()
+  assert.deepEqual(sent, [], 'silence needs no message')
+  live = [{ title: 'One', artist: '' }]
+  await share.run(); await share.run()
+  assert.deepEqual(sent, [1])
+  await new Promise(done => setTimeout(done, 60))
+  await share.run()
+  assert.deepEqual(sent, [1, 1])
+  online = false; live = []
+  await share.run()
+  online = true
+  await share.run(); await share.run()
+  assert.deepEqual(sent, [1, 1, 0])
+  login = null; live = [{ title: 'Two', artist: '' }]
+  await share.run()
+  assert.equal(sent.length, 3, 'nothing leaves while recording is off')
 })

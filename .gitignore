@@ -47,3 +47,6 @@ QA/.axis-cache/
 engineos/**/.work/
 engineos/**/dist/
 QA/.panel-cache/
+
+# Recovery codes of studio accounts, local only
+accounts-recovery.txt

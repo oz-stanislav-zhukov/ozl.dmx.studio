@@ -178,6 +178,10 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
       if (session) { session = { ...session, record: false }; await store.save(session) }
     }
   }
+  handle.sendLive = async (login, live) => {
+    if ((await current()).login !== login) throw fail('signed-out')
+    await call('POST', '/live', { live })
+  }
   return handle
 }
 

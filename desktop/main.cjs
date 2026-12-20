@@ -20,7 +20,7 @@ const { createAccountRemote } = require('./studio-account-remote.cjs')
 const { createAccountSsh } = require('./studio-account-ssh.cjs')
 const { createAccountStore } = require('./studio-account-store.cjs')
 const { createDocument } = require('./studio-account-document.cjs')
-const { createPlayDelivery } = require('./studio-account-plays.cjs')
+const { createLiveShare, createPlayDelivery } = require('./studio-account-plays.cjs')
 
 // Only the Go bridge receives this explicit opt-in, never a renderer or admin window.
 let nowPlayingLaunch = consumeNowPlayingEnv()
@@ -287,7 +287,9 @@ async function start() {
   const removeAccountIpc = registerStudioAccountIpc(ipcMain, contents, origin, account, () => closing)
   const playDelivery = createPlayDelivery({ profile: data, rpc: bridge.plays, account })
   playDelivery.start()
-  w.once('closed', () => { removeAccountIpc(); playDelivery.close() })
+  const liveShare = createLiveShare({ rpc: bridge.plays, account })
+  liveShare.start()
+  w.once('closed', () => { removeAccountIpc(); playDelivery.close(); liveShare.close() })
   contents.setWindowOpenHandler(({ url, referrer, postBody }) => {
     if (sameOrigin(contents.getURL(), origin) && (!referrer?.url || sameOrigin(referrer.url, origin))) {
       if (isNy27AdminLink(url)) {
