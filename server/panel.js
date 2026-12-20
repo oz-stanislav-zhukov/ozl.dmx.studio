@@ -2,13 +2,14 @@ import { Refusal } from './validate.js'
 
 // The Engine OS panel of a DJ, passed straight on to whoever watches. Memory
 // only: the last frame and the pictures of the tracks loaded right now.
-const FORGET = 12_000, BEAT = 4000, READERS = 300, FRAME = 8000
+// A short loss of the link or a restart is not silence yet.
+const FORGET = 25_000, BEAT = 4000, READERS = 300, FRAME = 8000
 const KINDS = ['artwork', 'waveform', 'detail']
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 const object = value => !!value && typeof value === 'object' && !Array.isArray(value)
 
 export function createPanel(now, owner) {
-  const rows = new Map(), readers = new Set()
+  const rows = new Map(), readers = new Set(), born = now()
   let timer
   const fresh = account => { const row = rows.get(account); return row && row.at > now() - FORGET ? row : null }
   const watching = account => { let n = 0; for (const reader of readers) if (reader.account === account) n++; return n }
@@ -29,7 +30,7 @@ export function createPanel(now, owner) {
     if (owner(reader.handle) !== reader.account) return res.end()
     if (res.writableNeedDrain) return // a slow viewer skips frames instead of lagging
     const row = fresh(reader.account)
-    if (!row) { res.write(reader.empty ? 'event: beat\ndata: {}\n\n' : 'event: panel\ndata: null\n\n'); reader.empty = true; return }
+    if (!row) { res.write(reader.empty || now() - born < FORGET ? 'event: beat\ndata: {}\n\n' : 'event: panel\ndata: null\n\n'); reader.empty = now() - born >= FORGET; return }
     reader.empty = false
     res.write('event: panel\ndata: {"held":' + Math.max(0, now() - row.at) + ',"have":' + JSON.stringify([...row.assets.keys()]) + ',"frame":' + row.frame + '}\n\n')
   }

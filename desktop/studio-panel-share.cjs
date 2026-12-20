@@ -4,7 +4,7 @@
 // the server hands it to the viewers and keeps nothing. Reading only. While
 // nobody watches, a rare reading is enough.
 const media = '/api/engine-media/'
-const watched = 450, idle = 3000, slowest = 15_000
+const watched = 450, idle = 3000, slowest = 4000
 const generation = /^[A-Za-z0-9_-]{1,64}$/
 const deckFields = ['deck', 'source', 'sourceId', 'master', 'lead', 'cue', 'playing', 'bpm', 'currentBpm', 'pitch',
   'positionMs', 'positionValid', 'beat', 'at', 'stale', 'observedAgeMs']
