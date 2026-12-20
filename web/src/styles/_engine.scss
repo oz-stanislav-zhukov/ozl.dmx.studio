@@ -347,6 +347,7 @@
   &__wave-band--2 { fill: rgba(224, 243, 255, .75); }
   &__beat-mark { stroke: #eef0f4; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
   &__beat-mark--down { stroke: #ff3b3f; stroke-width: 2.5; }
+  &__bar-number { fill: #dfe3ea; font: 700 10px/1 "Segoe UI", sans-serif; text-anchor: end; paint-order: stroke; stroke: #08090c; stroke-width: 3px; pointer-events: none; }
   &__not-reported { opacity: .62; cursor: default; }
 }
 

@@ -1,6 +1,19 @@
 <template>
   <g ref="layer" pointer-events="none" aria-hidden="true">
-    <g v-for="m in visible" :key="m.kind + m.slot" :fill="m.color">
+    <!-- The whole-track overview, drawn like the console: a hot cue is a thin
+         line, a saved loop a coloured band, both with a numbered tab below. -->
+    <template v-if="mini">
+      <g v-for="m in visible" :key="m.kind + m.slot" :fill="m.color" :stroke="m.color">
+        <rect v-if="m.kind !== 'cue'" :x="m.x" :width="Math.max(0, m.end - m.x)" height="100" stroke="none" :fill-opacity="m.kind === 'active' ? .4 : .55" />
+        <path :d="'M' + m.x + ' 0v100'" :stroke-width="m.kind === 'cue' ? 2 : 1.5" vector-effect="non-scaling-stroke" />
+        <g v-if="m.tab" :transform="'translate(' + m.x + ' 100) ' + px" stroke="none">
+          <path d="M-7 0L-4.5-12H4.5L7 0Z" />
+          <rect x="-3.6" y="-10.4" width="7.2" height="8.4" rx="1" fill="#0a0b10" />
+          <text y="-3.5" text-anchor="middle" font-size="7.5" font-weight="800" font-family="Segoe UI, sans-serif">{{ m.slot }}</text>
+        </g>
+      </g>
+    </template>
+    <g v-for="m in (mini ? [] : visible)" :key="m.kind + m.slot" :fill="m.color">
       <template v-if="m.kind !== 'cue'">
         <rect :x="m.x" :width="m.end - m.x" height="100" :opacity="m.kind === 'active' ? .29 : .12" />
         <rect :x="m.x" :width="m.end - m.x" :y="m.kind === 'active' ? 0 : 96" height="4" />
@@ -24,13 +37,15 @@ import { tileX, type Tile } from '../../services/laneMotion'
 const props = defineProps<{ items?: DeckMark[]; duration?: number; tile?: Tile | null; mini?: boolean }>()
 const layer = ref<SVGGElement>()
 const scale = ref('scale(1 1)')
+const px = ref('scale(1 1)')
 let observer: ResizeObserver | undefined
 onMounted(() => {
   const svg = layer.value?.ownerSVGElement
-  if (!svg || props.mini) return
+  if (!svg) return
   observer = new ResizeObserver(([entry]) => {
     if (!entry) return
     const { width, height } = entry.contentRect
+    if (width && height) px.value = 'scale(' + svg.viewBox.baseVal.width / width + ' ' + svg.viewBox.baseVal.height / height + ')'
     if (width && height) scale.value = 'scale(' + svg.viewBox.baseVal.width / width + ' ' + 170 / height + ')'
   })
   observer.observe(svg)
@@ -40,7 +55,9 @@ const visible = computed(() => {
   const { tile, duration, items } = props
   if (!items || (!tile && !duration)) return []
   const x = (ms: number) => tile ? tileX(tile, ms) : ms / duration!
-  return items.map(m => ({ ...m, x: x(m.ms), end: x(m.endMs) }))
+  // A loop saved on the same pad as a cue shares the cue's tab.
+  const cues = new Set(items.filter(m => m.kind === 'cue').map(m => m.slot))
+  return items.map(m => ({ ...m, x: x(m.ms), end: x(m.endMs), tab: m.kind === 'cue' || m.kind === 'saved' && !cues.has(m.slot) }))
     .filter(m => m.end >= 0 && m.x <= (tile?.width ?? 1000))
     .sort((a,b) => Number(a.kind === 'cue') - Number(b.kind === 'cue'))
 })
