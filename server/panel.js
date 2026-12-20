@@ -29,7 +29,7 @@ export function createPanel(now, owner) {
     if (owner(reader.handle) !== reader.account) return res.end()
     if (res.writableNeedDrain) return // a slow viewer skips frames instead of lagging
     const row = fresh(reader.account)
-    if (!row) { res.write(reader.empty ? ': beat\n\n' : 'event: panel\ndata: null\n\n'); reader.empty = true; return }
+    if (!row) { res.write(reader.empty ? 'event: beat\ndata: {}\n\n' : 'event: panel\ndata: null\n\n'); reader.empty = true; return }
     reader.empty = false
     res.write('event: panel\ndata: {"held":' + Math.max(0, now() - row.at) + ',"have":' + JSON.stringify([...row.assets.keys()]) + ',"frame":' + row.frame + '}\n\n')
   }
@@ -71,7 +71,10 @@ export function createPanel(now, owner) {
       readers.add(reader)
       res.on('close', () => { readers.delete(reader); if (!readers.size) { clearInterval(timer); timer = undefined } })
       send(reader)
-      timer ??= setInterval(() => { for (const one of readers) if (!fresh(one.account)) send(one) }, BEAT).unref()
+      timer ??= setInterval(() => { for (const one of readers) {
+        if (!fresh(one.account)) send(one)
+        else if (!one.res.writableNeedDrain) one.res.write('event: beat\ndata: {}\n\n')
+      } }, BEAT).unref()
     },
     close() { clearInterval(timer); for (const reader of readers) reader.res.end() },
   }

@@ -42,7 +42,7 @@ export function createLive(now, owner) {
     readers.add(reader)
     res.on('close', () => { readers.delete(reader); if (!readers.size) { clearInterval(timer); timer = undefined } })
     state(reader)
-    timer ??= setInterval(() => { for (const one of readers) { state(one); send(one, ': beat\n\n') } }, BEAT).unref()
+    timer ??= setInterval(() => { for (const one of readers) { state(one); send(one, 'event: beat\ndata: {}\n\n') } }, BEAT).unref()
   }
 
   return {
