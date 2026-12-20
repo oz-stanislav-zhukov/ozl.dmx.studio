@@ -114,6 +114,45 @@ test('large settings and an avatar travel in pieces the site accepts', async t =
   assert.ok(largest > 4000 && largest < 12_000, String(largest))
 })
 
+test('two accounts live on one computer: switching loads nothing, the player is chosen apart', async t => {
+  const { computer, invite, app } = await world(t)
+  const pc = computer('PC'), mine = { local: { 'ozldmx.a': 'oz' }, show: null }
+  await pc.call('register', { login: 'oz', password: 'long enough', invite: invite() })
+  const { snapshots } = await pc.call('upload', mine)
+  await pc.call('register', { login: 'friend', password: 'long enough', invite: invite() })
+  const marks = async () => (await pc.call('state', {})).accounts.map(row => [row.login, row.active, row.player])
+  assert.deepEqual(await marks(), [['oz', false, true], ['friend', true, false]])
+  assert.equal(await pc.call.recording(), 'oz')
+  let told = 0
+  pc.call.playerChanged = () => { told++ }
+  await pc.call('player', { login: 'friend' })
+  assert.equal((await pc.call('switch', { login: 'oz' })).ok, true)
+  assert.deepEqual([await marks(), told], [[['oz', true, false], ['friend', false, true]], 1])
+  await pc.call.sendLive('friend', [{ title: 'One', artist: '' }])
+  assert.ok((await pc.call('upload', mine)).conflict, 'asks before replacing the version of the other account')
+  assert.deepEqual((await pc.call('download', { id: snapshots[0].id, ...mine })).local, mine.local)
+  assert.ok((await pc.call('state', {})).undo)
+  await pc.call('switch', { login: 'friend' })
+  assert.equal((await pc.call('state', {})).undo, null, 'undo belongs to its account')
+  // Signing out touches one account only, and the player falls back.
+  await pc.call('logout', {})
+  assert.deepEqual([(await pc.call('state', {})).signedIn, await marks(), await pc.call.recording()], [false, [['oz', false, true]], 'oz'])
+  await pc.call('switch', { login: 'oz' })
+  assert.equal((await pc.call('state', {})).login, 'oz')
+  app.db.exec('DELETE FROM devices')
+  assert.deepEqual([(await pc.call('state', {})).signedIn, await marks()], [false, []])
+})
+
+test('the single account of an older version is kept', async t => {
+  const { computer, invite } = await world(t)
+  const pc = computer('PC')
+  await pc.call('register', { login: 'oz', password: 'long enough', invite: invite() })
+  const file = path.join(pc.profile, 'studio-account.bin')
+  fs.writeFileSync(file, mask(Buffer.from(JSON.stringify(JSON.parse(mask(fs.readFileSync(file)).toString()).list[0]))))
+  const store = createAccountStore(pc.profile, safeStorage), book = await store.load()
+  assert.deepEqual([book.active, book.player, book.list.length], ['oz', 'oz', 1])
+})
+
 test('activity reaches the account and the recording switch stops it', async t => {
   const { computer, invite } = await world(t)
   const pc = computer('PC'), now = Date.now(), id = require('node:crypto').randomUUID

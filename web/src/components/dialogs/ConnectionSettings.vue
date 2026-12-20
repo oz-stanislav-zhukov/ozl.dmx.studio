@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import { copyText } from '../../services/copyText'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import './ConnectionSettings.scss'
@@ -254,20 +255,10 @@ async function resetDraft() {
 }
 
 let copyTimer: ReturnType<typeof setTimeout>
-async function copyPath() {
+function copyPath() {
   const p = state.value?.configPath
   if (!p) return
-  try {
-    await navigator.clipboard.writeText(p)
-  } catch {
-    const ta = document.createElement('textarea')
-    ta.value = p
-    document.body.appendChild(ta)
-    ta.select()
-    document.execCommand('copy')
-    ta.remove()
-  }
-  copied.value = true
+  copied.value = copyText(p)
   clearTimeout(copyTimer)
   copyTimer = setTimeout(() => { copied.value = false }, 1500)
 }

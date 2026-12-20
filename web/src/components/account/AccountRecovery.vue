@@ -1,5 +1,5 @@
 <template>
-  <section ref="root" class="account-code">
+  <section class="account-code">
     <h4 class="settings-workbench__subheading">{{ copy.code.title }}</h4>
     <p>{{ copy.code.text }}</p>
     <output class="account-code__value is-selectable">{{ code }}</output>
@@ -15,21 +15,14 @@ import { ref } from 'vue'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import { useAccountStrings } from '../../i18n/account'
+import { copyText } from '../../services/copyText'
 
 const props = defineProps<{ code: string }>()
 defineEmits<{ done: [] }>()
 const copy = useAccountStrings()
-const root = ref<HTMLElement>()
 const copied = ref(false)
 
 function copyCode() {
-  // The desktop window grants no clipboard permission; the copy command needs none.
-  const field = document.createElement('textarea')
-  field.value = props.code
-  field.className = 'sr-only'
-  root.value?.append(field)
-  field.select()
-  copied.value = document.execCommand('copy')
-  field.remove()
+  copied.value = copyText(props.code)
 }
 </script>

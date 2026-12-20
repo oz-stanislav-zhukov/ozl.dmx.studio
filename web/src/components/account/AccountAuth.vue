@@ -24,7 +24,7 @@ import { ref } from 'vue'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIInput from '../../shared/ui/UIInput.vue'
 import { errorText, useAccountStrings } from '../../i18n/account'
-import { accountCall, refreshAccount } from '../../services/account/api'
+import { accountCall, addingAccount, refreshAccount } from '../../services/account/api'
 
 const emit = defineEmits<{ registered: [code: string] }>()
 const copy = useAccountStrings()
@@ -45,6 +45,7 @@ async function submit() {
     else emit('registered', (await accountCall('register', { ...who, invite: invite.value })).recovery)
     password.value = ''
     await refreshAccount()
+    addingAccount.value = false
   } catch (error) { wrong.value = errorText(copy.value, error) } finally { busy.value = false }
 }
 </script>

@@ -22,7 +22,9 @@
       :aria-label="accountLabel || accountCopy.title"
       v-tippy="{ content: accountLabel || accountCopy.title, theme: 'ozl ozl-rail', placement: 'right' }"
       v-ui-interaction
-      @click="$emit('account')"
+      aria-haspopup="dialog"
+      @click="openAccount"
+      @contextmenu.prevent="openAccount"
     >
       <AccountAvatar v-if="account?.signedIn" :src="account.profile?.avatar" :label="accountLabel" :size="22" />
       <UIIcon v-else name="person-circle" :size="16" />
@@ -37,27 +39,35 @@
     >
       <UIIcon name="settings" :size="16" />
     </button>
+    <AccountMenu ref="accountMenu" @settings="$emit('account')" />
   </nav>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UIIcon from '../shared/ui/UIIcon.vue'
 import { useManualStrings } from '../i18n/manualFixtures'
 import { ny27Copy, ny27Icon } from '../components/ny27/ny27'
 import { lightLooksCopy } from '../i18n/lightLooks'
+import AccountMenu from '../components/account/AccountMenu.vue'
 import AccountAvatar from '../components/account/AccountAvatar.vue'
 import { useAccountStrings } from '../i18n/account'
 import { account, accountLabel, hasAccounts } from '../services/account/api'
 import './activity-rail.scss'
 
 defineProps<{ active: string }>()
-defineEmits<{ select: [id: string]; settings: []; account: [] }>()
+const emit = defineEmits<{ select: [id: string]; settings: []; account: [] }>()
 
 const { t, locale } = useI18n()
 const accountCopy = useAccountStrings()
 const manualCopy = useManualStrings()
+const accountMenu = ref<InstanceType<typeof AccountMenu>>()
+
+function openAccount(event: MouseEvent) {
+  if (account.value?.accounts?.length) void accountMenu.value?.toggle(event.currentTarget as HTMLElement)
+  else emit('account')
+}
 
 // Single section selector; Overview is the default entry.
 const items = computed(() => [

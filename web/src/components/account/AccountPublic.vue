@@ -19,6 +19,7 @@ import UIIcon from '../../shared/ui/UIIcon.vue'
 import UISwitch from '../../shared/ui/UISwitch.vue'
 import { errorText, useAccountStrings } from '../../i18n/account'
 import { useActivityStrings } from '../../i18n/activity'
+import { copyText } from '../../services/copyText'
 import { account, accountCall, type AccountProfile } from '../../services/account/api'
 
 const copy = useActivityStrings(), words = useAccountStrings()
@@ -35,9 +36,8 @@ async function save(change: Partial<Pick<AccountProfile, 'open' | 'record'>>) {
     if (account.value) account.value = { ...account.value, profile: next.profile }
   } catch (error) { wrong.value = errorText(words.value, error) } finally { busy.value = false }
 }
-async function copyLink() {
-  await navigator.clipboard.writeText(link.value)
-  copied.value = true
+function copyLink() {
+  copied.value = copyText(link.value)
   setTimeout(() => { copied.value = false }, 1500)
 }
 </script>

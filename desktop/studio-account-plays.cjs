@@ -41,7 +41,7 @@ function createPlaysRPC(input, lines) {
 // internet is delivered later and never goes to someone else's account.
 function createPlayDelivery({ profile, rpc, account }) {
   const file = path.join(profile, 'studio-account-plays.json')
-  let waiting, cursor = 0, timer, stopped = false, running
+  let waiting, cursor = 0, timer, stopped = false, running, player = null
 
   async function load() {
     if (waiting) return
@@ -59,18 +59,32 @@ function createPlayDelivery({ profile, rpc, account }) {
   async function step() {
     await load()
     const login = await account.recording()
-    const reply = await rpc.read(!!login, cursor)
-    if (!login) return
-    let rows = waiting.get(login) ?? []
-    if (reply?.plays.length) {
-      const fresh = new Map(rows.map(row => [row.id, row]))
-      for (const row of reply.plays) fresh.set(row.id, row)
-      rows = [...fresh.values()].slice(-kept)
-      waiting.set(login, rows)
+    // Someone else took over: what was played so far stays with the one who
+    // played it, and the bridge starts a new set for the next one.
+    if (login && player && login !== player) {
+      if (!await collect(player, true)) return
+      if (!await rpc.read(false, cursor)) return
+    }
+    player = login
+    if (login) await collect(login)
+    else await rpc.read(false, cursor)
+    for (const who of [...waiting.keys()]) await deliver(who).catch(() => {})
+  }
+  async function collect(login, last = false) {
+    const reply = await rpc.read(true, cursor)
+    if (!reply) return false
+    if (reply.plays.length) {
+      const fresh = new Map((waiting.get(login) ?? []).map(row => [row.id, row]))
+      for (const row of reply.plays) fresh.set(row.id, last ? { ...row, closed: true } : row)
+      waiting.set(login, [...fresh.values()].slice(-kept))
       await save()
     }
-    if (reply) cursor = reply.cursor
-    while (rows.length) {
+    cursor = reply.cursor
+    return true
+  }
+  // An account that is not on this computer now keeps its rows on disk.
+  async function deliver(login) {
+    for (let rows = waiting.get(login); rows.length;) {
       await account.sendPlays(login, rows.slice(0, batch))
       rows = rows.slice(batch)
       waiting.set(login, rows)
@@ -90,9 +104,15 @@ function createPlayDelivery({ profile, rpc, account }) {
 // is repeated, so the page forgets a computer that went away. A lost link is
 // tried again by itself, sooner first, then every 15 seconds.
 function createLiveShare({ rpc, account, poll = 700, repeat = 20_000, slowest = 15_000 }) {
-  let told = '[]', at = 0, failed = 0, timer, stopped = false
+  let told = '[]', at = 0, failed = 0, timer, stopped = false, player = null
   async function step() {
     const login = await account.recording()
+    if (login !== player) {
+      // The previous player's page falls silent; it also forgets by itself.
+      if (player && told !== '[]') await account.sendLive(player, []).catch(() => {})
+      player = login
+      told = '[]'
+    }
     const reply = login && await rpc.live()
     if (!reply?.live) return
     const text = JSON.stringify(reply.live)

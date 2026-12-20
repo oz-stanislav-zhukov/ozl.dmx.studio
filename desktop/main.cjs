@@ -287,6 +287,7 @@ async function start() {
   const removeAccountIpc = registerStudioAccountIpc(ipcMain, contents, origin, account, () => closing)
   const playDelivery = createPlayDelivery({ profile: data, rpc: bridge.plays, account })
   playDelivery.start()
+  account.playerChanged = () => { void playDelivery.run().then(playDelivery.run) }
   const liveShare = createLiveShare({ rpc: bridge.plays, account })
   liveShare.start()
   w.once('closed', () => { removeAccountIpc(); playDelivery.close(); liveShare.close() })

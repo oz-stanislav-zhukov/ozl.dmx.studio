@@ -18,7 +18,7 @@ test('plays wait on disk without a link and stay with their account', async t =>
   let login = 'oz', online = false, next = [play('One')], asked
   const rpc = { read: async (on, after) => { asked = [on, after]; const plays = next; next = []; return { cursor: 7, plays } } }
   const account = { recording: async () => login, sendPlays: async (who, rows) => {
-    if (!online) throw Error('offline')
+    if (!online || who !== login) throw Error('offline')
     sent.push([who, rows.map(row => row.title)])
   } }
   const make = () => createPlayDelivery({ profile, rpc, account })
@@ -35,6 +35,23 @@ test('plays wait on disk without a link and stay with their account', async t =>
   login = null
   await delivery.run()
   assert.deepEqual([asked, sent.length], [[false, 7], 1])
+})
+
+test('a new player starts a new set and the old one keeps what they played', async t => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ozl-plays-'))
+  t.after(() => fs.rmSync(profile, { recursive: true, force: true }))
+  const sent = [], asked = []
+  let login = 'oz', next = [play('One')]
+  const rpc = { read: async on => { asked.push(on); const plays = on ? next : []; next = []; return { cursor: 1, plays } } }
+  const delivery = createPlayDelivery({ profile, rpc, account: { recording: async () => login,
+    sendPlays: async (who, rows) => { sent.push([who, rows[0].title, !!rows[0].closed]) } } })
+  await delivery.run()
+  login = 'friend'; next = [play('Last of oz')]
+  await delivery.run()
+  next = [play('First of friend')]
+  await delivery.run()
+  assert.deepEqual(sent, [['oz', 'One', false], ['oz', 'Last of oz', true], ['friend', 'First of friend', false]])
+  assert.deepEqual(asked, [true, true, false, true, true])
 })
 
 test('the pipe ignores foreign lines and gives up after closing', async () => {

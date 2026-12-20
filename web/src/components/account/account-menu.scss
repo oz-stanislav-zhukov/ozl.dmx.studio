@@ -1,0 +1,32 @@
+.account-menu {
+  width: 290px;
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 10px 4px;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+  }
+  &__row { display: grid; grid-template-columns: minmax(0, 1fr) 64px; }
+  .account-menu__who {
+    gap: 10px;
+    min-height: 40px;
+    > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    small { display: block; color: var(--color-text-secondary); font-size: 11px; }
+    &--active { color: var(--color-text-strong); font-weight: 650; .account-avatar { box-shadow: 0 0 0 2px var(--color-dialog-bg), 0 0 0 4px var(--color-accent); } }
+  }
+  .account-menu__player {
+    justify-content: center;
+    > span {
+      display: grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1.5px var(--color-text-muted);
+    }
+    &[aria-checked='true'] > span { background: var(--color-accent); color: var(--color-dialog-bg); box-shadow: none; }
+  }
+  &__wrong { margin: 4px 10px 6px; color: var(--ui-toast-warn); font-size: 12px; }
+}

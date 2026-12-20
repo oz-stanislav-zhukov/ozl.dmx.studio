@@ -16,6 +16,7 @@ const ru = {
     load: 'Загрузить версию {time}, {device}? Текущие настройки можно будет вернуть. Шоу ляжет в черновик.', undo: 'Вернуть настройки, которые были до загрузки?', cancel: 'Отмена',
   },
   ssh: { title: 'Пароль от SSH-ключа', text: 'Ключ от Numark загружен, но закрыт паролем. Введи его один раз на этом компе.', open: 'Открыть' },
+  menu: { accounts: 'Аккаунты', player: 'Играет сет', plays: '{name} играет сет', off: 'запись выключена', add: 'Добавить аккаунт', settings: 'Настройки аккаунта', logout: 'Выйти', hint: 'Треки и «Сейчас играет» идут в профиль того, кто отмечен' },
   devices: 'Устройства', here: 'это', drop: 'Отключить', changePassword: 'Сменить пароль', logout: 'Выйти', passwordChanged: 'Пароль сменён, остальные устройства отключены',
   arrived: {
     title: 'Загружено из сети', locked: 'Осталось ввести пароль от SSH-ключа.', keysFailed: 'Не все ключи удалось поставить.', linkFailed: 'Подключение к Numark не обновилось.',
@@ -44,6 +45,7 @@ const en: typeof ru = {
     load: 'Load the version of {time}, {device}? You can put the current settings back. The show goes to the draft.', undo: 'Put back the settings from before the load?', cancel: 'Cancel',
   },
   ssh: { title: 'SSH key password', text: 'The Numark key is loaded but locked with a password. Enter it once on this computer.', open: 'Unlock' },
+  menu: { accounts: 'Accounts', player: 'Plays the set', plays: '{name} plays the set', off: 'recording is off', add: 'Add account', settings: 'Account settings', logout: 'Sign out', hint: 'Tracks and "Now playing" go to the profile of the marked DJ' },
   devices: 'Devices', here: 'this one', drop: 'Disconnect', changePassword: 'Change password', logout: 'Sign out', passwordChanged: 'Password changed, other devices are disconnected',
   arrived: {
     title: 'Loaded from cloud', locked: 'The SSH key password is still needed.', keysFailed: 'Some keys could not be installed.', linkFailed: 'The Numark connection was not updated.',

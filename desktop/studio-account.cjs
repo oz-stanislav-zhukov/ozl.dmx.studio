@@ -12,35 +12,57 @@ const word = (value, min, max, code) => {
 }
 
 function createStudioAccount({ store, remote, document, ssh, device = os.hostname().replace(/\.local$/i, '').slice(0, 60) || 'Studio' }) {
-  let session, profileCache, busy = false
+  let book, loading, session, busy = false
 
+  // `session` is the account in the window. The one who plays the set is chosen
+  // apart from it, so a friend can play while the owner stays signed in.
+  async function open() {
+    book ??= await (loading ??= store.load())
+    session = find(book.active)
+  }
+  const find = login => book.list.find(row => row.login === login) ?? null
+  async function save(change) {
+    book = { ...book, ...change }
+    if (!find(book.player)) book.player = book.active ?? book.list[0]?.login ?? null
+    session = find(book.active)
+    await store.save(book)
+  }
+  const keep = (login, change) => save({ list: book.list.map(row => row.login === login ? { ...row, ...change } : row) })
+  async function forget(login) {
+    if (!find(login)) return
+    await store.undo.drop(login)
+    await save({ list: book.list.filter(row => row.login !== login), ...(book.active === login ? { active: null } : {}) })
+  }
+  const accounts = () => book.list.map(row => ({ login: row.login, nick: row.profile?.nick || row.login, avatar: row.profile?.avatar ?? '',
+    record: row.record !== false, active: row.login === book.active, player: row.login === book.player }))
   const current = async () => {
-    session ??= await store.load()
+    await open()
     if (!session) throw fail('signed-out')
     return session
   }
   const dataKey = () => Buffer.from(session.key, 'base64url')
   async function admit(login, reply, key) {
     if (!await store.available()) throw fail('storage')
-    session = { login, token: reply.token, key: key.toString('base64url'), base: '' }
-    profileCache = reply.profile
-    await store.save(session)
+    await open()
+    const old = find(login)
+    const row = { login, token: reply.token, key: key.toString('base64url'), base: '', profile: reply.profile, record: reply.profile.record !== false }
+    await save({ active: login, list: [...book.list.filter(one => one !== old), row] })
+    if (old && old.token !== row.token) await remote('POST', '/logout', {}, old.token).catch(() => {})
   }
-  async function call(method, path, body) {
-    const { token } = await current()
+  async function callAs({ login, token }, method, path, body) {
     try { return await remote(method, path, body, token) } catch (error) {
-      if (error.code === 'signed-out') { session = null; profileCache = undefined; await store.clear() }
+      if (error.code === 'signed-out' && find(login)?.token === token) await forget(login)
       throw error
     }
   }
+  const call = async (method, path, body) => callAs(await current(), method, path, body)
   // The recording switch is also needed while the server cannot be reached.
   async function keepProfile(profile) {
-    profileCache = profile
-    const record = profile.record !== false
-    if (session && (session.record ?? true) !== record) { session = { ...session, record }; await store.save(session) }
+    const row = find(profile.login), record = profile.record !== false
+    if (row && ((row.record ?? true) !== record || JSON.stringify(row.profile) !== JSON.stringify(profile))) await keep(row.login, { record, profile })
     return profile
   }
-  async function remember(base) { session = { ...session, base }; await store.save(session) }
+  const remember = base => keep(session.login, { base })
   async function fetchDocument(id) {
     const row = await call('GET', '/snapshots/' + id)
     try { return await crypto.openDocument(dataKey(), row.data) } catch { throw fail('damaged') }
@@ -54,21 +76,23 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     return crypto.fromPassword(word(password, 1, 200, 'wrong-password'), salt)
   }
   async function overview() {
-    const local = { signedIn: true, login: session.login, undo: await store.undo.info(), sshLocked: await ssh.waiting(), base: session.base }
-    const me = await call('GET', '/me')
+    const row = session, { login, base } = row
+    const local = { signedIn: true, login, undo: await store.undo.info(login), sshLocked: await ssh.waiting(), base }
+    const me = await callAs(row, 'GET', '/me')
     await keepProfile(me.profile)
-    return { ...local, ...me }
+    return { ...local, ...me, accounts: accounts() }
   }
   const loginName = value => word(value, 1, 64, 'invalid-login').trim().toLowerCase()
 
   const ops = {
     async state() {
-      session ??= await store.load()
-      if (!session) return { signedIn: false, available: await store.available() }
+      await open()
+      if (!session) return { signedIn: false, available: await store.available(), accounts: accounts() }
       try { return await overview() } catch (error) {
-        if (error.code === 'signed-out') return { signedIn: false, available: true }
-        return { signedIn: true, login: session.login, profile: profileCache, devices: [], snapshots: [],
-          undo: await store.undo.info(), sshLocked: await ssh.waiting(), base: session.base, offline: error.code }
+        if (!session) return { signedIn: false, available: true, accounts: accounts() }
+        const { login, base, profile } = session
+        return { signedIn: true, login, profile, devices: [], snapshots: [], accounts: accounts(),
+          undo: await store.undo.info(login), sshLocked: await ssh.waiting(), base, offline: error.code }
       }
     },
     async register({ login, password, invite }) {
@@ -107,10 +131,22 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     async dropDevice({ id }) { await call('DELETE', '/devices/' + word(id, 36, 36, 'device')); return {} },
     async logout() {
       await call('POST', '/logout', {}).catch(error => { if (error.code !== 'signed-out') throw error })
-      session = null
-      profileCache = undefined
-      await store.clear()
+      if (session) await forget(session.login)
       return {}
+    },
+    // Nothing is loaded from the cloud here. The settings on this computer stay,
+    // and the first upload to the other account asks before replacing its version.
+    async switch({ login }) {
+      await open()
+      if (!find(login)) throw fail('signed-out')
+      if (login !== book.active) await save({ active: login, list: book.list.map(row => row.login === login ? { ...row, base: '' } : row) })
+      return {}
+    },
+    async player({ login }) {
+      await open()
+      if (!find(login)) throw fail('signed-out')
+      if (login !== book.player) { await save({ player: login }); handle.playerChanged?.() }
+      return { accounts: accounts() }
     },
     async upload({ force, ...input }) {
       await current()
@@ -130,19 +166,19 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     async download({ id, ...input }) {
       await current()
       const next = await fetchDocument(word(id, 36, 36, 'no-snapshot'))
-      await store.undo.write(await crypto.sealDocument(dataKey(), await document.collect(input)))
+      await store.undo.write(session.login, await crypto.sealDocument(dataKey(), await document.collect(input)))
       const result = await document.apply(next)
       await remember(id)
       return result
     },
     async undo(input) {
       await current()
-      const sealed = await store.undo.read()
+      const sealed = await store.undo.read(session.login)
       if (!sealed) throw fail('no-snapshot')
       const previous = await crypto.openDocument(dataKey(), sealed).catch(() => { throw fail('damaged') })
       const now = await document.collect(input)
       const result = await document.apply(previous)
-      await store.undo.write(await crypto.sealDocument(dataKey(), now))
+      await store.undo.write(session.login, await crypto.sealDocument(dataKey(), now))
       return result
     },
     async unlockSsh({ passphrase }) {
@@ -167,20 +203,25 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   }
   // For the delivery of plays in the main process, never for the window.
   handle.recording = async () => {
-    session ??= await store.load()
-    return session && session.record !== false ? session.login : null
+    await open()
+    const row = find(book.player)
+    return row && row.record !== false ? row.login : null
+  }
+  const owner = async login => {
+    await open()
+    const row = find(login)
+    if (!row) throw fail('signed-out')
+    return row
   }
   handle.sendPlays = async (login, plays) => {
-    if ((await current()).login !== login) throw fail('signed-out')
-    try { await call('POST', '/plays', { plays }) } catch (error) {
+    try { await callAs(await owner(login), 'POST', '/plays', { plays }) } catch (error) {
       // Switched off on another computer: these rows are not wanted.
       if (error.code !== 'recording-off') throw error
-      if (session) { session = { ...session, record: false }; await store.save(session) }
+      if (find(login)) await keep(login, { record: false })
     }
   }
   handle.sendLive = async (login, live) => {
-    if ((await current()).login !== login) throw fail('signed-out')
-    await call('POST', '/live', { live })
+    await callAs(await owner(login), 'POST', '/live', { live })
   }
   return handle
 }
