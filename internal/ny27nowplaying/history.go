@@ -357,7 +357,7 @@ func (h *HistoryController) startLocked() {
 					cancel()
 				default:
 					h.report.State = Unavailable
-					backoff = min(time.Minute, max(3*time.Second, 2*backoff))
+					backoff = min(10*time.Second, max(time.Second, 2*backoff))
 					next = now.Add(max(backoff, out.retry))
 				}
 				h.mu.Unlock()

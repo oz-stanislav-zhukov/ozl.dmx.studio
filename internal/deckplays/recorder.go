@@ -5,6 +5,7 @@ package deckplays
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -55,6 +56,8 @@ type Recorder struct {
 	seq      int64
 	live     []Track
 	liveAt   time.Time
+	// Changed is told when another track starts or one stops. It must not block.
+	Changed func()
 }
 
 func New() *Recorder { return &Recorder{rows: map[string]*Play{}} }
@@ -134,11 +137,15 @@ func (r *Recorder) sample(f playhistory.Frame) {
 	}
 	f.Inputs = inputs
 	if f.Epoch != 0 && len(inputs) > 0 {
+		before := r.live
 		r.live, r.liveAt = nil, f.At
 		for _, v := range inputs {
 			if v.Mode == playhistory.Playing && !v.Cue && !v.Muted {
 				r.live = append(r.live, Track{v.Title, v.Artist})
 			}
+		}
+		if r.Changed != nil && !slices.Equal(before, r.live) {
+			r.Changed()
 		}
 	}
 	if !r.lastSpan.IsZero() && f.At.Sub(r.lastSpan) > setBreak {

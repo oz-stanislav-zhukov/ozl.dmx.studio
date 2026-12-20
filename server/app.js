@@ -3,6 +3,7 @@ import { createAccounts } from './accounts.js'
 import { openDB } from './db.js'
 import { createLimits, remote } from './limits.js'
 import { createLive } from './live.js'
+import { createPanel } from './panel.js'
 import { createParts } from './parts.js'
 import { createPeople } from './people.js'
 import { createPlays } from './plays.js'
@@ -31,9 +32,10 @@ export function createApp({ directory, now = Date.now }) {
   const db = openDB(directory)
   const accounts = createAccounts(db, now), snapshots = createSnapshots(db, now)
   const take = createLimits(now), parts = createParts(now)
-  const plays = createPlays(db, now), 
-    handle = db.prepare('SELECT id FROM accounts WHERE handle = ?')
-  const live = createLive(now, name => handle.get(name.toLowerCase())?.id), people = createPeople(db, plays, live)
+  const plays = createPlays(db, now)
+  const handle = db.prepare('SELECT id FROM accounts WHERE handle = ?')
+  const byName = name => handle.get(name.toLowerCase())?.id
+  const live = createLive(now, byName), panel = createPanel(now, byName), people = createPeople(db, plays, live)
 
   // A guess costs the address and the login it is aimed at.
   function guess(req, body) {
@@ -47,11 +49,11 @@ export function createApp({ directory, now = Date.now }) {
     'POST /recover': (body, req) => { guess(req, body); return accounts.recover(body) },
   }
   const own = {
-    'POST /parts': (session, body) => { take('part:' + session.account, 3000, HOUR); return parts.add(session, body) },
+    'POST /parts': (session, body) => { take('part:' + session.account, 9000, HOUR); return parts.add(session, body) },
     'GET /me': session => ({ ...accounts.me(session), ...snapshots.list(session) }),
     'PATCH /me': (session, body) => {
       const reply = accounts.edit(session, body)
-      if (body.record === false) live.forget(session.account)
+      if (body.record === false) { live.forget(session.account); panel.forget(session.account) }
       return reply
     },
     'POST /password': (session, body) => { take('pw:' + session.account, 10, 10 * MINUTE); return accounts.password(session, body) },
@@ -62,6 +64,12 @@ export function createApp({ directory, now = Date.now }) {
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
       return live.put(session, body)
     },
+    'POST /panel': (session, body) => {
+      take('panel:' + session.account, 12_000, HOUR)
+      if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
+      return panel.put(session, body)
+    },
+    'POST /panel/asset': (session, body) => { take('asset:' + session.account, 600, HOUR); return panel.asset(session, body) },
     'GET /plays': (session, before) => plays.list(session.account, before),
     'GET /activity': session => ({ stats: plays.stats(session.account), ...plays.list(session.account) }),
     'POST /snapshots': (session, body) => { take('put:' + session.account, 60, HOUR); return snapshots.put(session, body) },
@@ -73,10 +81,18 @@ export function createApp({ directory, now = Date.now }) {
     const route = path.slice(PREFIX.length), key = req.method + ' ' + route
     if (key === 'GET /health') return { status: 'ok' }
     if (Object.hasOwn(open, key)) return open[key](await readBody(req, 8192), req)
-    const page = /^\/people\/([a-z0-9_.-]{2,32})(\/plays|\/live)?$/i.exec(route)
+    if (key === 'GET /live') {
+      take('people:' + remote(req), 240, MINUTE)
+      const who = (new URLSearchParams(query).get('who') ?? '').toLowerCase().split(',')
+      if (who.length > 8 || who.some(name => !/^[a-z0-9_.-]{2,32}$/.test(name))) throw new Refusal(400, 'invalid-handle')
+      return void live.openSeveral(who, res)
+    }
+    const page = /^\/people\/([a-z0-9_.-]{2,32})(\/plays|\/live|\/panel(?:\/([12]\/[A-Za-z0-9_-]{1,64}\/(?:artwork|waveform|detail)))?)?$/i.exec(route)
     if (page && req.method === 'GET') {
       take('people:' + remote(req), 240, MINUTE)
       if (page[2] === '/live') { people.profile(page[1]); return void live.open(page[1], res) }
+      if (page[3]) { people.exists(page[1]); return panel.read(page[1], page[3]) }
+      if (page[2] === '/panel') { people.exists(page[1]); return void panel.open(page[1], res) }
       return page[2] ? people.plays(page[1], before) : people.profile(page[1])
     }
     const session = accounts.session(/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? '')?.[1])
@@ -106,5 +122,5 @@ export function createApp({ directory, now = Date.now }) {
       'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(status >= 400 ? { Connection: 'close' } : {}) })
     res.end(text)
   })
-  return { server, db, close: () => new Promise(done => { live.close(); server.close(() => { db.close(); done() }) }) }
+  return { server, db, close: () => new Promise(done => { live.close(); panel.close(); server.close(() => { db.close(); done() }) }) }
 }

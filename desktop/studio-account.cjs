@@ -223,6 +223,7 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   handle.sendLive = async (login, live) => {
     await callAs(await owner(login), 'POST', '/live', { live })
   }
+  handle.sendPanel = async (login, body, asset = false) => callAs(await owner(login), 'POST', asset ? '/panel/asset' : '/panel', body)
   return handle
 }
 

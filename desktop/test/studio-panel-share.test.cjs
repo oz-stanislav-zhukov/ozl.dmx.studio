@@ -1,0 +1,37 @@
+'use strict'
+const test = require('node:test'), assert = require('node:assert/strict')
+const { createPanelShare, panelFrame } = require('../studio-panel-share.cjs')
+
+const status = {
+  decksAgeMs: 20, deckError: '', sshHost: '10.0.0.1', output: { running: true },
+  decks: [{ deck: 1, source: 'local', sourceId: 'local:1', playing: true, bpm: 125, currentBpm: 126, positionMs: 1000, beat: 2, address: 'secret' },
+    { deck: 2, source: 'peer', sourceId: 'peer:192.168.0.5', playing: true }],
+  deckPresentationV1: { epoch: 'x', decks: [{ deck: 1, sourceId: 'local:1', generation: 'aa', ageMs: 5, title: 'C:\\Music\\Artist - Track.mp3', artist: 'One/Two', waveform: true, artwork: true }] },
+  engine: { deckMixer: { source: 'nh10-planck', ageMs: 1, ch1: .5, ch2: 1, crossfader: .5, crossfaderEnabled: true, lights: { slip1: true } } },
+}
+
+test('a frame carries only what the panel draws', () => {
+  const frame = panelFrame(status, 30), text = JSON.stringify(frame)
+  for (const word of ['secret', '192.168', '10.0.0', 'Music', 'output']) assert.ok(!text.includes(word), word)
+  assert.equal(frame.deckPresentationV1.decks[0].title, 'Artist - Track.mp3')
+  assert.equal(frame.deckPresentationV1.decks[0].artist, 'One/Two')
+  assert.equal(frame.decks.length, 1)
+  assert.equal(frame.engine.deckMixer.lights.slip1, true)
+  assert.deepEqual(panelFrame(null).decks, [])
+})
+
+test('analysis and pictures go out only while somebody watches', async () => {
+  const asked = [], sent = []
+  let watching = 0
+  const share = createPanelShare({ origin: 'http://pc', shrink: () => Buffer.from('jpg'),
+    request: async url => { const path = url.slice(9); asked.push(path)
+      return Response.json(path.startsWith('/api/status') ? status : path.endsWith('/progress') ? { phase: 'download', percent: 41.6 } : { version: 1 }) },
+    account: { recording: async () => 'me', sendPanel: async (_, body, asset) => { sent.push({ body, asset }); return asset ? {} : { watching, need: watching ? ['1/aa/waveform'] : [] } } } })
+  await share.run()
+  assert.deepEqual(asked, ['/api/status/recent'])
+  watching = 1
+  await share.run(); await share.run()
+  await new Promise(done => setTimeout(done, 20))
+  assert.deepEqual(sent.findLast(row => !row.asset).body.frame.progress, { 1: { phase: 'download', percent: 42 } })
+  assert.deepEqual(sent.find(row => row.asset).body, { deck: 1, generation: 'aa', kind: 'waveform', data: { version: 1 } })
+})

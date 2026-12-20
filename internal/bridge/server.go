@@ -32,6 +32,7 @@ func New(c Config) http.Handler {
 	media.audioLink = c.AudioLink
 	mediaHandler := engineMediaHandler(media)
 	presentationScope := newPresentationScope()
+	recent := &recentStatus{}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		var path string
 		switch r.URL.Path {
@@ -69,6 +70,17 @@ func New(c Config) http.Handler {
 			}
 			json.NewEncoder(w).Encode(info)
 			return
+		case "/api/status/recent":
+			// The second reader of this PC shares the panel's last reply, so the
+			// console is not asked twice.
+			if r.Method != "GET" {
+				http.Error(w, "method not allowed", 405)
+				return
+			}
+			if recent.serve(w, media.location()) {
+				return
+			}
+			path = "/status"
 		case "/api/status":
 			if r.Method != "GET" {
 				http.Error(w, "method not allowed", 405)
@@ -150,6 +162,7 @@ func New(c Config) http.Handler {
 				http.Error(w, "invalid DMX helper status", http.StatusBadGateway)
 				return
 			}
+			recent.keep(data, at)
 			w.Header().Set("Content-Type", resp.Header.Get("Content-Type"))
 			w.WriteHeader(resp.StatusCode)
 			_, _ = w.Write(data)

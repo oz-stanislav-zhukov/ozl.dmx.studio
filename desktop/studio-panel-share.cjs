@@ -1,0 +1,100 @@
+'use strict'
+
+// The Engine OS panel on the DJ page: this computer sends what the decks show,
+// the server hands it to the viewers and keeps nothing. Reading only. While
+// nobody watches, a rare reading is enough.
+const media = '/api/engine-media/'
+const watched = 450, idle = 3000, slowest = 15_000
+const generation = /^[A-Za-z0-9_-]{1,64}$/
+const deckFields = ['deck', 'source', 'sourceId', 'master', 'lead', 'cue', 'playing', 'bpm', 'currentBpm', 'pitch',
+  'positionMs', 'positionValid', 'beat', 'at', 'stale', 'observedAgeMs']
+const trackFields = ['deck', 'sourceId', 'generation', 'ageMs', 'title', 'artist', 'key', 'deckColor', 'durationMs', 'artwork', 'waveform']
+const pick = (row, fields) => Object.fromEntries(fields.filter(key => ['string', 'number', 'boolean'].includes(typeof row[key])).map(key => [key, row[key]]))
+const own = row => row && (row.deck === 1 || row.deck === 2) && row.sourceId === 'local:' + row.deck
+
+// An untagged track may carry its whole path; only the file name is public.
+function publicText(value, max) {
+  if (typeof value !== 'string') return undefined
+  const text = value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim()
+  const path = /^(?:[a-z]:[\\/]|[\\/]|\.\.?[\\/]|[a-z]+:\/\/)|\\/i.test(text) || /[\\/].*\.(?:mp3|wav|flac|m4a|aac|ogg|aiff?|mp4)$/i.test(text)
+  return (path ? text.split(/[\\/]/).at(-1) : text).slice(0, max)
+}
+
+// Only what the panel draws. No addresses, other devices or DMX data.
+function panelFrame(status, ageMs = 0) {
+  const decks = Array.isArray(status?.decks) ? status.decks.filter(own).slice(0, 4).map(row => pick(row, deckFields)) : []
+  const wire = status?.deckPresentationV1
+  const tracks = Array.isArray(wire?.decks) ? wire.decks.filter(row => own(row) && generation.test(row.generation)).slice(0, 2)
+    .map(row => ({ ...pick(row, trackFields), title: publicText(row.title, 200), artist: publicText(row.artist, 160) })) : []
+  const mixer = status?.engine?.deckMixer
+  return {
+    ageMs, decks, decksAgeMs: status?.decksAgeMs, deckError: status?.deckError ? 'error' : '', capabilities: { deckTelemetry: 1 },
+    deckPresentationV1: { decks: tracks },
+    ...(mixer ? { engine: { deckMixer: { ...pick(mixer, ['source', 'ageMs', 'ch1', 'ch2', 'crossfader', 'crossfaderEnabled']),
+      ...(mixer.lights ? { lights: pick(mixer.lights, ['slip1', 'slip2', 'warningSeconds']) } : {}) } } } : {}),
+  }
+}
+
+function createPanelShare({ origin, account, shrink, request = fetch }) {
+  const progress = new Map() // deck/generation -> { phase, percent }
+  let timer, stopped = false, failed = 0, watching = 0, sending
+  const get = async (path, ms = 4500) => {
+    const reply = await request(origin + path, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(ms) })
+    if (!reply.ok) throw Error('HTTP ' + reply.status)
+    return reply
+  }
+
+  // Asking also starts the download and analysis on this computer.
+  async function analysis(tracks) {
+    const ids = new Set(tracks.map(row => row.deck + '/' + row.generation))
+    for (const id of progress.keys()) if (!ids.has(id)) progress.delete(id)
+    await Promise.all(tracks.filter(row => row.waveform).map(async row => {
+      const id = row.deck + '/' + row.generation
+      if (progress.get(id)?.phase === 'ready') return
+      try {
+        const { phase, percent } = await (await get(media + id + '/progress', 2500)).json()
+        if (['queued', 'download', 'analyze', 'failed', 'ready'].includes(phase)) progress.set(id, { phase, percent: Math.round(percent) || 0 })
+      } catch { /* the last reading stays */ }
+    }))
+  }
+  async function deliver(login, id) {
+    const [deck, gen, kind] = id.split('/')
+    const reply = await get(media + id, 20_000)
+    let data
+    if (kind === 'artwork') {
+      const image = shrink(Buffer.from(await reply.arrayBuffer()))
+      if (!image) return
+      data = { src: 'data:image/jpeg;base64,' + image.toString('base64') }
+    } else data = await reply.json()
+    await account.sendPanel(login, { deck: Number(deck), generation: gen, kind, data }, true)
+  }
+  async function step() {
+    const login = await account.recording()
+    if (!login) { watching = 0; return }
+    const reply = await get('/api/status/recent')
+    const frame = panelFrame(await reply.json(), Number(reply.headers.get('x-age-ms')) || 0)
+    const tracks = frame.deckPresentationV1.decks, read = Date.now()
+    if (watching) {
+      await analysis(tracks)
+      frame.ageMs += Date.now() - read
+      frame.progress = Object.fromEntries(tracks.flatMap(row => {
+        const value = progress.get(row.deck + '/' + row.generation)
+        return value ? [[row.deck, value]] : []
+      }))
+    }
+    const answer = await account.sendPanel(login, { frame })
+    watching = answer?.watching || 0
+    const id = answer?.need?.find(one => /^[12]\/[A-Za-z0-9_-]{1,64}\/(?:artwork|waveform|detail)$/.test(one))
+    if (id && !sending) sending = deliver(login, id).catch(() => new Promise(done => setTimeout(done, 2000))).finally(() => { sending = undefined })
+  }
+  const run = () => step().then(() => { failed = 0 }, () => { failed++ })
+  function loop() {
+    if (stopped) return
+    void run().finally(() => {
+      if (!stopped) timer = setTimeout(loop, failed ? Math.min(slowest, 500 * 2 ** failed) : watching ? watched : idle)
+    })
+  }
+  return { start: loop, run, close() { stopped = true; clearTimeout(timer) } }
+}
+
+module.exports = { createPanelShare, panelFrame }

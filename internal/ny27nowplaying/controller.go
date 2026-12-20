@@ -154,6 +154,14 @@ func (c *Controller) SetEnabled(enabled bool) (Report, bool) {
 	return c.report, true
 }
 
+// Wake publishes a changed track now instead of at the next regular look.
+func (c *Controller) Wake() {
+	select {
+	case c.wake <- struct{}{}:
+	default:
+	}
+}
+
 // Keep one writer and a shared cadence for the lifetime of the Go child, even
 // when the local checkbox is toggled repeatedly.
 func (c *Controller) Run(ctx context.Context) {

@@ -76,7 +76,9 @@ export function createPlays(db, now) {
     const rows = page.all(account, started, seq, PAGE + 1), shown = rows.slice(0, PAGE), time = now()
     return {
       plays: shown.map(row => ({ id: row.seq, title: row.title, artist: row.artist, started: row.started, ms: row.played,
-        live: !row.closed && row.updated > time - LIVE })),
+        live: !row.closed && row.updated > time - LIVE,
+        // Time since the last word from Studio: a running track has played on.
+        age: row.closed ? 0 : Math.max(0, time - row.updated) })),
       next: rows.length > PAGE ? shown.at(-1).started + '.' + shown.at(-1).seq : null,
     }
   }

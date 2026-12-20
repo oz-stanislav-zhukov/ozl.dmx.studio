@@ -1,6 +1,6 @@
 'use strict'
 
-const { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, session, shell } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
 const { deviceKeys, readSettings, prepareConfig, projectSource, startBridge, consumeNowPlayingEnv } = require('./bridge.cjs')
@@ -16,6 +16,7 @@ const { registerNy27AdminIpc, createNy27AdminSession, createNy27AdminAccess, isS
 const { createNy27QueueEvents } = require('./ny27-queue-events.cjs')
 const { createNy27Orders, ordersPartition, registerNy27OrdersIpc, secureNy27OrdersSession } = require('./ny27-orders.cjs')
 const { createStudioAccount, registerStudioAccountIpc } = require('./studio-account.cjs')
+const { createPanelShare } = require('./studio-panel-share.cjs')
 const { createAccountRemote } = require('./studio-account-remote.cjs')
 const { createAccountSsh } = require('./studio-account-ssh.cjs')
 const { createAccountStore } = require('./studio-account-store.cjs')
@@ -290,7 +291,12 @@ async function start() {
   account.playerChanged = () => { void playDelivery.run().then(playDelivery.run) }
   const liveShare = createLiveShare({ rpc: bridge.plays, account })
   liveShare.start()
-  w.once('closed', () => { removeAccountIpc(); playDelivery.close(); liveShare.close() })
+  const panelShare = createPanelShare({ origin, account, shrink: bytes => {
+    const image = nativeImage.createFromBuffer(bytes)
+    return image.isEmpty() ? null : image.resize({ width: 144, quality: 'best' }).toJPEG(84)
+  } })
+  panelShare.start()
+  w.once('closed', () => { removeAccountIpc(); playDelivery.close(); liveShare.close(); panelShare.close() })
   contents.setWindowOpenHandler(({ url, referrer, postBody }) => {
     if (sameOrigin(contents.getURL(), origin) && (!referrer?.url || sameOrigin(referrer.url, origin))) {
       if (isNy27AdminLink(url)) {

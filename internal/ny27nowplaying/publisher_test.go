@@ -175,10 +175,10 @@ func TestPublisherCadenceAndPossibleAmbiguousWrite(t *testing.T) {
 	}
 	c.tried(true, now)
 	c.record(outcome{ok: true}, data, true, now)
-	if c.ready(now.Add(4*time.Second)) || !c.ready(now.Add(5*time.Second)) ||
+	if c.ready(now.Add(900*time.Millisecond)) || !c.ready(now.Add(time.Second)) ||
 		c.needs(data, true, now.Add(5*time.Second)) || !c.needs(next, true, now.Add(5*time.Second)) ||
 		!c.needs(data, true, now.Add(10*time.Second)) || !c.needs(empty, false, now.Add(5*time.Second)) {
-		t.Fatal("wrong 5s change, 10s heartbeat, or disconnection behavior")
+		t.Fatal("wrong 1s change, 10s heartbeat, or disconnection behavior")
 	}
 	at := now.Add(5 * time.Second)
 	c.tried(false, at)

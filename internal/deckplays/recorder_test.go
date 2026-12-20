@@ -56,10 +56,15 @@ func TestPlaysAreReadOnceAndGrow(t *testing.T) {
 
 func TestLiveDoesNotWait(t *testing.T) {
 	r, at := New(), time.Now()
+	told := 0
+	r.Changed = func() { told++ }
 	if len(r.Live(true, at)) != 0 {
 		t.Fatal("nothing plays yet")
 	}
-	at = deck(r, at, "One", "a", 1)
+	at = deck(r, at, "One", "a", 3)
+	if told != 1 {
+		t.Fatal("one start, one message", told)
+	}
 	if live := r.Live(true, at); len(live) != 1 || live[0] != (Track{"One", "A"}) {
 		t.Fatal(live)
 	}
@@ -68,7 +73,7 @@ func TestLiveDoesNotWait(t *testing.T) {
 	}
 	r.sample(playhistory.Frame{At: at, Epoch: 1, Inputs: []playhistory.Input{{Deck: 1, Kind: playhistory.DeckTrack, Mode: playhistory.Paused, Title: "One"}}})
 	if len(r.Live(true, at)) != 0 {
-		t.Fatal("paused is not live")
+		t.Fatal("paused is not live", told)
 	}
 }
 

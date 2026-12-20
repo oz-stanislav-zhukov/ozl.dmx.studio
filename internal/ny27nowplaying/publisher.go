@@ -26,7 +26,7 @@ const (
 	endpoint   = "https://ny27.ozliginus.com/api/internal/now-playing"
 
 	sampleEvery  = 2500 * time.Millisecond
-	minSendGap   = 5 * time.Second
+	minSendGap   = time.Second
 	keepAlive    = 10 * time.Second
 	requestLimit = 3 * time.Second
 
@@ -285,7 +285,7 @@ func (c *cadence) record(result outcome, body []byte, hasDecks bool, now time.Ti
 	if result.legacy {
 		c.tempo = false
 	}
-	c.backoff = min(30*time.Second, max(minSendGap, c.backoff*2))
+	c.backoff = min(10*time.Second, max(minSendGap, c.backoff*2))
 	c.next = now.Add(max(c.backoff, result.retry))
 }
 

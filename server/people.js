@@ -10,6 +10,7 @@ export function createPeople(db, plays, live) {
     return row
   }
   return {
+    exists: handle => { person(handle) },
     profile(handle) {
       const row = person(handle)
       return { nick: row.nick, name: row.name, avatar: row.avatar, created: row.created, live: live.get(row.id), stats: plays.stats(row.id), ...plays.list(row.id) }

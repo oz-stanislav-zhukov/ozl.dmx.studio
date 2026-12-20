@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const version = "0.6.62"
+const version = "0.6.64"
 
 func main() {
 	if err := run(); err != nil {
@@ -107,6 +107,7 @@ func run() error {
 		playback := deckplays.Share(bridge.NewPlaybackHistorySource(client, manager.Endpoint, manager.MediaEndpoint))
 		history := ny27nowplaying.NewHistoryController(filepath.Dir(configPath), publisher, ny27nowplaying.HistorySource(playback))
 		plays := deckplays.New()
+		plays.Changed = controller.Wake
 		go plays.Run(ctx, playback)
 		go controller.Run(ctx)
 		go history.Run(ctx)
