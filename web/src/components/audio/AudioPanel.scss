@@ -27,6 +27,7 @@
 
     .aspectrum { background: transparent; border: 0; padding: 0; }
     .aspectrum__head { display: none; }
+    .aspectrum__bars { background: var(--settings-glass-field, var(--color-editor-bg)); }
     .ameters__track { height: 5px; }
     .ameters__track::after { display: none; }
     .ameters__value { color: var(--color-text); }

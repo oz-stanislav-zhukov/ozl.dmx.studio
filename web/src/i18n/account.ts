@@ -12,7 +12,7 @@ const ru = {
   upload: 'Сохранить в сеть', download: 'Загрузить из сети', undo: 'Вернуть как было', undoHint: 'Настройки до последней загрузки, {time}',
   empty: 'В сети пока ничего нет', latest: 'В сети: {time}, {device}', uploaded: 'Сохранено в сеть', versions: 'Прошлые версии', load: 'Загрузить',
   confirm: {
-    newer: 'В сети лежит версия новее: {time}, {device}. Записать поверх? Прошлая останется в списке версий.', overwrite: 'Записать поверх',
+    newer: 'Заменить версию в сети от {time}, {device}? Она останется в списке прошлых версий.', overwrite: 'Заменить',
     load: 'Загрузить версию {time}, {device}? Текущие настройки можно будет вернуть. Шоу ляжет в черновик.', undo: 'Вернуть настройки, которые были до загрузки?', cancel: 'Отмена',
   },
   ssh: { title: 'Пароль от SSH-ключа', text: 'Ключ от Numark загружен, но закрыт паролем. Введи его один раз на этом компе.', open: 'Открыть' },
@@ -41,7 +41,7 @@ const en: typeof ru = {
   upload: 'Save to cloud', download: 'Load from cloud', undo: 'Put it back', undoHint: 'Settings before the last load, {time}',
   empty: 'Nothing in the cloud yet', latest: 'In the cloud: {time}, {device}', uploaded: 'Saved to cloud', versions: 'Earlier versions', load: 'Load',
   confirm: {
-    newer: 'The cloud has a newer version: {time}, {device}. Save over it? The previous one stays in the list.', overwrite: 'Save over',
+    newer: 'Replace the cloud version of {time}, {device}? It stays in the list of previous versions.', overwrite: 'Replace',
     load: 'Load the version of {time}, {device}? You can put the current settings back. The show goes to the draft.', undo: 'Put back the settings from before the load?', cancel: 'Cancel',
   },
   ssh: { title: 'SSH key password', text: 'The Numark key is loaded but locked with a password. Enter it once on this computer.', open: 'Unlock' },

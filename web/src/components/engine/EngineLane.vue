@@ -5,18 +5,25 @@
       <g v-if="!marks.length" class="eos__grid">
         <line v-for="x in gridX" :key="x" :x1="x" :x2="x" y1="0" y2="100" />
       </g>
-      <g v-for="mark in marks" :key="'l' + mark.k" class="eos__beat-line" :class="{ 'eos__beat-line--down': mark.down }">
-        <line :x1="mark.x" :x2="mark.x" y1="0" y2="100" />
-      </g>
-      <path v-if="paths" class="eos__wave-shape" :d="paths.outer" />
-      <path v-for="(color, i) in paths?.colors" :key="i" class="eos__wave-band" :class="'eos__wave-band--' + i" :d="color" />
-      <path v-if="paths?.inner" class="eos__wave-core" :d="paths.inner" />
-      <g v-for="mark in marks" :key="mark.k" class="eos__beat-mark" :class="{ 'eos__beat-mark--down': mark.down }">
-        <path :d="'M' + mark.x + ',0v' + (mark.down ? 16 : 8) + ' M' + mark.x + ',100v-' + (mark.down ? 16 : 8)" />
-      </g>
+      <path v-if="whole" class="eos__wave-shape" :d="whole.outer" />
+      <path v-for="(color, i) in whole?.colors" :key="i" class="eos__wave-band" :class="'eos__wave-band--' + i" :d="color" />
       <line v-if="headX !== null" class="eos__playhead" :x1="headX" :x2="headX" y1="0" y2="100" />
     </svg>
-    <span v-if="paths" class="eos__lane-hint" data-native-wave>
+    <!-- The moving part: drawn once, then only slid (see laneMotion). -->
+    <div v-if="slides" class="eos__slide" aria-hidden="true">
+      <svg ref="strip" :viewBox="'0 0 ' + width + ' 100'" :style="{ width: width / 10 + '%' }" preserveAspectRatio="none">
+        <line v-for="mark in marks" :key="'l' + mark.k" class="eos__beat-line" :class="{ 'eos__beat-line--down': mark.down }" :x1="mark.x" :x2="mark.x" y1="0" y2="100" />
+        <template v-if="tile">
+          <path class="eos__wave-shape" :d="tile.paths.outer" />
+          <path v-for="(color, i) in tile.paths.colors" :key="i" class="eos__wave-band" :class="'eos__wave-band--' + i" :d="color" />
+          <path v-if="tile.paths.inner" class="eos__wave-core" :d="tile.paths.inner" />
+        </template>
+        <path v-for="mark in marks" :key="mark.k" class="eos__beat-mark" :class="{ 'eos__beat-mark--down': mark.down }"
+          :d="'M' + mark.x + ',0v' + (mark.down ? 16 : 8) + ' M' + mark.x + ',100v-' + (mark.down ? 16 : 8)" />
+      </svg>
+      <i class="eos__slide-head" />
+    </div>
+    <span v-if="whole || tile" class="eos__lane-hint" data-native-wave>
       {{ hint }}
       <span v-if="percent !== null" class="eos__lane-progress" aria-hidden="true"><span :key="detailProgress?.phase" :style="{ width: percent + '%' }" /></span>
     </span>
@@ -26,10 +33,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { EngineDeck } from '../../services/engineTelemetry'
 import { shape, type Envelope } from '../../services/engineWave'
+import { LaneMotion, laneTile, SPAN, tileFits, tileX, type Tile } from '../../services/laneMotion'
 import { laneWaveMode } from '../../stores/laneWave'
 import type { DetailProgress } from '../../services/engineAssets'
 
@@ -40,20 +48,15 @@ const props = defineProps<{
   interactive?: boolean; previewMs?: number | null
 }>()
 const emit = defineEmits<{ seek: [ms: number, done: boolean] }>()
-// Position drawn: the scrub target while dragging, else the deck's.
-const pos = computed(() => props.previewMs ?? props.deck.positionMs)
-const phase = computed(() => {
-  const d = props.deck
-  if (d.phase === null || props.previewMs == null || d.positionMs === null || !d.msPerBeat) return d.phase
-  return d.phase + (props.previewMs - d.positionMs) / d.msPerBeat
-})
+const motion = new LaneMotion()
+watch(() => props.deck, deck => motion.read(deck, performance.now()), { immediate: true, flush: 'sync' })
 let drag: { x: number; ms: number; width: number; moved: boolean } | null = null
-function laneMs(): number { return span * (props.deck.msPerBeat ?? 0) }
+function laneMs(): number { return SPAN * (props.deck.msPerBeat ?? 0) }
 function down(e: PointerEvent) {
-  if (!props.interactive || !zoomed.value || e.button !== 0 || pos.value === null) return
+  if (!props.interactive || !zoomed.value || e.button !== 0 || (props.previewMs ?? motion.ms) === null) return
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  drag = { x: e.clientX, ms: pos.value, width: Math.max(1, r.width), moved: false }
+  drag = { x: e.clientX, ms: (props.previewMs ?? motion.ms)!, width: Math.max(1, r.width), moved: false }
   // A click jumps to the clicked point; it centres under the playhead.
   const clicked = drag.ms + ((e.clientX - r.left) / drag.width - .5) * laneMs()
   drag.ms = Math.max(0, clicked)
@@ -85,7 +88,6 @@ const percent = computed(() => {
   return zoomed.value && !props.detailWave && p && (p.phase === 'download' || p.phase === 'analyze') ? p.percent : null
 })
 const gridX = Array.from({ length: 21 }, (_, i) => i * 50)
-const span = 16
 const wholeOverview = computed(() => props.nativeWave?.kind === 'native-overview')
 // Scrolling lane around the playhead, like the deck: the wave moves under a
 // fixed playhead with the beat grid (red bar downbeats, white beats).
@@ -96,33 +98,52 @@ const zoomed = computed(() => {
 const headX = computed(() => {
   const d = props.deck
   if (!d.live) return null
+  if (slides.value) return null // it has its own, over the moving wave
   if (zoomed.value || !wholeOverview.value) return d.phase !== null || d.positionMs !== null ? 500 : null
   return null
 })
-const marks = computed(() => {
-  const p = phase.value
-  if (p === null || !props.deck.live) return []
-  const result: { k: number; x: number; down: boolean }[] = []
-  const base = Math.floor(p / 4) * 4 // scrub preview can be many bars away
-  for (let k = base - span / 2 - 4; k <= base + span / 2 + 4; k++) {
-    const x = 500 + (k - p) * 1000 / span
-    if (x >= 0 && x <= 1000) result.push({ k, x, down: ((k % 4) + 4) % 4 === 0 })
-  }
-  return result
-})
-const paths = computed(() => {
-  const d = props.deck
+const slides = computed(() => zoomed.value)
+// No position: only the whole-track overview can be shown. No fresh deck data
+// (link stalled): nothing, the deck card above still has the small overview.
+const whole = computed(() => {
   const env = props.nativeWave
-  // No fresh deck data (link stalled, e.g. while the console analyses a
-  // track): show nothing rather than blowing the whole-track overview up to
-  // lane size; the deck card above still has the small overview.
-  if (!env || !d.live) return null
-  if (!zoomed.value) return wholeOverview.value ? shape(env, 0, env.duration) : null
-  const time = pos.value! / 1000, width = span * d.msPerBeat! / 1000
+  return env && props.deck.live && !zoomed.value && wholeOverview.value ? shape(env, 0, env.duration) : null
+})
+const strip = ref<SVGSVGElement>()
+const tile = shallowRef<Tile | null>(null)
+const bare = shallowRef<Tile | null>(null) // the beat grid's place while there is no wave
+const width = computed(() => (tile.value ?? bare.value)?.width ?? 1000)
+const marks = shallowRef<{ k: number; x: number; down: boolean }[]>([])
+const blank: Envelope = { duration: 0, binsPerSecond: 1, peaks: new Float32Array(0) }
+let drawn = { tile: null as Tile | null, at: NaN }
+let frame = 0
+function draw() {
+  frame = requestAnimationFrame(draw)
+  const now = performance.now(), beat = props.deck.msPerBeat
+  motion.step(now)
+  if (!slides.value || motion.ms === null || !beat) return
+  const ms = props.previewMs ?? motion.ms
   // Prefer the detailed wave decoded from the track; the coarse overview
   // stays as the fallback while it loads or when a file cannot be decoded.
-  const lane = props.detailWave ?? env
-  if (time < 0 || time > lane.duration) return null
-  return shape(lane, time - width / 2, time + width / 2, 500)
-})
+  const env = props.detailWave ?? props.nativeWave
+  const inside = env && ms >= 0 && ms / 1000 <= env.duration
+  if (!inside) tile.value = null
+  else if (!tileFits(tile.value, env, ms, beat)) tile.value = laneTile(env, ms, beat)
+  if (!tile.value && !tileFits(bare.value, blank, ms, beat)) bare.value = laneTile(blank, ms, beat)
+  const base = (tile.value ?? bare.value)!, x = tileX(base, ms)
+  if (strip.value) strip.value.style.transform = 'translate3d(' + (500 - x) / base.width * 100 + '%,0,0)'
+  placeMarks(base, x, motion.phase === null ? null : motion.phase + (ms - motion.ms) / beat)
+}
+// Beats belong to the strip and are placed again only when the grid moved.
+function placeMarks(base: Tile, x: number, phase: number | null) {
+  if (phase === null) { if (marks.value.length) { marks.value = []; drawn.at = NaN } return }
+  const gap = 1000 / SPAN
+  const bar = (((x - phase * gap) % (4 * gap)) + 4 * gap) % (4 * gap)
+  const moved = Math.abs(((bar - drawn.at + 2 * gap) % (4 * gap) + 4 * gap) % (4 * gap) - 2 * gap)
+  if (drawn.tile === base && moved < .4) return
+  drawn = { tile: base, at: bar }
+  marks.value = Array.from({ length: Math.ceil(base.width / gap) + 1 }, (_, k) => ({ k, x: +(bar + k * gap).toFixed(2), down: k % 4 === 0 }))
+}
+onMounted(draw)
+onBeforeUnmount(() => cancelAnimationFrame(frame))
 </script>

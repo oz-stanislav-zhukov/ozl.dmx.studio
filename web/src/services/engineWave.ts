@@ -10,8 +10,8 @@ export interface Envelope {
   bands?: [Float32Array, Float32Array, Float32Array]
 }
 export interface Shape { outer: string; inner: string; colors?: [string, string, string] }
-export function shape(env: Envelope, start: number, end: number, count=340): Shape {
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || count < 2 || count > 800) return { outer:'', inner:'' }
+export function shape(env: Envelope, start: number, end: number, count=340, width=1000): Shape {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || count < 2 || count > 1500) return { outer:'', inner:'' }
   const peak: number[] = [], middle: number[] = []
   const colors: [number[], number[], number[]] | null = env.bands ? [[], [], []] : null
   const rate = env.binsPerSecond
@@ -49,7 +49,7 @@ export function shape(env: Envelope, start: number, end: number, count=340): Sha
     }
   }
   const polygon=(levels:number[])=>{
-    const point=(i:number,upper:boolean)=>(i*1000/(count-1)).toFixed(1)+','+(50+(upper?-1:1)*levels[i]!).toFixed(1)
+    const point=(i:number,upper:boolean)=>(i*width/(count-1)).toFixed(1)+','+(50+(upper?-1:1)*levels[i]!).toFixed(1)
     return 'M'+levels.map((_,i)=>point(i,true)).join(' L')+' L'+levels.map((_,i)=>point(count-1-i,false)).join(' L')+' Z'
   }
   return { outer: polygon(peak), inner: env.rms ? polygon(middle) : '',
