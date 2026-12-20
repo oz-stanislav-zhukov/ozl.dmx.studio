@@ -201,6 +201,8 @@ const en: typeof ru = {
     motorMovement: 'Allow general motion',
     motorPatchAllowed: 'Applied patch: motion allowed',
     motorPatchParked: 'Applied patch: parked',
+    mirror: 'Mirrored',
+    mirrorHint: 'For a second Spider next to the first: the legs swap and turn the other way, the colours are mirrored, so both face the middle. Takes effect after Apply.',
     motorHint: 'This flag covers the head and the panels. Manual DMX has a separate control for the two verified main axes; it does not change the fixture patch.',
     motorUnsupported: 'The current helper does not support motor parking. Update the helper to control movement.',
     position: 'Stage position',

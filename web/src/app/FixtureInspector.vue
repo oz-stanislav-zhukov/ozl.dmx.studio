@@ -40,6 +40,19 @@
       </div>
     </div>
 
+    <!-- A Spider can hang as the mirror image of another one. -->
+    <div v-if="isSpider" class="studio-inspector__safety">
+      <div class="studio-inspector__motor">
+        <label for="studio-inspector-mirror">{{ t('fixtures.mirror') }}</label>
+        <div class="inspector__motor">
+          <UISwitch id="studio-inspector-mirror" :model-value="fixture.mirror === true"
+            aria-describedby="studio-inspector-mirror-note" @update:model-value="fixture.mirror = $event" />
+          <span>{{ fixture.mirror === true ? t('common.yes') : t('common.no') }}</span>
+        </div>
+      </div>
+      <p id="studio-inspector-mirror-note" class="inspector__hint">{{ t('fixtures.mirrorHint') }}</p>
+    </div>
+
     <!-- Motor parking switch: canonical BEKBOES DW-8BLL 18CH only. -->
     <div v-if="isBek" class="studio-inspector__safety">
       <div class="studio-inspector__motor">
@@ -114,6 +127,7 @@ const profileOptions = computed(() => show.profiles.map(p => ({ value: p.name, l
 // Motor movement control only for the canonical BEKBOES DW-8BLL 18CH and
 // only when the helper reports motor parking support (capabilities flag).
 const isBek = computed(() => isCanonicalBekboes(fixture.value.profile))
+const isSpider = computed(() => fixture.value.profile === 'LED Mini Spider 15CH Show')
 const motorParkingSupported = computed(() => show.status?.capabilities?.motorParking === 1)
 const motionEnabled = computed(() => fixture.value.motionEnabled === true)
 const appliedMotorPolicy = computed(() => {

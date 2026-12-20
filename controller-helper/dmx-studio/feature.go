@@ -348,6 +348,11 @@ func (f *Feature) Validated(config map[string]any) (map[string]any, error) {
 		}
 		name, _ := p.(string)
 		width := profileWidth(name, custom)
+		if mirror, exists := fx["mirror"]; exists {
+			if _, ok := mirror.(bool); !ok {
+				return nil, modkit.Bad("mirror must be boolean")
+			}
+		}
 		if motion, exists := fx["motionEnabled"]; exists {
 			if _, ok := motion.(bool); !ok {
 				return nil, modkit.Bad("motionEnabled must be boolean")
@@ -487,6 +492,7 @@ func (f *Feature) Render(now float64) map[int][]byte {
 			src = f.showValues(showFrame, c, fx, totalBeats, values)
 		}
 		src = f.parkBekboes(fx, src)
+		src = mirrorSpider(fx, src)
 		if channels, ok := f.customProfiles[fx["profile"].(string)]; ok {
 			for offset, channel := range channels {
 				value := channel.Value
