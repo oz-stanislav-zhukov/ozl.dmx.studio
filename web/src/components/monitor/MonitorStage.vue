@@ -38,6 +38,17 @@
             </span>
             <span v-if="!pin.dense || pin.selected" class="monitor-stage__name" aria-hidden="true">{{ pin.fixture.name }}</span>
           </button>
+          <div
+            v-for="copy in copies" :key="copy.key" role="img" tabindex="0"
+            class="monitor-stage__pin monitor-stage__copy studio-monitor__button"
+            :class="{ 'monitor-stage__pin--edge': copy.y > 0.74, 'monitor-stage__pin--spider': copy.light?.spider }"
+            :style="{ left: copy.x * 100 + '%', top: copy.y * 100 + '%', '--light': copy.light?.colour }"
+            :aria-label="copy.label" v-tippy="{ content: copy.label, theme: 'ozl', placement: 'top' }"
+            @pointerdown="grabCopy($event, copy)" @keydown="nudgeCopy($event, copy)"
+          >
+            <StageSpider v-if="copy.light?.spider" :levels="copy.light.spider" :address="formatAddress(copy.fixture.address)" />
+            <span v-else class="monitor-stage__mark" aria-hidden="true"><span class="studio-monitor__dot" />{{ formatAddress(copy.fixture.address) }}</span>
+          </div>
           <div v-if="preview" class="monitor-stage__pin monitor-stage__preview studio-monitor__button"
             :class="{ 'monitor-stage__pin--edge': preview.position.y > 0.74, 'monitor-stage__pin--spider': lights.get(preview.fixture.index)?.spider }"
             :style="{ left: preview.position.x * 100 + '%', top: preview.position.y * 100 + '%', '--light': lights.get(preview.fixture.index)?.colour }"
@@ -53,6 +64,15 @@
       </div>
       <div v-if="pins.length" class="monitor-stage__view-details monitor-stage__foot">
         <p id="monitor-layout-note" class="studio-monitor__hint">{{ t('layoutLocalOnly') }}</p>
+        <div v-if="chosen" class="monitor-stage__copies-step" role="group" :aria-label="t('copies')">
+          <span>{{ t('copies') }}</span>
+          <UIIcon name="info-circle" :size="12" class="monitor-stage__copies-info" v-tippy="{ content: t('copiesHint'), theme: 'ozl', maxWidth: 260 }" />
+          <button type="button" class="studio-monitor__button" :aria-label="t('copiesLess')" :disabled="copyCount(chosen) <= 1"
+            v-ui-interaction @click="setCopyCount(chosen, copyCount(chosen) - 1)"><UIIcon name="dash" :size="13" /></button>
+          <b aria-live="polite">{{ copyCount(chosen) }}</b>
+          <button type="button" class="studio-monitor__button" :aria-label="t('copiesMore')" :disabled="copyCount(chosen) >= MAX_COPIES"
+            v-ui-interaction @click="setCopyCount(chosen, copyCount(chosen) + 1)"><UIIcon name="plus" :size="13" /></button>
+        </div>
         <button v-if="canReset" type="button" class="monitor-stage__reset studio-monitor__button"
           data-layout-reset v-ui-interaction @click="emit('reset')">
           <UIIcon name="arrow-counterclockwise" :size="13" />{{ t('layoutReset') }}
@@ -100,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import StageSpider from './StageSpider.vue'
 import { useMonitorI18n } from './monitorStrings'
@@ -109,6 +129,7 @@ import type { LayoutAvailability, LayoutFeedback } from './useMonitorPositionSav
 import type { StageViewMove } from './stageViewLayout'
 import './monitor-stage-layout.scss'
 import { fixturePins, fixtureRange, formatAddress, type Coverage, type MonitorFixture } from './monitorData'
+import { copyCount, copyPoint, MAX_COPIES, placeCopy, setCopyCount, type CopyPoint } from './stageCopies'
 
 const props = defineProps<{
   lights: ReadonlyMap<number, { colour?: string; spider: number[] | null }>
@@ -141,6 +162,45 @@ const pins = computed(() => {
       description: count > 1 ? caption + '. ' + t('samePosition', { n: count }) : caption }
   })
 })
+
+// The selected fixture can say how many of it hang on its address.
+const chosen = computed(() => props.fixtures.find(f => f.index === props.selected && f.position) ?? null)
+// While a copy is dragged, only its picture moves; it is kept on release.
+const moving = shallowRef<{ key: string; point: CopyPoint } | null>(null)
+const copies = computed(() => pins.value.flatMap(pin => pin.fixtures.flatMap(fixture => {
+  const base = { x: pin.x, y: pin.y }, light = props.lights.get(fixture.index)
+  return Array.from({ length: copyCount(fixture) - 1 }, (_, i) => {
+    const key = fixture.index + '/' + i, at = moving.value?.key === key ? moving.value.point : copyPoint(fixture, i, base)
+    return { key, i, base, fixture, light, x: at.x, y: at.y,
+      label: t('copyOf', { name: fixture.name, address: formatAddress(fixture.address) }) }
+  })
+})))
+type Copy = (typeof copies.value)[number]
+const clamp = (n: number) => Math.min(.97, Math.max(.03, n))
+function grabCopy(event: PointerEvent, copy: Copy) {
+  if (event.button !== 0) return
+  const pin = event.currentTarget as HTMLElement, plot = pin.parentElement!.getBoundingClientRect()
+  try { pin.setPointerCapture(event.pointerId) } catch { /* the pointer is already gone */ }
+  const at = (e: PointerEvent) => ({ x: clamp((e.clientX - plot.left) / plot.width), y: clamp((e.clientY - plot.top) / plot.height) })
+  const move = (e: PointerEvent) => { moving.value = { key: copy.key, point: at(e) } }
+  const drop = (e: PointerEvent) => {
+    pin.removeEventListener('pointermove', move)
+    pin.removeEventListener('pointerup', drop)
+    pin.removeEventListener('pointercancel', drop)
+    if (moving.value?.key === copy.key) placeCopy(copy.fixture, copy.i, e.type === 'pointerup' ? at(e) : moving.value.point, copy.base)
+    moving.value = null
+  }
+  pin.addEventListener('pointermove', move)
+  pin.addEventListener('pointerup', drop)
+  pin.addEventListener('pointercancel', drop)
+}
+function nudgeCopy(event: KeyboardEvent, copy: Copy) {
+  const step = event.shiftKey ? .05 : .01
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key]
+  if (!d) return
+  event.preventDefault()
+  placeCopy(copy.fixture, copy.i, { x: clamp(copy.x + d[0]!), y: clamp(copy.y + d[1]!) }, copy.base)
+}
 
 function coverageText(index: number) {
   const value = props.coverage.get(index)

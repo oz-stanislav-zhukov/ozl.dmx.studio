@@ -17,6 +17,36 @@
     transition: none;
   }
 
+  // Copies of a fixture on the same address: pictures that can be placed.
+  &__copy.monitor-stage__pin.studio-monitor__button {
+    cursor: grab;
+    touch-action: none;
+    &:active { cursor: grabbing; }
+  }
+
+  &__copies-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    white-space: nowrap;
+
+    b { min-width: 14px; color: var(--color-text); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+
+    .studio-monitor__button {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      color: var(--color-text-secondary);
+      &:disabled { opacity: .4; cursor: default; }
+      @media (pointer: coarse) { width: 44px; height: 44px; }
+    }
+  }
+  &__copies-info { color: var(--color-text-subtle); cursor: help; }
+
   &__layout-hint { display: inline-flex; gap: 5px; align-items: center; }
   &__layout-hint--error { color: var(--color-error-text); }
 
