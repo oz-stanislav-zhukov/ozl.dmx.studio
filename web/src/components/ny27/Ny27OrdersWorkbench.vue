@@ -189,6 +189,7 @@ import MusicPicker from './MusicPicker.vue'
 import OrderTrackBadge from './OrderTrackBadge.vue'
 import { orderQuery } from './orderMatch'
 import { autoFind, autoLoad, offline, tracks, work } from './orderTracks'
+import { shareOrders } from './ordersWatch'
 import { choose, preferred, useMusicCopy } from './music'
 import { ny27RequestDraft } from '../ny27requests/ny27RequestsDraft'
 import { ny27AdminUrl } from './ny27'
@@ -233,7 +234,9 @@ const grouped = computed(() => ({
   played: ny27OrderGroup(rows.value, 'played'),
   canceled: ny27OrderGroup(rows.value, 'canceled'),
 }))
-// The search runs in the background for the whole Studio (ordersWatch).
+// The search runs in the background for the whole Studio (ordersWatch);
+// while this tab is open, its list is the one both use.
+watch(rows, value => { if (fresh.value) shareOrders(value) })
 const showsTracks = computed(() => tab.value === 'queued' && !!api?.setTrack)
 function again(row: Ny27Order) {
   const state = tracks.get(row.id)?.state

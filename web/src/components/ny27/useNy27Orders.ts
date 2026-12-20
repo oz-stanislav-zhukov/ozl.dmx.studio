@@ -28,6 +28,7 @@ export function useNy27Orders(api: Ny27OrdersControl | null, paused: Readonly<Re
   let epoch = 0
   let wakeAfterOperation = false
   let stopLive: (() => void) | undefined
+  let quickTries = 0
 
   function stopTimer() {
     window.clearTimeout(timer)
@@ -82,7 +83,17 @@ export function useNy27Orders(api: Ny27OrdersControl | null, paused: Readonly<Re
       // The desktop bridge verifies the current key session before listing rows.
       const result = await api.list()
       if (!current(started)) return
-      if (!result.ok) { recordProblem(result.code); return }
+      if (!result.ok) {
+        // The background reader of the orders may hold the bridge for a moment.
+        if (result.code === 'busy' && quickTries < 4) {
+          quickTries++
+          window.setTimeout(() => { void refresh() }, 700)
+          return
+        }
+        recordProblem(result.code)
+        return
+      }
+      quickTries = 0
       rows.value = result.value.requests
       lastSync.value = Date.now()
       issue.value = undefined
