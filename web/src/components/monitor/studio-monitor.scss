@@ -149,7 +149,9 @@
     background: var(--ov-raised);
     button { min-height: 30px; padding: 2px 14px; border-radius: 9px; font-size: 12px; font-weight: 550; white-space: nowrap; }
   }
-  &__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); align-items: start; gap: 20px 28px; }
+  // Two fixtures per row: 1 2 / 3 4 / 5 6; one per row on a narrow window.
+  &__groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px 28px; }
+
   &__group { min-width: 0; }
   &__group-title {
     display: flex;
@@ -169,6 +171,7 @@
 
 @container overview (max-width: 860px) {
   .studio-monitor__top { grid-template-columns: minmax(0, 1fr); }
+  .monitor-channels__groups { grid-template-columns: minmax(0, 1fr); }
 }
 
 .monitor-slots {
