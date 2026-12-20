@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -37,6 +38,7 @@ type sample struct {
 
 type deckMedia struct {
 	StreamWave string  `json:"streamWave,omitempty"`
+	Service    string  `json:"service,omitempty"`
 	Deck       int     `json:"deck"`
 	SourceID   string  `json:"sourceId"`
 	Generation string  `json:"generation"`
@@ -89,6 +91,25 @@ func bounded(t string, limit int) string {
 		return ""
 	}
 	return strings.TrimSpace(t)
+}
+
+var serviceRef = regexp.MustCompile("^streaming://([A-Za-z0-9 ._-]{1,32})/")
+
+// Where the deck's track comes from: the streaming service named by Engine
+// itself, or "library" for a file on a drive. Never guessed from a title.
+func trackService(ref string) string {
+	if m := serviceRef.FindStringSubmatch(strings.ReplaceAll(ref, "%20", " ")); m != nil {
+		return strings.Map(func(r rune) rune {
+			if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+				return r
+			}
+			return -1
+		}, strings.ToLower(m[1]))
+	}
+	if strings.HasPrefix(ref, "net://") || strings.HasPrefix(ref, "file:///") || strings.HasPrefix(ref, "/") {
+		return "library"
+	}
+	return ""
 }
 
 func fresh(r *row, now time.Time) bool {
@@ -147,7 +168,7 @@ func (s *store) ingest(v sample, now time.Time) (map[string]any, error) {
 		}}
 	}
 	r.apple, r.hasRef = strings.HasPrefix(ref, "streaming://AppleMusic/"), ref != ""
-	r.received = now
+	r.received, r.Service = now, trackService(ref)
 	r.Title, r.Artist, r.Key, r.Duration = title, artist, key, duration
 	r.DeckColor = v.DeckColor // a missing value clears the previous heartbeat immediately
 	_, _, admissible := mountedTrack(local)

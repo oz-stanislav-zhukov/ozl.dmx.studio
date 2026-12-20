@@ -8,7 +8,7 @@ const watched = 450, idle = 3000, slowest = 4000
 const generation = /^[A-Za-z0-9_-]{1,64}$/
 const deckFields = ['deck', 'source', 'sourceId', 'master', 'lead', 'cue', 'playing', 'bpm', 'currentBpm', 'pitch',
   'positionMs', 'positionValid', 'beat', 'at', 'stale', 'observedAgeMs']
-const trackFields = ['deck', 'sourceId', 'generation', 'ageMs', 'title', 'artist', 'key', 'deckColor', 'durationMs', 'artwork', 'waveform']
+const trackFields = ['deck', 'sourceId', 'generation', 'ageMs', 'title', 'artist', 'key', 'deckColor', 'durationMs', 'artwork', 'waveform', 'service']
 const pick = (row, fields) => Object.fromEntries(fields.filter(key => ['string', 'number', 'boolean'].includes(typeof row[key])).map(key => [key, row[key]]))
 const own = row => row && (row.deck === 1 || row.deck === 2) && row.sourceId === 'local:' + row.deck
 
@@ -37,6 +37,7 @@ function panelFrame(status, ageMs = 0) {
 
 function createPanelShare({ origin, account, shrink, request = fetch }) {
   const progress = new Map() // deck/generation -> { phase, percent }
+  const onConsole = new Set() // waves the console computed by itself
   const covered = new Map() // what the histories on the site already know
   let timer, stopped = false, failed = 0, watching = 0, sending
   const get = async (path, ms = 4500) => {
@@ -49,9 +50,15 @@ function createPanelShare({ origin, account, shrink, request = fetch }) {
   async function analysis(tracks) {
     const ids = new Set(tracks.map(row => row.deck + '/' + row.generation))
     for (const id of progress.keys()) if (!ids.has(id)) progress.delete(id)
+    for (const id of onConsole) if (!ids.has(id)) onConsole.delete(id)
     await Promise.all(tracks.filter(row => row.waveform).map(async row => {
       const id = row.deck + '/' + row.generation
       if (progress.get(id)?.phase === 'ready') return
+      // The console analyses the track itself; an older one lets this computer do it.
+      const reply = await request(origin + media + id + '/console', { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(4500) }).catch(() => null)
+      if (reply?.status === 200) { await reply.body?.cancel(); onConsole.add(id); progress.set(id, { phase: 'ready', percent: 100 }); return }
+      if (reply?.status === 202) { progress.set(id, { phase: 'analyze', percent: Math.round((await reply.json().catch(() => ({}))).percent) || 0 }); return }
+      if (reply?.status !== 404 && reply?.status !== 422) return
       try {
         const { phase, percent } = await (await get(media + id + '/progress', 2500)).json()
         if (['queued', 'download', 'analyze', 'failed', 'ready'].includes(phase)) progress.set(id, { phase, percent: Math.round(percent) || 0 })
@@ -60,7 +67,7 @@ function createPanelShare({ origin, account, shrink, request = fetch }) {
   }
   async function deliver(login, id) {
     const [deck, gen, kind] = id.split('/')
-    const reply = await get(media + id, 20_000)
+    const reply = await get(media + (kind === 'detail' && onConsole.has(deck + '/' + gen) ? deck + '/' + gen + '/console' : id), 20_000)
     let data
     if (kind === 'artwork') {
       const image = shrink(Buffer.from(await reply.arrayBuffer()))

@@ -25,6 +25,7 @@ test('analysis and pictures go out only while somebody watches', async () => {
   let watching = 0
   const share = createPanelShare({ origin: 'http://pc', shrink: () => Buffer.from('jpg'),
     request: async url => { const path = url.slice(9); asked.push(path)
+      if (path.endsWith('/console')) return new Response('', { status: 404 })
       return Response.json(path.startsWith('/api/status') ? status : path.endsWith('/progress') ? { phase: 'download', percent: 41.6 } : { version: 1 }) },
     account: { recording: async () => 'me', sendPanel: async (_, body, asset) => { sent.push({ body, asset }); return asset ? {} : { watching, need: watching ? ['1/aa/waveform'] : [] } } } })
   await share.run()
@@ -47,4 +48,20 @@ test('a played track leaves its key and cover for the histories once', async () 
   assert.deepEqual(sent[0], { title: 'Artist - Track.mp3', artist: 'One/Two', key: '' })
   assert.match(sent[1].src, /^data:image\/jpeg;base64,/)
   assert.deepEqual(asked.filter(path => path.endsWith('/artwork')).length, 1)
+})
+
+test('a wave computed on the console reaches the viewers without a track download', async () => {
+  const asked = [], frames = [], assets = []
+  let calls = 0
+  const share = createPanelShare({ origin: 'http://pc', shrink: () => null,
+    request: async url => { const path = url.slice(9); asked.push(path)
+      if (path.startsWith('/api/status')) return Response.json(status)
+      return ++calls === 1 ? Response.json({ percent: 37 }, { status: 202 }) : Response.json({ version: 1, kind: 'native-overview' }) },
+    account: { recording: async () => 'me', sendPanel: async (_, body, asset) => { (asset ? assets : frames).push(body); return asset ? {} : { watching: 1, need: calls > 1 ? ['1/aa/detail'] : [] } } } })
+  for (let i = 0; i < 3; i++) await share.run()
+  await new Promise(done => setTimeout(done, 20))
+  assert.deepEqual(frames[1].frame.progress, { 1: { phase: 'analyze', percent: 37 } })
+  assert.deepEqual(frames[2].frame.progress, { 1: { phase: 'ready', percent: 100 } })
+  assert.equal(assets[0].kind, 'detail')
+  assert.ok(!asked.some(path => /\/(?:progress|detail|audio)$/.test(path)))
 })

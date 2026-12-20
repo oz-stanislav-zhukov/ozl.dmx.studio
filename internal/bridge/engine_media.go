@@ -56,7 +56,7 @@ func parseMediaRequest(u *url.URL) (mediaRequest, bool) {
 	}
 	p := strings.Split(tail, "/")
 	if len(p) != 3 || len(p[0]) != 1 || p[0][0] < '1' || p[0][0] > '4' || !validASCII(p[1], 64, "_-") ||
-		(p[2] != "artwork" && p[2] != "waveform" && p[2] != "detail" && p[2] != "progress") {
+		(p[2] != "artwork" && p[2] != "waveform" && p[2] != "detail" && p[2] != "console" && p[2] != "progress") {
 		return mediaRequest{}, false
 	}
 	return mediaRequest{int(p[0][0] - '0'), p[1], p[2]}, true
@@ -111,7 +111,13 @@ func engineMediaHandler(media *mediaRelay) http.Handler {
 		}
 
 		deck := strconv.Itoa(spec.deck)
-		target := strings.TrimSuffix(at.base, "/") + helperMediaPrefix + deck + "/" + spec.generation + "/" + spec.asset
+		// "console": the detailed wave the console computes itself (Deck Media
+		// 0.2.16); only the finished wave crosses the link, never the track.
+		wave, source := spec.asset == "waveform" || spec.asset == "console", spec.asset
+		if spec.asset == "console" {
+			source = "detail"
+		}
+		target := strings.TrimSuffix(at.base, "/") + helperMediaPrefix + deck + "/" + spec.generation + "/" + source
 		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil)
 		if err != nil {
 			http.Error(w, "unable to request media", http.StatusBadGateway)
@@ -119,7 +125,7 @@ func engineMediaHandler(media *mediaRelay) http.Handler {
 		}
 		req.Host = at.host
 		limit, accept := maxArtworkBytes, "image/png, image/jpeg"
-		if spec.asset == "waveform" {
+		if wave {
 			limit, accept = maxWaveBytes, "application/json"
 		}
 		req.Header.Set("Accept", accept)
@@ -139,6 +145,21 @@ func engineMediaHandler(media *mediaRelay) http.Handler {
 		case http.StatusServiceUnavailable:
 			http.Error(w, "media source not ready", resp.StatusCode)
 			return
+		case http.StatusUnprocessableEntity:
+			http.Error(w, "no detailed waveform", resp.StatusCode)
+			return
+		case http.StatusAccepted:
+			var p struct {
+				Percent int `json:"percent"`
+			}
+			if spec.asset != "console" || json.NewDecoder(io.LimitReader(resp.Body, 256)).Decode(&p) != nil || p.Percent < 0 || p.Percent > 100 {
+				http.Error(w, "invalid media reply", http.StatusBadGateway)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusAccepted)
+			_ = json.NewEncoder(w).Encode(p)
+			return
 		case http.StatusOK:
 		default:
 			http.Error(w, "invalid media reply", http.StatusBadGateway)
@@ -156,7 +177,7 @@ func engineMediaHandler(media *mediaRelay) http.Handler {
 			return
 		}
 		mtype, _, mimeErr := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-		if mimeErr != nil || spec.asset == "waveform" && mtype != "application/json" ||
+		if mimeErr != nil || wave && mtype != "application/json" ||
 			spec.asset == "artwork" && mtype != "image/jpeg" && mtype != "image/png" {
 			http.Error(w, "unsupported media type", http.StatusBadGateway)
 			return
@@ -180,7 +201,7 @@ func engineMediaHandler(media *mediaRelay) http.Handler {
 			}
 		}
 		if active, latest, ok := media.assetSource(spec); !ok || active != at || latest.SourceID != track.SourceID ||
-			spec.asset == "waveform" && latest.DurationMS != track.DurationMS {
+			wave && latest.DurationMS != track.DurationMS {
 			http.NotFound(w, r)
 			return
 		}

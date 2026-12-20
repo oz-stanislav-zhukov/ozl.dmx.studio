@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"math"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"ozl.deck-media/nativewave"
 )
 
 const decoder = "/data/enginex/bundle/bin/enginex-avdec"
@@ -76,7 +79,7 @@ func matchingAAC(probe string, ms float64) bool {
 
 // Stream mono float32 in bounded blocks. Same split frequencies and peak
 // normalization as Studio's MP3 detail. No PCM is stored or sent to the PC.
-func streamBands(r io.Reader, ms float64, current func() bool) []byte {
+func streamBands(r io.Reader, ms, tolerance float64, current func() bool, progress func(float64)) []byte {
 	if !(ms >= 1000 && ms <= 1800000) {
 		return nil
 	}
@@ -93,6 +96,7 @@ func streamBands(r io.Reader, ms float64, current func() bool) []byte {
 		if size%4 != 0 || !current() {
 			return nil
 		}
+		progress(float64(samples) * 100000 / sampleHz / ms)
 		for j := 0; j < size; j += 4 {
 			x := math.Float32frombits(binary.LittleEndian.Uint32(buf[j:]))
 			if !(x >= -8 && x <= 8) {
@@ -104,7 +108,7 @@ func streamBands(r io.Reader, ms float64, current func() bool) []byte {
 			d += high * (c - d)
 			i := samples / (sampleHz / binHz)
 			samples++
-			if i >= n+10 {
+			if i >= n+int(tolerance)/10+2 {
 				return nil
 			}
 			if i >= n {
@@ -129,7 +133,7 @@ func streamBands(r io.Reader, ms float64, current func() bool) []byte {
 			return nil
 		}
 	}
-	if math.Abs(float64(samples)*1000/sampleHz-ms) > 80 || top == [3]float32{} {
+	if math.Abs(float64(samples)*1000/sampleHz-ms) > tolerance || top == [3]float32{} {
 		return nil
 	}
 	out := make([]byte, n*3)
@@ -143,10 +147,28 @@ func streamBands(r io.Reader, ms float64, current func() bool) []byte {
 	return out
 }
 
-func decodeActive(ctx context.Context, ms float64, current func() bool) []byte {
+// The exact file the saved-overview proof matched, unchanged since then.
+func provenFile(audio nativewave.AudioFile) (string, os.FileInfo) {
+	info, err := os.Lstat(audio.Path)
+	if err != nil || !info.Mode().IsRegular() || audioTypes[strings.ToLower(filepath.Ext(audio.Path))] == "" ||
+		info.Size() != audio.Size || info.Size() > maxAudioBytes || !info.ModTime().Equal(audio.ModTime) {
+		return "", nil
+	}
+	return audio.Path, info
+}
+
+func decodeActive(ctx context.Context, audio nativewave.AudioFile, ms float64, current func() bool, progress func(float64)) []byte {
 	ctx, stop := context.WithTimeout(ctx, 40*time.Second)
 	defer stop()
-	name, before := activeAAC(ctx, ms)
+	var name string
+	var before os.FileInfo
+	tolerance := 80.0
+	if audio.Path != "" {
+		name, before = provenFile(audio)
+		tolerance = 250 // a library duration may be rounded
+	} else {
+		name, before = activeAAC(ctx, ms)
+	}
 	if name == "" || !current() {
 		return nil
 	}
@@ -156,7 +178,7 @@ func decodeActive(ctx context.Context, ms float64, current func() bool) []byte {
 		return nil
 	}
 	_ = exec.CommandContext(ctx, "/bin/renice", "15", "-p", strconv.Itoa(cmd.Process.Pid)).Run()
-	data := streamBands(pipe, ms, current)
+	data := streamBands(pipe, ms, tolerance, current, progress)
 	if data == nil {
 		stop()
 	}
@@ -168,6 +190,30 @@ func decodeActive(ctx context.Context, ms float64, current func() bool) []byte {
 		return nil
 	}
 	return data
+}
+
+const askedFor = 10 * time.Second // Studio keeps asking while it shows the deck
+
+// The detailed wave of the loaded track. A stream is analysed by itself, a
+// track from the library only once Studio asks: nothing is downloaded for it.
+func (s *store) detailAsset(deck int, generation string, now time.Time) (code int, body []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if deck < 1 || deck > len(s.decks) {
+		return http.StatusNotFound, nil
+	}
+	r := &s.decks[deck-1]
+	if !fresh(r, now) || r.Generation != generation || r.wave.track == nil || !r.apple && r.wave.audio.Path == "" {
+		return http.StatusNotFound, nil
+	}
+	r.wave.asked = now
+	switch {
+	case len(r.wave.detail) > 0:
+		return http.StatusOK, r.wave.detail
+	case r.wave.streamDone:
+		return http.StatusUnprocessableEntity, []byte(`{"phase":"failed"}`)
+	}
+	return http.StatusAccepted, []byte(`{"percent":` + strconv.Itoa(int(math.Max(0, math.Min(99, r.wave.percent)))) + `}`)
 }
 
 // One low-priority decoder for both decks, separate from the database worker.
@@ -184,17 +230,27 @@ func (s *store) appleWorker(ctx context.Context) {
 			s.mu.Lock()
 			r := &s.decks[i]
 			now := time.Now()
-			if !fresh(r, now) || !r.apple || r.wave.track == nil || r.wave.streamDone || now.Sub(r.wave.firstProven) < time.Second || now.Before(r.wave.retryStream) {
+			if !fresh(r, now) || !r.apple && (r.wave.audio.Path == "" || now.Sub(r.wave.asked) > askedFor) || r.wave.track == nil || r.wave.streamDone || now.Sub(r.wave.firstProven) < time.Second || now.Before(r.wave.retryStream) {
 				s.mu.Unlock()
 				continue
 			}
-			id, track := r.deckMedia, r.wave.track
+			id, track, apple := r.deckMedia, r.wave.track, r.apple
+			var audio nativewave.AudioFile
+			if !apple {
+				audio = r.wave.audio
+			}
 			s.mu.Unlock()
 			valid := func() bool {
-				return fresh(r, time.Now()) && r.Generation == id.Generation && r.wave.track == track && r.apple
+				return fresh(r, time.Now()) && r.Generation == id.Generation && r.wave.track == track && r.apple == apple
 			}
 			current := func() bool { s.mu.Lock(); defer s.mu.Unlock(); return valid() }
-			bands := decodeActive(ctx, id.Duration, current)
+			bands := decodeActive(ctx, audio, id.Duration, current, func(percent float64) {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if valid() {
+					r.wave.percent = percent
+				}
+			})
 			var body []byte
 			if len(bands) > 0 {
 				body, _ = json.Marshal(nativeOverviewV1{Version: 1, Deck: id.Deck, SourceID: id.SourceID, Generation: id.Generation, Kind: "native-overview", DurationMS: id.Duration, CoverageMS: id.Duration, BinsPerSecond: float64(len(bands)/3) * 1000 / id.Duration, Encoding: "uint8", Bands: bands})

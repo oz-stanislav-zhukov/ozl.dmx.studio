@@ -14,6 +14,8 @@ type nativeOverviewLoader func(context.Context, nativewave.LocalTrack) (nativewa
 type waveState struct {
 	detail         []byte
 	streamDone     bool
+	percent        float64
+	asked          time.Time // Studio wants the detail of a library track
 	streamAttempts int
 	retryStream    time.Time
 	track          *nativewave.LocalTrack
@@ -156,7 +158,7 @@ func (s *store) nativeOverviewAsset(deck int, generation string, now time.Time) 
 	if !fresh(r, now) || r.Generation != generation || (!r.Waveform && len(r.wave.detail) == 0) {
 		return nil
 	}
-	if len(r.wave.detail) > 0 {
+	if r.apple && len(r.wave.detail) > 0 {
 		return r.wave.detail
 	}
 	return r.wave.body

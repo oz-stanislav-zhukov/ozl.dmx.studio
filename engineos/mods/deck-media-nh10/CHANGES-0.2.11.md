@@ -41,3 +41,14 @@ detailed scrolling wave; the console only reads the file (it is already busy
 running Engine: load ~8 on 4 cores). Installed 2026-12-19 by binary swap,
 SHA-256 bdcfffbee6f3e7d5d5e17501d4d28124eb2233f6596f09cc89839e6251c6480c;
 backup of 0.2.11 in `/data/enginex/deck-media-backup-20261219-0211/`.
+
+# Deck Media 0.2.16 (NH10)
+
+- `GET /engine-media/{deck}/{generation}/detail`: the detailed three-band wave
+  computed on the console with the existing low-priority decoder, now for the
+  proven library file too, and only while Studio asks for it. 200 wave, 202
+  `{"percent":n}`, 422 failed. About 4 s for a 4 minute mp3; the track itself
+  is not downloaded.
+- Covers of Apple Music tracks: Engine drops the stream row of a loaded track
+  (`track_exact_row_missing`), so covers are remembered by track and by album
+  while the rows are there (`nativewave/stream_covers.go`). No network request.

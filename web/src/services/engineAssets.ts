@@ -1,7 +1,7 @@
 import { onScopeDispose, shallowRef, watch, type ComputedRef } from 'vue'
 import { MAX_ART_BYTES, MAX_WAVE_BYTES, mediaAssetPath, normalizeWaveform, validArtwork, type AssetKind, type EngineMedia } from './engineMedia'
 import type { Envelope } from './engineWave'
-import { laneWaveMode } from '../stores/laneWave'
+import { laneWaveMode, type LaneWaveMode } from '../stores/laneWave'
 
 export interface EngineAsset {
   ref: EngineMedia
@@ -32,7 +32,7 @@ async function pull(path: string, signal: AbortSignal, max: number, timeoutMs = 
   const res = await fetch(path, { method: 'GET', credentials: 'same-origin', mode: 'same-origin',
     redirect: 'error', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) })
   const mime = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
-  if (!res.ok || !res.body || Number(res.headers.get('content-length')) > max) throw new Error('Media unavailable')
+  if (!res.ok || !res.body || Number(res.headers.get('content-length')) > max) throw Object.assign(new Error('Media unavailable'), { status: res.status })
   const reader = res.body.getReader()
   const parts: Uint8Array[] = []
   let length = 0
@@ -48,13 +48,13 @@ async function pull(path: string, signal: AbortSignal, max: number, timeoutMs = 
   const bytes = new Uint8Array(length)
   let offset = 0
   for (const part of parts) { bytes.set(part, offset); offset += part.byteLength }
-  return { bytes, mime }
+  return { bytes, mime, status: res.status }
 }
 
 export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>) {
   const assets = shallowRef<Record<number, EngineAsset>>({})
   type Job = { abort: AbortController; url?: string; timer?: ReturnType<typeof setTimeout> }
-  type Active = { key: string; jobs: Partial<Record<AssetKind, Job>> }
+  type Active = { key: string; detailMode?: LaneWaveMode; jobs: Partial<Record<AssetKind, Job>> }
   const work = new Map<number, Active>()
   const lastArtwork = new Map<number, string>()
   const publish = (id: number, asset: EngineAsset) => { assets.value = { ...assets.value, [id]: asset } }
@@ -97,6 +97,34 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       if (first) job.timer = setTimeout(finish, 2200)
     }
 
+    if (kind === 'detail' && laneWaveMode.value === 'numark') {
+      // The console analyses the track itself; only the finished wave comes here.
+      const path = mediaAssetPath(ref, 'console')
+      const poll = async () => {
+        if (!current() || !path) return
+        let wait = 700
+        try {
+          const payload = await pull(path, job.abort.signal, MAX_WAVE_BYTES, 20000)
+          if (!current()) return
+          const raw: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload.bytes))
+          if (payload.status === 202) {
+            const percent = Number((raw as { percent?: unknown } | null)?.percent)
+            publish(id, { ...assets.value[id], ref, detailProgress: { phase: 'analyze', percent: Math.max(0, Math.min(100, percent || 0)) } })
+          } else {
+            const wave = normalizeWaveform(raw, ref)
+            publish(id, { ...assets.value[id], ref, detail: wave ?? undefined, detailProgress: wave ? undefined : { phase: 'failed', percent: 0 } })
+            return
+          }
+        } catch (error) {
+          wait = 3000
+          const status = (error as { status?: number }).status
+          if (current() && (status === 404 || status === 422)) publish(id, { ...assets.value[id], ref, detailProgress: { phase: 'failed', percent: 0 } })
+        }
+        if (current()) job.timer = setTimeout(poll, wait)
+      }
+      job.timer = setTimeout(poll, 200)
+      return
+    }
     if (kind === 'detail') {
       // The bridge builds the wave in the background (download capped so the
       // link keeps room for deck status); here only short polls, then one
@@ -173,8 +201,16 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
         publish(ref.deck, { ref })
       }
       if (!slot) continue
+      if (slot.detailMode !== laneWaveMode.value) {
+        // Another way to get the wave: forget the previous one.
+        if (slot.jobs.detail) {
+          cancel(slot, 'detail')
+          publish(ref.deck, { ...assets.value[ref.deck], ref, detail: undefined, detailProgress: undefined })
+        }
+        slot.detailMode = laneWaveMode.value
+      }
       for (const kind of ['artwork', 'waveform', 'detail'] as const) {
-        if (kind === 'detail' ? !ref.streamWave && ref.waveform && laneWaveMode.value === 'detail' : ref[kind]) {
+        if (kind === 'detail' ? !ref.streamWave && ref.waveform && laneWaveMode.value !== 'simple' : ref[kind]) {
           if (!slot.jobs[kind]) start(ref, slot, kind)
         } else if (slot.jobs[kind]) {
           cancel(slot, kind)
@@ -197,8 +233,8 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       artwork: ref.artwork ? a.artwork : undefined,
       artworkPending: ref.artwork ? a.artworkPending : false,
       wave: ref.waveform ? a.wave : undefined,
-      detail: ref.waveform && laneWaveMode.value === 'detail' ? a.detail : undefined,
-      detailProgress: ref.waveform && laneWaveMode.value === 'detail' ? a.detailProgress : undefined,
+      detail: ref.waveform && laneWaveMode.value !== 'simple' ? a.detail : undefined,
+      detailProgress: ref.waveform && laneWaveMode.value !== 'simple' ? a.detailProgress : undefined,
     }
   }
   // Last loaded asset of a deck while its media row is temporarily missing.

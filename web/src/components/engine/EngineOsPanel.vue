@@ -14,6 +14,7 @@
             <UIIcon v-if="presentation.stale.has(deck.id)" name="clock-history" :size="8" />
           </span>
           <span class="eos__deck-name">Deck {{ deck.id }}</span>
+          <EngineSource :service="media[deck.id]?.service" />
           <span v-if="presentation.stale.has(deck.id)" class="eos__deck-role eos__deck-role--stale">{{ t('engine.staleBadge') }}</span>
           <span v-else-if="deck.master || deck.lead" class="eos__deck-role">{{ t(deck.master ? 'overview.master' : 'overview.lead') }}</span>
           <span class="eos__deck-tail">
@@ -198,6 +199,7 @@ import EngineMidi from './EngineMidi.vue'
 import { deckLights, nearTrackEnd } from '../../services/engineMixer'
 import EngineMixerTrack from './EngineMixerTrack.vue'
 import EngineLane from './EngineLane.vue'
+import EngineSource from './EngineSource.vue'
 import EngineDeckOverview from './EngineDeckOverview.vue'
 import EngineCover from './EngineCover.vue'
 import EngineTrackLine from './EngineTrackLine.vue'

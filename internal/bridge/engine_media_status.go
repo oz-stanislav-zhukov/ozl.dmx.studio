@@ -37,6 +37,7 @@ type mediaLocation struct {
 
 type mediaTrack struct {
 	StreamWave string   `json:"streamWave,omitempty"`
+	Service    string   `json:"service,omitempty"`
 	Deck       int      `json:"deck"`
 	SourceID   string   `json:"sourceId"`
 	Generation string   `json:"generation"`
@@ -214,6 +215,9 @@ func (m *mediaRelay) readMediaAndMixer(parent context.Context, at mediaLocation)
 		if entry.DurationMS < 0 || entry.DurationMS > 21600000 {
 			entry.DurationMS = 0
 		}
+		if !validASCII(entry.Service, 32, "") {
+			entry.Service = ""
+		}
 		if entry.StreamWave != "ready" && entry.StreamWave != "overview" {
 			entry.StreamWave = ""
 		}
@@ -257,7 +261,7 @@ func (m *mediaRelay) assetSource(r mediaRequest) (mediaLocation, mediaTrack, boo
 	at, tracks := m.current()
 	for _, t := range tracks {
 		if t.Deck == r.deck && t.Generation == r.generation &&
-			(r.asset == "artwork" && t.Artwork || r.asset == "waveform" && t.Waveform) {
+			(r.asset == "artwork" && t.Artwork || (r.asset == "waveform" || r.asset == "console") && t.Waveform) {
 			return at, t, true
 		}
 	}

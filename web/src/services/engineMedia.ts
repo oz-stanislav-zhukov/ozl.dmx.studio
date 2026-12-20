@@ -12,6 +12,7 @@ export interface EngineMedia {
   artist: string | null
   key: string | null
   deckColor: string | null
+  service?: string // 'library' or a streaming service, as Engine names it
   durationMs: number | null
   artwork: boolean
   waveform: boolean
@@ -62,6 +63,7 @@ export function engineMediaObservations(
       ref: { deck: entry.deck, sourceId: entry.sourceId, generation: entry.generation,
         title: text(entry.title, 200), artist: text(entry.artist, 160), key: text(entry.key, 16),
         deckColor: deckRGB(entry.deckColor),
+        ...(typeof entry.service === 'string' && /^[a-z0-9]{1,32}$/.test(entry.service) ? { service: entry.service } : {}),
         durationMs: durationOK(entry.durationMs) ? entry.durationMs : null,
         ...(entry.streamWave === 'ready' || entry.streamWave === 'overview' ? { streamWave: true } : {}),
         artwork: entry.artwork === true, waveform: entry.waveform === true },
@@ -77,8 +79,8 @@ export function engineMedia(raw: unknown, decks: EngineDeck[], elapsedMs: number
   return Object.fromEntries(Object.entries(engineMediaObservations(raw, elapsedMs, sameClock)).map(([id, row]) => [id, row.ref]))
 }
 
-export function mediaAssetPath(ref: Pick<EngineMedia, 'deck' | 'generation'>, kind: AssetKind): string | null {
-  if (!deckOK(ref.deck) || !generationOK(ref.generation) || (kind !== 'artwork' && kind !== 'waveform' && kind !== 'detail')) return null
+export function mediaAssetPath(ref: Pick<EngineMedia, 'deck' | 'generation'>, kind: AssetKind | 'console'): string | null {
+  if (!deckOK(ref.deck) || !generationOK(ref.generation) || (kind !== 'artwork' && kind !== 'waveform' && kind !== 'detail' && kind !== 'console')) return null
   return '/api/engine-media/' + ref.deck + '/' + ref.generation + '/' + kind
 }
 

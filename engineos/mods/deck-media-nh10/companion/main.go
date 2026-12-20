@@ -61,6 +61,18 @@ func serve(ctx context.Context, root string) error {
 		wg.Go(func() { s.coverWorker(ctx) })
 		wg.Go(func() { s.nativeOverviewWorker(ctx) })
 		wg.Go(func() { s.appleWorker(ctx) })
+		wg.Go(func() {
+			tick := time.NewTicker(5 * time.Second)
+			defer tick.Stop()
+			for {
+				nativewave.RememberStreamCovers(ctx, "/media")
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick.C:
+				}
+			}
+		})
 		wg.Wait()
 	}()
 	go func() { errs <- pub.Serve(pl) }()

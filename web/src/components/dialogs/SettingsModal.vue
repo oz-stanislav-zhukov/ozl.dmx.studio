@@ -286,6 +286,7 @@ const pollModel = computed<string>({
 
 const laneWaveOptions = computed(() => [
   { value: 'detail', label: t('settings.laneWaveDetail') },
+  { value: 'numark', label: t('settings.laneWaveNumark') },
   { value: 'simple', label: t('settings.laneWaveSimple') },
 ])
 

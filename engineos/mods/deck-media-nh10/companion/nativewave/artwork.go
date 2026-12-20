@@ -70,7 +70,8 @@ func readApple(ctx context.Context, base string, t LocalTrack) (MatchedOverview,
 		return MatchedOverview{}, fail(OutcomeMediaRoot)
 	}
 	defer root.Close()
-	parts := []string{internalVolume, "AppDataUser", "AIR Music Technology", "Engine", "Engine Library", "Database2", "stm.db"}
+	parts := streamCatalog
+	RememberStreamCovers(ctx, base)
 	info, err := containedInfo(root, parts, false)
 	if err != nil {
 		return MatchedOverview{}, fail(OutcomeCatalogFile)
@@ -88,6 +89,9 @@ func readApple(ctx context.Context, base string, t LocalTrack) (MatchedOverview,
 	}
 	result, err := catalogOverview(ctx, filepath.Join(base, filepath.Join(parts...)), t.MediaRef, check)
 	if err != nil {
+		if len(result.artKey) == 0 {
+			result.artKey = streamCovers.find(t.MediaRef)
+		}
 		if len(result.artKey) > 0 && check() == nil {
 			result.CoverJPEG = cachedCover(root, internalVolume, result.artKey, true)
 		}

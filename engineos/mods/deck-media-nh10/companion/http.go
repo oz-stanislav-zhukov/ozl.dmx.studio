@@ -105,13 +105,25 @@ func (s *store) reader(address string) http.Handler {
 		}
 		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")
 		if len(parts) != 4 || parts[0] != "engine-media" || (parts[1] != "1" && parts[1] != "2") ||
-			!generationRE.MatchString(parts[2]) || (parts[3] != "artwork" && parts[3] != "waveform" && parts[3] != "audio") {
+			!generationRE.MatchString(parts[2]) || (parts[3] != "artwork" && parts[3] != "waveform" && parts[3] != "audio" && parts[3] != "detail") {
 			http.NotFound(w, r)
 			return
 		}
 		no, _ := strconv.Atoi(parts[1])
 		if parts[3] == "audio" {
 			s.serveAudio(w, r, no, parts[1], parts[2])
+			return
+		}
+		if parts[3] == "detail" {
+			code, data := s.detailAsset(no, parts[2], time.Now())
+			if code == http.StatusNotFound {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("X-EngineX-Media-Deck", parts[1])
+			w.Header().Set("X-EngineX-Media-Generation", parts[2])
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(20 * time.Second))
+			reply(w, code, "application/json", data)
 			return
 		}
 		var data []byte
