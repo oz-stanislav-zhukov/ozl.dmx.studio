@@ -17,7 +17,7 @@
             v-for="pin in pins" :key="pin.key" type="button"
             class="monitor-stage__pin studio-monitor__button"
             :class="{ 'monitor-stage__pin--edge': pin.y > 0.74, 'monitor-stage__pin--spider': lights.get(pin.fixture.index)?.spider || lights.get(pin.fixture.index)?.bek }"
-            :style="{ left: pin.x * 100 + '%', top: pin.y * 100 + '%', '--light': lights.get(pin.fixture.index)?.colour }"
+            :style="{ left: pin.x * 100 + '%', top: pin.y * 100 + '%', '--light': lights.get(pin.fixture.index)?.colour, '--pin-scale': stageZoom * fixtureSize(pin.fixture) }"
             v-tippy="{ content: pin.description, theme: 'ozl', placement: 'top' }"
             :aria-label="pin.description"
             :aria-pressed="pin.selected"
@@ -44,7 +44,7 @@
             v-for="copy in copies" :key="copy.key" role="img" tabindex="0"
             class="monitor-stage__pin monitor-stage__copy studio-monitor__button"
             :class="{ 'monitor-stage__pin--edge': copy.y > 0.74, 'monitor-stage__pin--spider': copy.light?.spider || copy.light?.bek }"
-            :style="{ left: copy.x * 100 + '%', top: copy.y * 100 + '%', '--light': copy.light?.colour }"
+            :style="{ left: copy.x * 100 + '%', top: copy.y * 100 + '%', '--light': copy.light?.colour, '--pin-scale': stageZoom * fixtureSize(copy.fixture) }"
             :aria-label="copy.label" v-tippy="{ content: copy.label, theme: 'ozl', placement: 'top' }"
             @pointerdown="grabCopy($event, copy)" @keydown="nudgeCopy($event, copy)"
           >
@@ -54,10 +54,12 @@
             <span v-else class="monitor-stage__mark" aria-hidden="true"><span class="studio-monitor__dot" />{{ formatAddress(copy.fixture.address) }}</span>
           </div>
           <div v-if="preview" class="monitor-stage__pin monitor-stage__preview studio-monitor__button"
-            :class="{ 'monitor-stage__pin--edge': preview.position.y > 0.74, 'monitor-stage__pin--spider': lights.get(preview.fixture.index)?.spider }"
-            :style="{ left: preview.position.x * 100 + '%', top: preview.position.y * 100 + '%', '--light': lights.get(preview.fixture.index)?.colour }"
+            :class="{ 'monitor-stage__pin--edge': preview.position.y > 0.74, 'monitor-stage__pin--spider': lights.get(preview.fixture.index)?.spider || stage3d && lights.get(preview.fixture.index)?.bek }"
+            :style="{ left: preview.position.x * 100 + '%', top: preview.position.y * 100 + '%', '--light': lights.get(preview.fixture.index)?.colour, '--pin-scale': stageZoom * fixtureSize(preview.fixture) }"
             :data-coverage="coverage.get(preview.fixture.index)?.state" aria-hidden="true">
-            <StageSpider v-if="lights.get(preview.fixture.index)?.spider" :levels="lights.get(preview.fixture.index)!.spider!" :address="formatAddress(preview.fixture.address)" />
+            <StageModel v-if="stage3d && lights.get(preview.fixture.index)?.spider" kind="spider" :levels="spiderLook(preview.fixture.index, isFlipped(preview.fixture, 0))" :address="formatAddress(preview.fixture.address)" />
+            <StageModel v-else-if="stage3d && lights.get(preview.fixture.index)?.bek" kind="bek" :levels="lights.get(preview.fixture.index)!.bek!" :address="formatAddress(preview.fixture.address)" />
+            <StageSpider v-else-if="lights.get(preview.fixture.index)?.spider" :levels="lights.get(preview.fixture.index)!.spider!" :address="formatAddress(preview.fixture.address)" />
             <span v-else class="monitor-stage__mark"><span class="studio-monitor__dot" />{{ formatAddress(preview.fixture.address) }}</span>
             <span class="monitor-stage__name">{{ preview.fixture.name }}</span>
           </div>
@@ -68,6 +70,22 @@
       </div>
       <div v-if="pins.length" class="monitor-stage__view-details monitor-stage__foot">
         <p id="monitor-layout-note" class="studio-monitor__hint">{{ t('layoutLocalOnly') }}</p>
+        <div class="monitor-stage__copies-step" role="group" :aria-label="t('stageZoom')">
+          <span>{{ t('stageZoom') }}</span>
+          <button type="button" class="studio-monitor__button" :aria-label="t('zoomOut')" :disabled="stageZoom <= SIZE_STEPS[0]!"
+            v-ui-interaction @click="stepStageZoom(-1)"><UIIcon name="dash" :size="13" /></button>
+          <b>{{ Math.round(stageZoom * 100) }}%</b>
+          <button type="button" class="studio-monitor__button" :aria-label="t('zoomIn')" :disabled="stageZoom >= SIZE_STEPS.at(-1)!"
+            v-ui-interaction @click="stepStageZoom(1)"><UIIcon name="plus" :size="13" /></button>
+        </div>
+        <div v-if="chosen" class="monitor-stage__copies-step" role="group" :aria-label="t('fixtureSize')">
+          <span>{{ t('fixtureSize') }}</span>
+          <button type="button" class="studio-monitor__button" :aria-label="t('copiesLess')" :disabled="fixtureSize(chosen) <= SIZE_STEPS[0]!"
+            v-ui-interaction @click="stepFixtureSize(chosen, -1)"><UIIcon name="dash" :size="13" /></button>
+          <b>{{ Math.round(fixtureSize(chosen) * 100) }}%</b>
+          <button type="button" class="studio-monitor__button" :aria-label="t('copiesMore')" :disabled="fixtureSize(chosen) >= SIZE_STEPS.at(-1)!"
+            v-ui-interaction @click="stepFixtureSize(chosen, 1)"><UIIcon name="plus" :size="13" /></button>
+        </div>
         <div class="monitor-stage__copies-step" role="group" :aria-label="t('view3dLabel')">
           <span class="monitor-stage__flips">
             <button v-for="on in [false, true]" :key="String(on)" type="button" class="studio-monitor__button"
@@ -149,7 +167,7 @@ import type { LayoutAvailability, LayoutFeedback } from './useMonitorPositionSav
 import type { StageViewMove } from './stageViewLayout'
 import './monitor-stage-layout.scss'
 import { fixturePins, fixtureRange, formatAddress, type BekValues, type Coverage, type MonitorFixture } from './monitorData'
-import { copyCount, copyPoint, isFlipped, MAX_COPIES, placeCopy, setCopyCount, setStage3d, stage3d, toggleFlip, type CopyPoint } from './stageCopies'
+import { copyCount, copyPoint, isFlipped, MAX_COPIES, placeCopy, setCopyCount, setStage3d, SIZE_STEPS, fixtureSize, stage3d, stageZoom, stepFixtureSize, stepStageZoom, toggleFlip, type CopyPoint } from './stageCopies'
 
 const props = defineProps<{
   lights: ReadonlyMap<number, { colour?: string; spider: number[] | null; legs?: { a: number; b: number } | null; bek?: BekValues | null }>

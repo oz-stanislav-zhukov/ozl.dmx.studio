@@ -78,13 +78,13 @@
     width: 52px;
     height: 52px;
     padding: 0;
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%) scale(var(--pin-scale, 1));
     border-radius: 50%;
     background: color-mix(in srgb, var(--light, var(--color-text)) 22%, var(--color-chrome-bg));
     box-shadow: 0 0 46px 6px color-mix(in srgb, var(--light, transparent) 55%, transparent), inset 0 0 0 2px var(--light, var(--ov-track));
     color: var(--color-text-strong);
     &[aria-pressed='true'] { z-index: 2; outline: 2px solid var(--color-focus); outline-offset: 4px; }
-    &:active { transform: translate(-50%, -50%) scale(.96); }
+    &:active { transform: translate(-50%, -50%) scale(calc(var(--pin-scale, 1) * .96)); }
     &:focus-visible { z-index: 3; outline: 2px solid var(--color-focus); outline-offset: 4px; }
   }
 

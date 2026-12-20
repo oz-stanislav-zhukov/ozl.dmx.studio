@@ -45,6 +45,37 @@ export function setStage3d(on: boolean) {
 }
 window.addEventListener('storage', event => { if (event.key === VIEW_KEY) stage3d.value = readView() })
 
+// How big each fixture is drawn and how far the whole plan is zoomed out.
+const SIZE_KEY = 'ozldmx.stage-size.v1', ZOOM_KEY = 'ozldmx.stage-zoom'
+export const SIZE_STEPS = [.5, .6, .7, .8, .9, 1, 1.15, 1.3, 1.5, 1.75, 2]
+const known = (n: unknown): n is number => typeof n === 'number' && SIZE_STEPS.includes(n)
+function readSizes(): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SIZE_KEY) ?? '{}') as Record<string, unknown>
+    return Object.fromEntries(Object.entries(raw).filter(([key, n]) => /^\d{1,5}:\d{1,3}:.{1,128}$/.test(key) && known(n)).slice(0, 64)) as Record<string, number>
+  } catch { return {} }
+}
+function readZoom() { try { const n = Number(localStorage.getItem(ZOOM_KEY)); return known(n) ? n : 1 } catch { return 1 } }
+export const stageSizes = ref(readSizes())
+export const stageZoom = ref(readZoom())
+const step = (now: number, by: number) => SIZE_STEPS[Math.max(0, Math.min(SIZE_STEPS.length - 1, SIZE_STEPS.indexOf(now) + by))]!
+export const fixtureSize = (f: Fixture) => stageSizes.value[copyKey(f)] ?? 1
+export function stepFixtureSize(f: Fixture, by: number) {
+  const next = { ...stageSizes.value }, size = step(fixtureSize(f), by)
+  if (size === 1) delete next[copyKey(f)]
+  else next[copyKey(f)] = size
+  stageSizes.value = next
+  try { localStorage.setItem(SIZE_KEY, JSON.stringify(next)) } catch { /* this session only */ }
+}
+export function stepStageZoom(by: number) {
+  stageZoom.value = step(stageZoom.value, by)
+  try { localStorage.setItem(ZOOM_KEY, String(stageZoom.value)) } catch { /* this session only */ }
+}
+window.addEventListener('storage', event => {
+  if (event.key === SIZE_KEY) stageSizes.value = readSizes()
+  if (event.key === ZOOM_KEY) stageZoom.value = readZoom()
+})
+
 export const copyKey = (f: Fixture) => f.universe + ':' + f.address + ':' + f.profile
 export const copyCount = (f: Fixture) => stageCopies.value[copyKey(f)]?.count ?? 1
 
