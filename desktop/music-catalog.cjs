@@ -1,6 +1,7 @@
 'use strict'
 const { randomUUID } = require('node:crypto')
 const { validConsole } = require('./policy.cjs')
+const { fold } = require('./numark-library.cjs')
 
 // The query is not sent until the service itself shows an authenticated account.
 function signedIn(provider) {
@@ -70,7 +71,7 @@ function readRows(provider) {
     /^(login|id)\./.test(location.hostname)}
 }
 
-const norm = v => String(v).toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+const norm = fold
 function rank(rows,q) {
   const words = norm(q).split(' ').filter(Boolean)
   const seen = new Set()
@@ -89,8 +90,9 @@ function matchingRows(rows, query) {
     words.length > 0 && words.every(word => norm(row.artist + ' ' + row.title).includes(word)))
 }
 
-function catalog({parent,session,WebContentsView,profile,allowed,destination,getBridgeInfo,openLink}) {
+function catalog({parent,session,WebContentsView,profile,allowed,destination,getBridgeInfo,openLink,library,access}) {
   const drops = require('./music-drop.cjs').transfers({session,parent,consoleURL,request})
+  const listed = new Map()
   const current = new Map(), tickets = new Map(), pending = new Map()
   function stop(id) {
     current.get(id)?.abort()
@@ -249,10 +251,12 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
     if (!validConsole(url,url)) throw Error('console')
     return new URL(url)
   }
-  async function request(base,path,signal,body) {
+  const host = async () => String((await getBridgeInfo()).sshHost || '')
+  async function request(base,path,signal,body,again=true) {
     const s = session.fromPartition('console-'+base.port)
     const res = await s.fetch(base.origin+'/api/'+path,{redirect:'error',credentials:'include',cache:'no-store',signal,
       ...(body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})})
+    if (res.status===401 && again && await access?.().signIn(base,s,await host()).catch(()=>false)) return request(base,path,signal,body,false)
     if (!res.ok) throw Error(res.status===401?'login':'HTTP '+res.status)
     return res.json()
   }
@@ -276,7 +280,14 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
     for (const {s,item} of lists.slice(0,16)) {
       if (signal.aborted) { partial=true; break }
       try {
-        const tracks = await request(base,'sessions/'+s.id+'/tracks?playlist='+encodeURIComponent(item.id),signal)
+        const place=base.origin+'|'+s.id+'|'+item.id
+        let known=listed.get(place)
+        if(!known || Date.now()-known.at>600000) {
+          known={at:Date.now(),tracks:await request(base,'sessions/'+s.id+'/tracks?playlist='+encodeURIComponent(item.id),signal)}
+          listed.set(place,known)
+          if(listed.size>64) listed.delete(listed.keys().next().value)
+        }
+        const tracks = known.tracks
         for (const t of tracks) {
           if (!t.id || !t.title || t.previewOnly) continue
           const text=norm(t.artist+' '+t.title)
@@ -334,6 +345,25 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
       if(op==='drives' || (op==='send'||op==='poll') && drops.has(q)) return drops.action(op,q,drive)
       if(op==='forget'){stop(id);drops.clear(id);return}
       if(op==='console') return openLink((await consoleURL()).origin)
+      if(op==='library') return library ? library.find(q) : {ok:false,results:[]}
+      if(op==='console-status') {
+        const saved = !!await access?.().saved(await host().catch(()=>''))
+        const error = await consoleURL().then(base=>request(base,'drives',AbortSignal.timeout(8000)))
+          .then(()=>'',e=>e.message==='login'?'login':'offline')
+        return {saved,connected:!error,error}
+      }
+      if(op==='console-save') {
+        const base = await consoleURL().catch(()=>null)
+        if(!base) return {error:'offline'}
+        const result = await access().save(base,session.fromPartition('console-'+base.port),await host(),q)
+        return result==='ok' ? {saved:true,connected:true} : {error:result==='failed'?'offline':result}
+      }
+      if(op==='console-clear') {
+        await access?.().clear()
+        const base = await consoleURL().catch(()=>null)
+        if(base) await session.fromPartition('console-'+base.port).clearStorageData({storages:['cookies']})
+        return {saved:false,connected:false}
+      }
       if(op==='send'||op==='poll') {
         if(!pending.has(q)) pending.set(q,job(q,op).catch(()=>({
           state:tickets.get(q)?.uncertain || op==='poll'?'unknown':'error',progress:0

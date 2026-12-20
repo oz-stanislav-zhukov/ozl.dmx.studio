@@ -89,6 +89,12 @@ function makeFixture() {
     return json({ request: state.rows[0] })
   }
   async function sendPost(address, {headers, body}) {
+    if (address.endsWith('/track')) {
+      const { force, ...track } = JSON.parse(body)
+      assert.equal(headers['X-NY27-CSRF'] === csrf, true)
+      if (state.taken && !force) return json({ error: 'taken' }, 409)
+      return json({ track: { id, ...track, updatedAt: 1, expired: false } })
+    }
     assert.equal(address, origin + listPath + '/' + id + '/archive')
     assert.equal(headers['X-NY27-CSRF'] === csrf, true)
     assert.equal(headers.Origin, origin)
@@ -113,6 +119,18 @@ test('empty key and unavailable protection fail closed without making a request'
   o.protection(false)
   assert.deepEqual(await o.orders.status(), { ok: false, code: 'storage-unavailable' })
   assert.deepEqual(o.logs, [])
+})
+
+test('a track report waits for other work, is mine or refused, and keeps the rows', async () => {
+  const o = makeFixture()
+  const report = { id, state: 'searching', progress: 0, source: '', label: '', force: false }
+  const [list, first] = await Promise.all([o.orders.list(), o.orders.setTrack(report)])
+  assert.equal(list.ok, true)
+  assert.deepEqual(first.value.track, { id, state: 'searching', progress: 0, source: '', label: '', mine: true, expired: false })
+  o.state.taken = true
+  assert.deepEqual(await o.orders.setTrack(report), { ok: false, code: 'taken' })
+  assert.deepEqual(await o.orders.setTrack({ ...report, state: 'other' }), { ok: false, code: 'invalid-input' })
+  assert.equal((await o.orders.archive({ id, revision: 1 })).ok, true)
 })
 
 test('archive (site delete) needs a fresh known row and sends confirm:true once', async () => {

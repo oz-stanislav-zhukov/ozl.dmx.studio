@@ -94,12 +94,25 @@ function registerMusic(parent, origin, bridge) {
     })
     wc.loadURL(url).catch(e => { if (e.code !== 'ERR_ABORTED') report('failed') })
   }
+  let library, access
+  const { createNumarkLibrary, loadLibrary } = require('./numark-library.cjs')
+  const profileDirectory = () => require('electron').app.getPath('userData')
+  function consoleAccess() {
+    access ??= require('./console-access.cjs').createConsoleAccess({
+      directory: profileDirectory(), safeStorage: require('electron').safeStorage })
+    return access
+  }
   const catalog = require('./music-catalog.cjs').catalog({
+    library: { find(queries) {
+      library ??= createNumarkLibrary({ directory: profileDirectory(), load: loadLibrary(() => origin) })
+      return library.find(queries)
+    } },
+    access: consoleAccess,
     parent, session, WebContentsView, profile, allowed, destination, ...bridge
   })
   ipcMain.handle('music:action', async (event, op, id, query, rect) => {
     if (!isLocalPublisherFrame(event,studio,origin)) throw Error('Unavailable')
-    if (['search','cancel','send','poll','console','drives','auth'].includes(op)) return catalog.action(op,id,query,rect)
+    if (['search','cancel','send','poll','console','drives','auth','library','console-status','console-save','console-clear'].includes(op)) return catalog.action(op,id,query,rect)
     if (op === 'track') {
       if (id === 'vk' && /^-?\d+_\d+$/.test(query)) return shell.openExternal('https://vk.ru/audio'+query)
       if (id === 'tidal' && /^\d+$/.test(query)) return shell.openExternal('https://tidal.com/track/'+query)

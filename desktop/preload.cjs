@@ -46,6 +46,19 @@ if (window.location.protocol === 'http:' &&
       }
       return ipcRenderer.invoke('ny27-orders:archive', { id: value.id, revision: value.revision })
     },
+    tracks: () => ipcRenderer.invoke('ny27-orders:tracks'),
+    setTrack(value) {
+      if (!value || typeof value !== 'object' || typeof value.id !== 'string' || value.id.length !== 36 ||
+          typeof value.state !== 'string' || value.state.length > 16) return Promise.resolve({ ok: false, code: 'invalid-input' })
+      return ipcRenderer.invoke('ny27-orders:set-track', { id: value.id, state: value.state, progress: value.progress,
+        source: value.source, label: value.label, force: value.force })
+    },
+    onTracks(callback) {
+      if (typeof callback !== 'function') return () => {}
+      const handler = () => callback()
+      ipcRenderer.on('ny27-orders:tracks-changed', handler)
+      return () => ipcRenderer.removeListener('ny27-orders:tracks-changed', handler)
+    },
     // Live queue: main listens to the site's public SSE feed and pings here.
     onChanged(callback) {
       if (typeof callback !== 'function') return () => {}

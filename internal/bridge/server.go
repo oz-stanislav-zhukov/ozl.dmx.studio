@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"context"
 	"bytes"
 	"encoding/json"
 	"io"
@@ -18,6 +19,8 @@ type Config struct {
 	MediaEndpoint                                                        func() (string, string, uint64)
 	// AudioLink opens a separate link for one track download (optional).
 	AudioLink func() (base string, closeLink func(), err error)
+	// Library reads the player's Engine library, read only (optional).
+	Library    func(ctx context.Context, known string) (stamp string, gzipped []byte, err error)
 	Connection                                                           interface {
 		http.Handler
 		Info() map[string]any
@@ -69,6 +72,28 @@ func New(c Config) http.Handler {
 				}
 			}
 			json.NewEncoder(w).Encode(info)
+			return
+		case "/api/library":
+			if r.Method != "GET" {
+				http.Error(w, "method not allowed", 405)
+				return
+			}
+			if c.Library == nil {
+				http.Error(w, "library unavailable", 503)
+				return
+			}
+			stamp, data, err := c.Library(r.Context(), r.URL.Query().Get("known"))
+			if err != nil {
+				http.Error(w, err.Error(), 502)
+				return
+			}
+			w.Header().Set("X-Library-Stamp", stamp)
+			if len(data) == 0 {
+				w.WriteHeader(204)
+				return
+			}
+			w.Header().Set("Content-Type", "application/gzip")
+			_, _ = w.Write(data)
 			return
 		case "/api/status/recent":
 			// The second reader of this PC shares the panel's last reply, so the

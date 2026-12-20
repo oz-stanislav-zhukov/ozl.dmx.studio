@@ -9,9 +9,13 @@ const { validNy27AdminKey } = require('./ny27-admin-vault.cjs')
 
 const ordersPartition = 'ny27-orders-native'
 const channels = Object.freeze({ status: 'ny27-orders:status', list: 'ny27-orders:list', setStatus: 'ny27-orders:set-status',
-  archive: 'ny27-orders:archive' })
+  archive: 'ny27-orders:archive', tracks: 'ny27-orders:tracks', setTrack: 'ny27-orders:set-track' })
 const sessionPath = '/api/admin/session'
 const listPath = '/api/admin/requests'
+const tracksPath = '/api/admin/tracks'
+const trackActive = ['searching', 'downloading', 'uploading', 'analyzing', 'importing']
+const trackStates = [...trackActive, 'found', 'missing', 'done', 'raw', 'saved', 'listed', 'error']
+const trackSources = ['', 'library', 'engine', 'vk', 'tidal', 'apple']
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const statusNames = ['queued', 'played', 'canceled']
 const transitions = { queued: ['played', 'canceled'], played: ['queued'], canceled: ['queued'] }
@@ -62,8 +66,24 @@ function validArchive(raw) {
   return isRecord(raw, ['id', 'revision']) && orderID(raw.id) && revision(raw.revision)
 }
 
+// Which Studio holds a track is told to the page only as "mine" or not.
+function trackRow(raw, device) {
+  if (!isRecord(raw, ['id', 'device', 'state', 'progress', 'source', 'label', 'updatedAt', 'expired']) || !orderID(raw.id) ||
+      !trackStates.includes(raw.state) || !trackSources.includes(raw.source) || typeof raw.label !== 'string' ||
+      raw.label.length > 480 || !Number.isFinite(raw.progress)) return null
+  return { id: raw.id, state: raw.state, progress: raw.progress, source: raw.source, label: raw.label,
+    mine: raw.device === device, expired: raw.expired === true }
+}
+
+function validTrack(raw) {
+  return isRecord(raw, ['id', 'state', 'progress', 'source', 'label', 'force']) && orderID(raw.id) &&
+    (raw.state === 'none' || trackStates.includes(raw.state)) && Number.isFinite(raw.progress) &&
+    raw.progress >= 0 && raw.progress <= 1 && trackSources.includes(raw.source) && typeof raw.label === 'string' &&
+    raw.label.length <= 240 && !/[\u0000-\u001f\u007f-\u009f]/u.test(raw.label) && typeof raw.force === 'boolean'
+}
+
 function fixedOrdersRequest(path, method) {
-  return method === 'GET' && [sessionPath, listPath].includes(path) ||
+  return method === 'GET' && [sessionPath, listPath, tracksPath].includes(path) ||
     method === 'POST' && [loginPath, logoutPath].includes(path)
 }
 
@@ -130,7 +150,7 @@ function sendOnce(method, address, options) {
   })
 }
 
-function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now = () => performance.now(), fixture) {
+function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now = () => performance.now(), fixture, device = require('node:crypto').randomUUID()) {
   verifiedOrigin(origin)
   if (fixture && origin === NY27_ORIGIN) throw Error('Local test transport cannot address NY27.')
   const sendPatch = fixture?.sendPatch ?? sendPatchOnce
@@ -167,8 +187,9 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
     return response
   }
 
-  async function write(part, action, csrf, task, archive = false) {
-    if (!(archive ? validArchive(action) : validAction(action)) || !validNy27AdminKey(csrf)) {
+  async function write(part, action, csrf, task, kind) {
+    const archive = kind === 'archive', track = kind === 'setTrack'
+    if (!(track ? validTrack(action) : archive ? validArchive(action) : validAction(action)) || !validNy27AdminKey(csrf)) {
       throw Error('Missing orders authorization.')
     }
     const cookies = await part.isolated.cookies.get({ url: origin + sessionPath, name: cookieName })
@@ -179,11 +200,13 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
         !(cookie.expirationDate > Date.now() / 1000)) return null
     const signal = AbortSignal.any([task.abort.signal, AbortSignal.timeout(deadline)])
     signal.throwIfAborted()
-    const body = JSON.stringify(archive ? { revision: action.revision, confirm: true }
+    const { id: _id, ...progress } = action
+    const body = JSON.stringify(track ? { device, ...progress } : archive ? { revision: action.revision, confirm: true }
       : { revision: action.revision, status: action.status })
     const headers = { Origin: origin, Accept: 'application/json', 'Content-Type': 'application/json',
       'Content-Length': Buffer.byteLength(body), 'X-NY27-CSRF': csrf, Cookie: cookieName + '=' + cookie.value }
     task.sent = true
+    if (track) return sendPost(origin + listPath + '/' + action.id + '/track', { body, headers, signal, ca: fixture?.ca })
     return archive
       ? sendPost(origin + listPath + '/' + action.id + '/archive', { body, headers, signal, ca: fixture?.ca })
       : sendPatch(origin + listPath + '/' + action.id, { body, headers, signal, ca: fixture?.ca })
@@ -278,7 +301,14 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
       readAt = now()
       return ok({ requests: projected })
     }
-    const response = await write(part, action, csrf, task, kind === 'archive')
+    if (kind === 'tracks') {
+      const response = await read(part, tracksPath, task)
+      if (response.status !== 200) { discard(response); return fail('unavailable') }
+      const value = await bodyJSON(response, readLimit)
+      const tracks = isRecord(value, ['tracks']) && Array.isArray(value.tracks) ? value.tracks.map(row => trackRow(row, device)) : null
+      return !tracks || tracks.some(row => !row) ? fail('protocol-error') : ok({ tracks })
+    }
+    const response = await write(part, action, csrf, task, kind)
     if (!response) {
       forgetRows()
       await dropLocal(part)
@@ -291,6 +321,13 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
     }
     const value = await bodyJSON(response, 4096)
     discard(response)
+    // A track report never touches the order rows, so its failure keeps them.
+    if (kind === 'setTrack') {
+      if (response.status === 409) return fail('taken')
+      if (response.status !== 200) return fail(response.status === 404 ? 'not-found' : 'unavailable')
+      const track = isRecord(value, ['track']) && (value.track === null ? null : trackRow(value.track, device))
+      return track === false || value.track && !track ? fail('protocol-error') : ok({ track })
+    }
     if (kind === 'setStatus' && response.status === 200) {
       const row = isRecord(value, ['request']) && orderRow(value.request)
       if (row && row.id === action.id && row.revision === action.revision + 1 && row.status === action.status) {
@@ -314,8 +351,11 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
 
   function invoke(kind, action) {
     if (closed) return Promise.resolve(fail('unavailable'))
+    const track = kind === 'tracks' || kind === 'setTrack'
+    // Track reports run in the background: they wait, and nobody is refused because of them.
+    if (job && !changing && (track || job.track)) return job.done.then(() => invoke(kind, action))
     if (job || changing) return Promise.resolve(fail('busy'))
-    const task = { abort: new AbortController(), sent: false, done: null }
+    const task = { abort: new AbortController(), sent: false, done: null, track }
     job = task
     task.done = Promise.resolve().then(() => run(kind, action, task))
       .then(result => task.abort.signal.aborted ? fail(task.sent ? 'unknown-outcome' : 'unavailable') : result)
@@ -353,6 +393,8 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
 
   return { status: () => invoke('status'), list: () => invoke('list'),
     setStatus: action => validAction(action) ? invoke('setStatus', action) : Promise.resolve(fail('invalid-input')),
+    tracks: () => invoke('tracks'),
+    setTrack: action => validTrack(action) ? invoke('setTrack', action) : Promise.resolve(fail('invalid-input')),
     archive: action => validArchive(action) ? invoke('archive', action) : Promise.resolve(fail('invalid-input')),
     withCredentialChange, close }
 }
@@ -368,6 +410,11 @@ function registerNy27OrdersIpc(ipc, contents, localOrigin, orders, closing = () 
   ipc.handle(channels.archive, (event, ...args) => {
     if (!trusted(event)) return fail('unavailable')
     return args.length === 1 && validArchive(args[0]) ? orders.archive(args[0]) : fail('invalid-input')
+  })
+  ipc.handle(channels.tracks, (event, ...args) => trusted(event) && !args.length ? orders.tracks() : fail('unavailable'))
+  ipc.handle(channels.setTrack, (event, ...args) => {
+    if (!trusted(event)) return fail('unavailable')
+    return args.length === 1 && validTrack(args[0]) ? orders.setTrack(args[0]) : fail('invalid-input')
   })
   return () => { for (const name of Object.values(channels)) ipc.removeHandler(name) }
 }

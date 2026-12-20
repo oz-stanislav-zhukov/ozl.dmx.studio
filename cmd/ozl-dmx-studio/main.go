@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const version = "0.6.67"
+const version = "0.6.68"
 
 func main() {
 	if err := run(); err != nil {
@@ -96,7 +96,7 @@ func run() error {
 	}
 	client := &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{Proxy: nil}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	defer client.CloseIdleConnections()
-	handler := bridge.New(bridge.Config{Client: client, Authority: c.WebAddress, ProfilesDirectory: *catalog, Version: version, Assets: webassets.Handler(), Connection: manager, MediaEndpoint: manager.MediaEndpoint, AudioLink: manager.AudioLink})
+	handler := bridge.New(bridge.Config{Client: client, Authority: c.WebAddress, ProfilesDirectory: *catalog, Version: version, Assets: webassets.Handler(), Connection: manager, MediaEndpoint: manager.MediaEndpoint, AudioLink: manager.AudioLink, Library: manager.Library})
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second}
 	defer server.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

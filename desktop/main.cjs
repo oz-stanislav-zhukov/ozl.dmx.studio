@@ -168,6 +168,18 @@ async function openLink(raw) {
   child.show()
 }
 
+// Tells this computer's track work from another DJ's. Random, kept out of the synced settings.
+function studioDevice(data) {
+  const file = path.join(data, 'studio-device.txt')
+  try {
+    const id = fs.readFileSync(file, 'utf8').trim()
+    if (/^[0-9a-f-]{36}$/.test(id)) return id
+  } catch {}
+  const id = require('node:crypto').randomUUID()
+  try { fs.writeFileSync(file, id) } catch {}
+  return id
+}
+
 async function start() {
   const exeDir = path.dirname(app.getPath('exe'))
   const portableDir = onWindows ? process.env.PORTABLE_EXECUTABLE_DIR : undefined
@@ -216,7 +228,7 @@ async function start() {
       const isolated = session.fromPartition(ordersPartition, { cache: false })
       secureNy27OrdersSession(isolated)
       return isolated
-    })
+    }, undefined, undefined, undefined, studioDevice(data))
     ny27AdminAccess = admin
     ny27OrdersControl = orders
     const credentialChange = async change =>
@@ -224,7 +236,9 @@ async function start() {
     const removeOrdersIpc = registerNy27OrdersIpc(ipcMain, contents, origin, orders, () => closing)
     const queueEvents = createNy27QueueEvents(() => {
       if (!closing && !contents.isDestroyed()) contents.send('ny27-orders:changed')
-    })
+    }, { tracks: () => {
+      if (!closing && !contents.isDestroyed()) contents.send('ny27-orders:tracks-changed')
+    } })
     const watchQueue = (event, on) => {
       if (!closing && isStudioAdminFrame(event, contents, origin) && typeof on === 'boolean') queueEvents.watch(on)
     }

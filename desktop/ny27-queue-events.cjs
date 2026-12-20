@@ -10,8 +10,8 @@ const eventsPath = '/api/requests/events'
 const idleMs = 45_000 // the server sends a heartbeat every 15 s
 const maxLineBytes = 4096
 
-function createNy27QueueEvents(changed, { origin = NY27_ORIGIN, request = https.request } = {}) {
-  let wanted = false, req, retry, idle, delay = 2000, debounce
+function createNy27QueueEvents(changed, { origin = NY27_ORIGIN, request = https.request, tracks = () => {} } = {}) {
+  let wanted = false, req, retry, idle, delay = 2000, debounce, trackTimer
 
   function notify() {
     clearTimeout(debounce)
@@ -65,6 +65,9 @@ function createNy27QueueEvents(changed, { origin = NY27_ORIGIN, request = https.
           buffer = buffer.slice(end + 1)
           if (line === '') {
             if (event === 'queue') notify()
+            else if (event === 'track' && !trackTimer) {
+              trackTimer = setTimeout(() => { trackTimer = undefined; if (wanted) tracks() }, 200)
+            }
             event = ''
           } else if (line.startsWith('event:')) {
             event = line.slice(6).trim()
