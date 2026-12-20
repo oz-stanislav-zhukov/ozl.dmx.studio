@@ -36,6 +36,13 @@ func New(c Config) http.Handler {
 	mediaHandler := engineMediaHandler(media)
 	presentationScope := newPresentationScope()
 	recent := &recentStatus{}
+	endpoint := func() (string, string) {
+		if c.Connection != nil {
+			return c.Connection.Endpoint()
+		}
+		return c.Upstream, "127.0.0.1:17834"
+	}
+	relay := &statusRelay{client: c.Client, endpoint: endpoint, media: media, scope: presentationScope, recent: recent}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		var path string
 		switch r.URL.Path {
@@ -95,6 +102,13 @@ func New(c Config) http.Handler {
 			w.Header().Set("Content-Type", "application/gzip")
 			_, _ = w.Write(data)
 			return
+		case "/api/status/stream":
+			if r.Method != "GET" {
+				http.Error(w, "method not allowed", 405)
+				return
+			}
+			relay.stream(w, r)
+			return
 		case "/api/status/recent":
 			// The second reader of this PC shares the panel's last reply, so the
 			// console is not asked twice.
@@ -143,13 +157,10 @@ func New(c Config) http.Handler {
 		if path == "/status" {
 			viewAt = media.location()
 		}
-		upstream, host := c.Upstream, "127.0.0.1:17834"
-		if c.Connection != nil {
-			upstream, host = c.Connection.Endpoint()
-			if upstream == "" {
-				http.Error(w, "SSH offline; open Settings to reconnect", 503)
-				return
-			}
+		upstream, host := endpoint()
+		if c.Connection != nil && upstream == "" {
+			http.Error(w, "SSH offline; open Settings to reconnect", 503)
+			return
 		}
 		req, err := http.NewRequestWithContext(r.Context(), r.Method, upstream+path, body)
 		if err != nil {
@@ -176,18 +187,10 @@ func New(c Config) http.Handler {
 				http.Error(w, "invalid DMX helper status", http.StatusBadGateway)
 				return
 			}
-			at, tracks, mixer := media.currentStatus()
-			if viewAt != at {
-				// A reconnect overlapped this read. Do not attribute either
-				// optional observation to the previous helper response.
-				tracks, mixer = nil, nil
-			}
-			data = mergeDeckPresentation(mergeDeckMixer(mergeEngineMedia(data, tracks), mixer), presentationScope, at, tracks)
-			if data == nil {
+			if data = relay.complete(data, viewAt); data == nil {
 				http.Error(w, "invalid DMX helper status", http.StatusBadGateway)
 				return
 			}
-			recent.keep(data, at)
 			w.Header().Set("Content-Type", resp.Header.Get("Content-Type"))
 			w.WriteHeader(resp.StatusCode)
 			_, _ = w.Write(data)

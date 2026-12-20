@@ -37,7 +37,8 @@
       padding: 12px;
       border: 1px solid var(--color-border);
       border-radius: 7px;
-      background: var(--color-editor-bg);
+      background: var(--settings-glass-sheen, none), var(--settings-glass-rail, var(--color-editor-bg));
+      box-shadow: var(--settings-glass-edge, none);
 
       &[data-tone='good'] { --audio-flow-mark: var(--color-action-run); }
       &[data-tone='warning'] { --audio-flow-mark: var(--color-link); }
@@ -103,7 +104,7 @@
     [data-kind='metric'] {
       padding: 3px 6px;
       border-radius: 5px;
-      background: var(--color-chrome-bg);
+      background: var(--settings-glass-field, var(--color-chrome-bg));
       color: var(--color-text);
     }
   }
@@ -127,7 +128,7 @@
       max-width: 100%;
       padding: 3px 6px;
       border-radius: 5px;
-      background: var(--color-chrome-bg);
+      background: var(--settings-glass-field, var(--color-chrome-bg));
     }
 
     [data-metric='level'] { grid-template-columns: max-content; }

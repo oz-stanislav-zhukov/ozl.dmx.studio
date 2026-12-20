@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -205,7 +206,7 @@ func serve(mod string, port int, env modkit.Env) error {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
 	go func() { <-sig; ln.Close() }()
-	h := handler{port: port, feature: feature}
+	h := handler{port: port, feature: feature, mu: new(sync.Mutex)}
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -224,9 +225,10 @@ func serve(mod string, port int, env modkit.Env) error {
 type handler struct {
 	port    int
 	feature modkit.Feature
+	mu      *sync.Mutex // one request or stream reading at a time
 }
 
-var statusText = map[int]string{200: "OK", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error", 501: "Not Implemented"}
+var statusText = map[int]string{200: "OK", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error", 501: "Not Implemented", 503: "Service Unavailable"}
 
 func reply(w io.Writer, code int, value any) {
 	if conn, ok := w.(net.Conn); ok {
@@ -238,6 +240,18 @@ func reply(w io.Writer, code int, value any) {
 	}
 	fmt.Fprintf(w, "HTTP/1.0 %d %s\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nContent-Length: %d\r\nConnection: close\r\n\r\n", code, statusText[code], len(blob))
 	w.Write(blob)
+}
+
+// locked runs one request and encodes its answer before a stream may read again.
+func (h handler) locked(run func() (any, error)) (any, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	v, err := run()
+	if err != nil {
+		return nil, err
+	}
+	blob, err := json.Marshal(v)
+	return json.RawMessage(blob), err
 }
 
 func errorBody(err error) map[string]string { return map[string]string{"error": err.Error()} }
@@ -254,7 +268,12 @@ func (h handler) allowed(hdr textproto.MIMEHeader) bool {
 }
 
 func (h handler) handle(conn net.Conn) {
-	defer conn.Close()
+	held := false
+	defer func() {
+		if !held {
+			conn.Close()
+		}
+	}()
 	_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
 	r := bufio.NewReader(conn)
 	tp := textproto.NewReader(r)
@@ -281,11 +300,16 @@ func (h handler) handle(conn net.Conn) {
 	case "GET":
 		path, _, _ := strings.Cut(target, "?")
 		path, _, _ = strings.Cut(path, "#")
+		if path == "/stream" && strings.EqualFold(hdr.Get("Upgrade"), streamProtocol) {
+			held = true
+			go h.stream(conn, r)
+			return
+		}
 		if path != "/status" {
 			reply(conn, 404, map[string]string{"error": "unknown endpoint"})
 			return
 		}
-		v, err := h.feature.Status()
+		v, err := h.locked(func() (any, error) { return h.feature.Status() })
 		if err != nil {
 			reply(conn, 500, errorBody(err))
 			return
@@ -315,14 +339,14 @@ func (h handler) handle(conn net.Conn) {
 			reply(conn, 400, errorBody(err))
 			return
 		}
-		var v any
-		if feature, ok := h.feature.(interface {
-			ActionRaw(map[string]any, []byte) (any, error)
-		}); ok {
-			v, err = feature.ActionRaw(req, body)
-		} else {
-			v, err = h.feature.Action(req)
-		}
+		v, err := h.locked(func() (any, error) {
+			if feature, ok := h.feature.(interface {
+				ActionRaw(map[string]any, []byte) (any, error)
+			}); ok {
+				return feature.ActionRaw(req, body)
+			}
+			return h.feature.Action(req)
+		})
 		if err != nil {
 			code := 500
 			if modkit.IsBad(err) {

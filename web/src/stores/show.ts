@@ -6,6 +6,7 @@ import {defaultConfig} from '../services/defaults'
 import {plain,profileDefinition,validateConfig,validatePatch,widths,buildConfig,importedShow} from '../services/configuration'
 import {ClockCursor} from '../services/clock'
 import {FlashLease} from '../services/flash'
+import {StatusStream} from '../services/statusStream'
 import {fixtureLayoutConfigure} from '../services/fixtureLayoutMerge'
 import {appliedStudioAuto,studioAutoPartialConfigure} from '../services/studioAuto'
 import {draftManualAudioSource,editManualAudioBinding,manualAudioConfigure,type ManualAudioField,type ManualAudioFixture,type ManualSourceChoice} from '../services/manualChannelAudio'
@@ -16,6 +17,9 @@ export const useShowStore=defineStore('show',()=>{
  const loading=ref(true),linkAlive=ref(false),rtt=ref(0),lastReceived=ref(0),now=ref(performance.now())
  const pollIntervalMs=ref(200)
  try{const saved=Number(localStorage.getItem('ozldmx.pollMs'));if([100,200,500,1000].includes(saved))pollIntervalMs.value=saved}catch{/* Session defaults if storage is unavailable. */}
+ // 'push': the console sends by itself; 'poll': Studio asks every interval.
+ const statusMode=ref<'push'|'poll'>('push'),pushing=ref(false)
+ try{if(localStorage.getItem('ozldmx.statusMode')==='poll')statusMode.value='poll'}catch{/* Default. */}
  const rawConnectionError=ref(''),actionError=ref(''),actionMessage=ref(''),pending=ref(0)
  const statusElapsedMs=computed(()=>Math.max(0,now.value-lastReceived.value))
  const connected=computed(()=>linkAlive.value&&now.value-lastReceived.value<=1500)
@@ -37,7 +41,21 @@ export const useShowStore=defineStore('show',()=>{
  function setPollInterval(ms:number){
   if(![100,200,500,1000].includes(ms))throw new Error('Unsupported polling interval')
   pollIntervalMs.value=ms;try{localStorage.setItem('ozldmx.pollMs',String(ms))}catch{/* Session setting. */}
-  clearInterval(poll);if(!disposed)poll=setInterval(()=>{if(!document.hidden)void refresh()},ms)
+  clearInterval(poll);if(!disposed)poll=setInterval(()=>{pushing.value=stream.fresh;if(!document.hidden&&!pushing.value)void refresh()},ms)
+ }
+
+ // A pushed reading taken before an action must not undo its answer on screen.
+ let settledAt=0
+ function nextEpoch(){++epoch;settledAt=performance.now()+Math.max(250,rtt.value)}
+ const stream=new StatusStream(s=>{
+  const received=performance.now()
+  if(disposed||pending.value||received<settledAt)return
+  accept(s,received-Math.max(0,Number(s.streamRttMs)||0));loading.value=false
+ })
+ function followStream(){stream.set(!disposed&&!document.hidden&&statusMode.value==='push')}
+ function setStatusMode(mode:'push'|'poll'){
+  statusMode.value=mode;try{localStorage.setItem('ozldmx.statusMode',mode)}catch{/* Session setting. */}
+  followStream()
  }
 
  function replaceDraft(config:ShowConfig){const normalized={...defaultConfig(),...plain(config)};baseline.value=plain(normalized);draft.value=plain(normalized)}
@@ -71,14 +89,14 @@ export const useShowStore=defineStore('show',()=>{
  }
  // A manual fixture ACK is not a full status. Discard an older in-flight
  // GET and let the existing poller confirm it without stalling Blackout.
- function refreshAfterFixtureAction(){++epoch;void refresh()}
+ function refreshAfterFixtureAction(){nextEpoch();void refresh()}
  function mutate(data:Record<string,unknown>,sentDraft?:ShowConfig):Promise<void>{
-  ++epoch;pending.value++;flash.end();actionError.value='';actionMessage.value=''
+  nextEpoch();pending.value++;flash.end();actionError.value='';actionMessage.value=''
   const run=async()=>{
    const started=performance.now()
    try{const response=await api.action(data);if(disposed)return
     // Serialize mutations, and invalidate any GET started before this mutation.
-    ++epoch
+    nextEpoch()
     const unchanged=sentDraft&&JSON.stringify(draft.value)===JSON.stringify(sentDraft)
     const edited=dirty.value
     if(response.config){accept(response,started);if(data.action==='configure'){
@@ -140,14 +158,14 @@ export const useShowStore=defineStore('show',()=>{
  function holdSmoke(){flash.begin()}
  function releaseSmoke(){flash.end()}
  function clearAction(){actionError.value='';actionMessage.value=''}
- function onVisibility(){if(document.hidden)flash.end();else void refresh()}
+ function onVisibility(){if(document.hidden)flash.end();else void refresh();followStream()}
  function start(){if(!disposed)return;disposed=false;loading.value=true;void refresh()
   void api.getCatalog().then(items=>{if(!disposed)catalog.value=items.map(profileDefinition)}).catch(error=>{actionError.value=message(error)})
   void api.getBridgeInfo().then(info=>{if(!disposed)bridgeInfo.value=info}).catch(()=>{})
-  setPollInterval(pollIntervalMs.value)
+  setPollInterval(pollIntervalMs.value);followStream()
   timer=setInterval(()=>{now.value=performance.now();const view=cursor.view(now.value);if(JSON.stringify(view)!==JSON.stringify(clockView.value))clockView.value=view;if(!connected.value)flash.end()},50)
   window.addEventListener('blur',releaseSmoke);window.addEventListener('pagehide',releaseSmoke);document.addEventListener('visibilitychange',onVisibility)
  }
- function dispose(){disposed=true;controller?.abort();clearInterval(poll);clearInterval(timer);flash.end();window.removeEventListener('blur',releaseSmoke);window.removeEventListener('pagehide',releaseSmoke);document.removeEventListener('visibilitychange',onVisibility)}
- return{status,draft,catalog,bridgeInfo,connected,statusElapsedMs,loading,busy,rtt,dirty,connectionError,actionError,actionMessage,clockView,audioView,profiles,fixtureCount,pollIntervalMs,setPollInterval,start,dispose,refresh,refreshAfterFixtureAction,settleManualSource,apply,startOutput,blackout,revert,addFixture,removeFixture,importProfile,importShow,setJSON,holdSmoke,releaseSmoke,clearAction}
+ function dispose(){disposed=true;followStream();controller?.abort();clearInterval(poll);clearInterval(timer);flash.end();window.removeEventListener('blur',releaseSmoke);window.removeEventListener('pagehide',releaseSmoke);document.removeEventListener('visibilitychange',onVisibility)}
+ return{status,draft,catalog,bridgeInfo,connected,statusElapsedMs,loading,busy,rtt,dirty,connectionError,actionError,actionMessage,clockView,audioView,profiles,fixtureCount,pollIntervalMs,setPollInterval,statusMode,setStatusMode,pushing,start,dispose,refresh,refreshAfterFixtureAction,settleManualSource,apply,startOutput,blackout,revert,addFixture,removeFixture,importProfile,importShow,setJSON,holdSmoke,releaseSmoke,clearAction}
 })

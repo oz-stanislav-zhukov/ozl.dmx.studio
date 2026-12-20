@@ -22,7 +22,8 @@
     margin-bottom: 12px;
     padding: 14px;
     border-radius: 8px;
-    background: var(--color-editor-bg);
+    background: var(--settings-glass-sheen, none), var(--settings-glass-rail, var(--color-editor-bg));
+    box-shadow: var(--settings-glass-edge, none);
 
     .aspectrum { background: transparent; border: 0; padding: 0; }
     .aspectrum__head { display: none; }

@@ -131,7 +131,7 @@
   &__universe {
     padding: 2px 5px;
     border-radius: 5px;
-    background: var(--color-editor-bg);
+    background: var(--settings-glass-field, var(--color-editor-bg));
     color: var(--color-text);
   }
   [data-route-state='draft'] &__route-state { color: var(--color-link); }

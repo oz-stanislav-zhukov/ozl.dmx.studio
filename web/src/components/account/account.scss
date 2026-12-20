@@ -44,7 +44,7 @@
   &__value {
     padding: 14px 12px;
     border-radius: 8px;
-    background: var(--color-editor-bg);
+    background: var(--settings-glass-sheen, none), var(--settings-glass-rail, var(--color-editor-bg)); box-shadow: var(--settings-glass-edge, none);
     color: var(--color-text-strong);
     font: 600 15px/1.6 ui-monospace, Consolas, monospace;
     letter-spacing: .04em;
@@ -103,7 +103,7 @@
   border-block: 1px solid var(--color-border-subtle);
 
   &__main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; .ui-button { min-height: 38px; justify-content: center; } }
-  &__ask, &__ssh { display: grid; gap: 10px; padding: 12px; border-radius: 8px; background: var(--color-editor-bg); font-size: 13px; }
+  &__ask, &__ssh { display: grid; gap: 10px; padding: 12px; border-radius: 8px; background: var(--settings-glass-sheen, none), var(--settings-glass-rail, var(--color-editor-bg)); box-shadow: var(--settings-glass-edge, none); font-size: 13px; }
   &__line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   &__undo, summary {
     display: flex;

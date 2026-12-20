@@ -121,6 +121,14 @@
           <div class="settings-group">
             <div class="settings-group__row">
               <div class="settings-group__text">
+                <strong>{{ t('settings.statusMode') }}</strong>
+                <span>{{ t('settings.statusModeDesc') }}</span>
+                <span v-if="show.connected && show.statusMode === 'push' && !show.pushing">{{ t('settings.statusModeWaiting') }}</span>
+              </div>
+              <UISelect v-model="statusModeModel" :options="statusModeOptions" :aria-label="t('settings.statusMode')" />
+            </div>
+            <div class="settings-group__row">
+              <div class="settings-group__text">
                 <strong>{{ t('settings.pollInterval') }}</strong>
                 <span>{{ t('settings.pollIntervalDesc') }}</span>
               </div>
@@ -283,6 +291,15 @@ const pollModel = computed<string>({
   get: () => String(show.pollIntervalMs ?? 200),
   set: (value) => { show.setPollInterval(Number(value)) },
 })
+
+const statusModeModel = computed<string>({
+  get: () => show.statusMode,
+  set: (value) => { show.setStatusMode(value === 'poll' ? 'poll' : 'push') },
+})
+const statusModeOptions = computed(() => [
+  { value: 'push', label: t('settings.statusModePush') },
+  { value: 'poll', label: t('settings.statusModePoll') },
+])
 
 const laneWaveOptions = computed(() => [
   { value: 'detail', label: t('settings.laneWaveDetail') },

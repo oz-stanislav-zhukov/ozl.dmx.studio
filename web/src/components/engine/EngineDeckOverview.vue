@@ -1,14 +1,16 @@
 <template>
   <svg
-    v-if="overview" class="eos__deck-overview" :class="{ 'eos__deck-overview--seek': interactive }"
+    class="eos__deck-overview" :class="{ 'eos__deck-overview--seek': interactive && overview }"
     viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"
     @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up"
   >
-    <path class="eos__wave-shape" :d="overview.outer" />
-    <path v-for="(color, i) in overview.colors" :key="i" class="eos__wave-band" :class="'eos__wave-band--' + i" :d="color" />
-    <rect v-if="headX !== null" class="eos__deck-overview-played" x="0" y="0" :width="headX" height="100" />
-    <rect v-if="warning" class="eos__end-flash" width="1000" height="100" pointer-events="none" />
-    <line v-if="headX !== null" class="eos__playhead" :x1="headX" :x2="headX" y1="0" y2="100" />
+    <template v-if="overview">
+      <path class="eos__wave-shape" :d="overview.outer" />
+      <path v-for="(color, i) in overview.colors" :key="i" class="eos__wave-band" :class="'eos__wave-band--' + i" :d="color" />
+      <rect v-if="headX !== null" class="eos__deck-overview-played" x="0" y="0" :width="headX" height="100" />
+      <rect v-if="warning" class="eos__end-flash" width="1000" height="100" pointer-events="none" />
+      <line v-if="headX !== null" class="eos__playhead" :x1="headX" :x2="headX" y1="0" y2="100" />
+    </template>
   </svg>
 </template>
 
@@ -17,6 +19,7 @@ import { computed } from 'vue'
 import { shape, type Envelope } from '../../services/engineWave'
 
 // Whole-track overview under the deck info, like the Numark deck screen.
+// Its place stays while the wave is not there yet, so the deck does not jump.
 // Unlocked deck control: click or drag jumps there, like the deck screen.
 const props = defineProps<{ wave?: Envelope; positionMs: number | null; interactive?: boolean; warning?: boolean }>()
 const emit = defineEmits<{ seek: [ms: number, done: boolean] }>()
@@ -33,7 +36,7 @@ function msAt(e: PointerEvent): number {
   return f * (props.wave?.duration ?? 0) * 1000
 }
 function down(e: PointerEvent) {
-  if (!props.interactive || e.button !== 0 || !props.wave) return
+  if (!props.interactive || !overview.value || e.button !== 0 || !props.wave) return
   dragging = true
   ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
   emit('seek', msAt(e), false)
