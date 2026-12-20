@@ -1,7 +1,7 @@
 {
   "name": "ozl-dmx-studio-desktop",
   "productName": "ozl.dmx.studio",
-  "version": "0.6.83",
+  "version": "0.6.85",
   "description": "Desktop window for the ozl.dmx.studio local bridge",
   "author": "ozl.dmx.studio",
   "private": true,
