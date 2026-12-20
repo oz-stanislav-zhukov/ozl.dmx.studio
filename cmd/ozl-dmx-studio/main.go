@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const version = "0.6.77"
+const version = "0.6.78"
 
 func main() {
 	if err := run(); err != nil {

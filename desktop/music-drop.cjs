@@ -2,7 +2,7 @@
 const { randomUUID } = require('node:crypto')
 const {manifest,collect,dash,verifyMP3}=require('./music-hls.cjs')
 const maxSize=128*1024*1024
-const playlist='NY27 Requests'
+const playlist='Events/Requests'
 
 function direct(raw,source) {
   try {
@@ -106,7 +106,7 @@ function transfers({session,consoleURL,request,backup,load=download}) {
     if(current.origin!==base.origin || !(await drives(base)).some(d=>d.name===target.name && d.path===target.path && d.total===target.total)) throw Error('target')
     e.status={state:'uploading',progress:0}
     e.posting=true
-    e.saved='Wi-Fi Drop/'+playlist+'/'+file
+    e.saved='Wi-Fi Drop/Requests/'+file
     const url=base.origin+'/api/drop?'+new URLSearchParams({drive,playlist})
     const response=await session.fromPartition('console-'+base.port).fetch(url,{
       method:'POST',body:form,credentials:'include',redirect:'error',signal:AbortSignal.timeout(180000)})

@@ -14,12 +14,12 @@ test('finds a track on the player, also typed with look-alike letters, and never
   t.after(() => fs.rmSync(directory, { recursive: true }))
   const file = path.join(directory, 'm.db'), db = new DatabaseSync(file)
   db.exec(`CREATE TABLE Track (id INTEGER PRIMARY KEY, artist TEXT, title TEXT, filename TEXT, length REAL, isAnalyzed INT, path TEXT);
-    CREATE TABLE Playlist (id INTEGER PRIMARY KEY, title TEXT);
+    CREATE TABLE Playlist (id INTEGER PRIMARY KEY, title TEXT, parentListId INTEGER);
     CREATE TABLE PlaylistEntity (id INTEGER PRIMARY KEY, listId INT, trackId INT);
     INSERT INTO Track VALUES (1, 'MC ПОХ', 'Банька парилка', 'a.mp3', 166, 1, '../a.mp3');
     INSERT INTO Track VALUES (2, 'Avicii', 'Levels', 'b.mp3', 200, 0, '../b.mp3');
     INSERT INTO Track VALUES (3, 'Avicii', 'Levels', '', 200, 0, 'streaming://TIDAL/Track/1');
-    INSERT INTO Playlist VALUES (7, 'NY27 Requests'); INSERT INTO PlaylistEntity VALUES (1, 7, 1);`)
+    INSERT INTO Playlist VALUES (6, 'Events', 0), (7, 'Requests', 6), (8, 'Requests', 0); INSERT INTO PlaylistEntity VALUES (1, 7, 1), (2, 8, 2);`)
   db.close()
   const data = gzipSync(fs.readFileSync(file))
   let time = 0, offline = false

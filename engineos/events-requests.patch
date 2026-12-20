@@ -1,0 +1,56 @@
+--- a/pkg/analyzer/cloud_import.go
++++ b/pkg/analyzer/cloud_import.go
+@@ -85,7 +85,19 @@
+ // The verified-analysis and metadata-only paths commit identical playlist links.
+ func (l *Library) finishImport(ctx context.Context, tx *sql.Tx, id int64, playlist string) (int64, error) {
+ 	var listID int64
+-	err := tx.QueryRowContext(ctx, "SELECT id FROM Playlist WHERE title=? AND parentListId=0", playlist).Scan(&listID)
++	var err error
++	if playlist == "Events/Requests" {
++		// Resolve both levels inside the import transaction. Never create a root fallback.
++		err = tx.QueryRowContext(ctx, `SELECT min(child.id) FROM Playlist child
++			JOIN Playlist parent ON parent.id=child.parentListId
++			WHERE parent.parentListId=0 AND parent.title='Events' AND child.title='Requests'
++			HAVING count(*)=1`).Scan(&listID)
++		if err != nil {
++			return 0, errors.New("library: expected one Events/Requests playlist")
++		}
++	} else {
++		err = tx.QueryRowContext(ctx, "SELECT id FROM Playlist WHERE title=? AND parentListId=0", playlist).Scan(&listID)
++	}
+ 	if errors.Is(err, sql.ErrNoRows) {
+ 		// Original BEFORE/AFTER INSERT triggers splice the new list at the tail.
+ 		rr, e := tx.ExecContext(ctx, `INSERT INTO Playlist(title,parentListId,isPersisted,nextListId,isExplicitlyExported,lastEditTime) VALUES(?,0,1,0,1,strftime('%s'))`, playlist)
+--- a/pkg/webui/drop.go
++++ b/pkg/webui/drop.go
+@@ -262,7 +262,11 @@
+ 	if playlist == "" {
+ 		playlist = dropDir
+ 	}
+-	if !plainName(playlist) {
++	folder := playlist
++	if playlist == "Events/Requests" {
++		folder = "Requests"
++	}
++	if !plainName(folder) {
+ 		w.Header().Set("Connection", "close")
+ 		fail(w, 400, errors.New("invalid playlist name"))
+ 		return
+@@ -278,7 +282,7 @@
+ 		fail(w, 400, errors.New("multipart upload required"))
+ 		return
+ 	}
+-	dir, err := dropFolder(d.Path, playlist)
++	dir, err := dropFolder(d.Path, folder)
+ 	if err != nil {
+ 		w.Header().Set("Connection", "close")
+ 		fail(w, 500, err)
+@@ -321,7 +325,7 @@
+ 			break
+ 		}
+ 		part.Close()
+-		res.Saved = append(res.Saved, filepath.ToSlash(filepath.Join(dropDir, playlist, final)))
++		res.Saved = append(res.Saved, filepath.ToSlash(filepath.Join(dropDir, folder, final)))
+ 		if s.jobs != nil {
+ 			if _, ok, _ := s.jobs.SubmitFile(filepath.Join(dir, final), playlist); ok {
+ 				res.Imported++

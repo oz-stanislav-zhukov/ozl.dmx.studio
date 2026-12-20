@@ -7,7 +7,7 @@ const path = require('node:path')
 const { gunzipSync } = require('node:zlib')
 
 const every = 15_000
-const playlist = 'NY27 Requests'
+const playlist = 'Requests'
 // The same name is typed with Cyrillic or Latin letters that look alike (МС and MC).
 const alike = { а: 'a', в: 'b', е: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x' }
 const fold = value => String(value ?? '').toLowerCase().replace(/ё/g, 'е').replace(/[авекмнорстух]/g, c => alike[c])
@@ -19,7 +19,8 @@ function readTracks(file) {
   try {
     return db.prepare(`SELECT t.id, t.artist, t.title, t.filename, t.length, t.isAnalyzed AS analyzed,
       EXISTS(SELECT 1 FROM PlaylistEntity e JOIN Playlist p ON p.id = e.listId
-        WHERE e.trackId = t.id AND p.title = ?) AS requested
+        JOIN Playlist parent ON parent.id = p.parentListId
+        WHERE e.trackId = t.id AND p.title = ? AND parent.title = 'Events' AND parent.parentListId = 0) AS requested
       FROM Track t WHERE t.path NOT LIKE 'streaming://%' ORDER BY t.id DESC`).all(playlist).map(row => ({
       id: row.id, artist: row.artist || '', title: row.title || row.filename || '', analyzed: !!row.analyzed,
       requested: !!row.requested, seconds: Number(row.length) || 0,

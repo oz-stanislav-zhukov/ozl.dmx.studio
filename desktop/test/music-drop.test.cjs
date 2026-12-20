@@ -6,7 +6,7 @@ const audio=Buffer.from('ID3test audio')
 const base=new URL('http://127.0.0.1:27880')
 function fixture({lost=false,missing=false,imported=1}={}) {
   const posts=[]
-  const record={playlist:'NY27 Requests',sessionId:'wifi-drop',id:'abc',state:'analyzing',progress:.65}
+  const record={playlist:'Events/Requests',sessionId:'wifi-drop',id:'abc',state:'analyzing',progress:.65}
   const drop=transfers({
     consoleURL:async()=>base,
     request:async(_,path)=>path==='drives'?[{name:'SD',kind:'sd',free:999999999}]:{jobs:[record]},
@@ -15,8 +15,9 @@ function fixture({lost=false,missing=false,imported=1}={}) {
       return {async fetch(url,options){
         const file=options.body.get('file')
         posts.push(url)
+        assert.equal(new URL(url).searchParams.get('playlist'),'Events/Requests')
         assert.equal(await file.text(),audio.toString())
-        const saved='Wi-Fi Drop/NY27 Requests/'+file.name
+        const saved='Wi-Fi Drop/Requests/'+file.name
         record.track={id:'drop:/media/usb/'+saved}
         if(lost) throw Error('timeout')
         return Response.json({saved:[saved],imported})
