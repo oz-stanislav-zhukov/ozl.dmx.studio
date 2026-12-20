@@ -16,6 +16,7 @@ const ru = {
     load: 'Загрузить версию {time}, {device}? Текущие настройки можно будет вернуть. Шоу ляжет в черновик.', undo: 'Вернуть настройки, которые были до загрузки?', cancel: 'Отмена',
   },
   ssh: { title: 'Пароль от SSH-ключа', text: 'Ключ от Numark загружен, но закрыт паролем. Введи его один раз на этом компе.', open: 'Открыть' },
+  share: { on: 'Отправка на сайт включена', off: 'Отправка на сайт выключена', hint: 'С этого компьютера на сайт идут деки, «Сейчас играет», история треков и отметка про свет. Выключи на второй Студии, чтобы они не спорили. Поиск треков из заказов работает всегда.' },
   menu: { accounts: 'Аккаунты', player: 'Играет', plays: '{name} играет', light: 'DMX', lights: '{name} управляет светом', lightHint: 'Кто управляет светом. Пока свет запущен, это видно на сайте. Повторный клик снимает галочку.', off: 'запись выключена', add: 'Добавить аккаунт', settings: 'Настройки аккаунта', logout: 'Выйти', hint: 'Треки и «Сейчас играет» идут в профиль того, кто отмечен' },
   devices: 'Устройства', here: 'это', drop: 'Отключить', changePassword: 'Сменить пароль', logout: 'Выйти', passwordChanged: 'Пароль сменён, остальные устройства отключены',
   arrived: {
@@ -45,6 +46,7 @@ const en: typeof ru = {
     load: 'Load the version of {time}, {device}? You can put the current settings back. The show goes to the draft.', undo: 'Put back the settings from before the load?', cancel: 'Cancel',
   },
   ssh: { title: 'SSH key password', text: 'The Numark key is loaded but locked with a password. Enter it once on this computer.', open: 'Unlock' },
+  share: { on: 'Sending to the site is on', off: 'Sending to the site is off', hint: 'This computer sends the decks, Now playing, the track history and the light mark to the site. Turn it off on a second Studio so they do not clash. Requested tracks are found either way.' },
   menu: { accounts: 'Accounts', player: 'Plays', plays: '{name} plays', light: 'DMX', lights: '{name} runs the light', lightHint: 'Who runs the light. The site shows it while the light is on. Click again to take the mark off.', off: 'recording is off', add: 'Add account', settings: 'Account settings', logout: 'Sign out', hint: 'Tracks and "Now playing" go to the profile of the marked DJ' },
   devices: 'Devices', here: 'this one', drop: 'Disconnect', changePassword: 'Change password', logout: 'Sign out', passwordChanged: 'Password changed, other devices are disconnected',
   arrived: {

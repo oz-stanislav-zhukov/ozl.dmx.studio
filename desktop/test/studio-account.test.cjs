@@ -140,6 +140,15 @@ test('two accounts live on one computer: switching loads nothing, the player is 
   assert.equal(await pc.call.lighting(), null, 'a second click takes the mark off')
   await pc.call('light', { login: 'friend' })
   await pc.call.sendLight('friend', true)
+  // The switch over the avatar silences this computer only, and stays here.
+  pc.call.playerChanged = () => { told++ }
+  assert.deepEqual([(await pc.call('state', {})).share, (await pc.call('share', { on: false })).share, told], [true, false, 2])
+  assert.deepEqual([await pc.call.recording(), await pc.call.lighting(), (await pc.call('state', {})).share], [null, null, false])
+  assert.equal((await pc.call('share', { on: 'no' })).ok, false)
+  const again = createStudioAccount({ store: createAccountStore(pc.profile, safeStorage), remote: async () => ({}), document: {}, ssh: {} })
+  assert.equal(await again.recording(), null, 'remembered on this computer')
+  await pc.call('share', { on: true })
+  assert.deepEqual([await pc.call.recording(), await pc.call.lighting()], ['friend', 'friend'])
   // Signing out touches one account only, and the player falls back.
   await pc.call('logout', {})
   assert.deepEqual([(await pc.call('state', {})).signedIn, await marks(), await pc.call.recording()], [false, [['oz', false, true]], 'oz'])

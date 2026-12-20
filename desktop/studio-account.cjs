@@ -35,6 +35,8 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   }
   const accounts = () => book.list.map(row => ({ login: row.login, nick: row.profile?.nick || row.login, avatar: row.profile?.avatar ?? '',
     record: row.record !== false, active: row.login === book.active, player: row.login === book.player, light: row.login === book.light }))
+  // Kept in the sealed file of this computer, never synced with the account.
+  const sharing = () => book.share !== false
   const current = async () => {
     await open()
     if (!session) throw fail('signed-out')
@@ -80,18 +82,18 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     const local = { signedIn: true, login, undo: await store.undo.info(login), sshLocked: await ssh.waiting(), base }
     const me = await callAs(row, 'GET', '/me')
     await keepProfile(me.profile)
-    return { ...local, ...me, accounts: accounts() }
+    return { ...local, ...me, accounts: accounts(), share: sharing() }
   }
   const loginName = value => word(value, 1, 64, 'invalid-login').trim().toLowerCase()
 
   const ops = {
     async state() {
       await open()
-      if (!session) return { signedIn: false, available: await store.available(), accounts: accounts() }
+      if (!session) return { signedIn: false, available: await store.available(), accounts: accounts(), share: sharing() }
       try { return await overview() } catch (error) {
         if (!session) return { signedIn: false, available: true, accounts: accounts() }
         const { login, base, profile } = session
-        return { signedIn: true, login, profile, devices: [], snapshots: [], accounts: accounts(),
+        return { signedIn: true, login, profile, devices: [], snapshots: [], accounts: accounts(), share: sharing(),
           undo: await store.undo.info(login), sshLocked: await ssh.waiting(), base, offline: error.code }
       }
     },
@@ -155,6 +157,13 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
       await save({ light: login === book.light ? null : login })
       return { accounts: accounts() }
     },
+    // This computer alone: with two Studios at once only one tells the site.
+    async share({ on }) {
+      await open()
+      if (typeof on !== 'boolean') throw fail('failed')
+      if (on !== sharing()) { await save({ share: on }); handle.playerChanged?.() }
+      return { share: sharing() }
+    },
     async upload({ force, ...input }) {
       await current()
       let next = await document.collect(input)
@@ -211,12 +220,12 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   // For the delivery of plays in the main process, never for the window.
   handle.recording = async () => {
     await open()
-    const row = find(book.player)
+    const row = sharing() ? find(book.player) : null
     return row && row.record !== false ? row.login : null
   }
   handle.lighting = async () => {
     await open()
-    return find(book.light)?.login ?? null
+    return sharing() ? find(book.light)?.login ?? null : null
   }
   const owner = async login => {
     await open()

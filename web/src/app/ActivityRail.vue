@@ -16,6 +16,19 @@
     </button>
     <span class="rail__spacer" />
     <button
+      v-if="account?.accounts?.length"
+      type="button"
+      class="rail__btn rail__share"
+      :aria-pressed="account.share !== false"
+      :aria-label="accountCopy.share[account.share !== false ? 'on' : 'off']"
+      v-tippy="{ content: `<b>${accountCopy.share[account.share !== false ? 'on' : 'off']}</b><br>${accountCopy.share.hint}`, allowHTML: true, theme: 'ozl ozl-rail', placement: 'right', maxWidth: 280 }"
+      v-ui-interaction
+      :disabled="sharing"
+      @click="toggleShare"
+    >
+      <UIIcon :name="account.share !== false ? 'cloud-arrow-up' : 'cloud-slash'" :size="16" />
+    </button>
+    <button
       v-if="hasAccounts"
       type="button"
       class="rail__btn"
@@ -53,7 +66,7 @@ import { lightLooksCopy } from '../i18n/lightLooks'
 import AccountMenu from '../components/account/AccountMenu.vue'
 import AccountAvatar from '../components/account/AccountAvatar.vue'
 import { useAccountStrings } from '../i18n/account'
-import { account, accountLabel, hasAccounts } from '../services/account/api'
+import { account, accountCall, accountLabel, hasAccounts } from '../services/account/api'
 import './activity-rail.scss'
 
 defineProps<{ active: string }>()
@@ -63,6 +76,16 @@ const { t, locale } = useI18n()
 const accountCopy = useAccountStrings()
 const manualCopy = useManualStrings()
 const accountMenu = ref<InstanceType<typeof AccountMenu>>()
+
+const sharing = ref(false)
+async function toggleShare() {
+  if (!account.value) return
+  sharing.value = true
+  try {
+    const { share } = await accountCall('share', { on: account.value.share === false })
+    if (account.value) account.value = { ...account.value, share }
+  } catch { /* stays as it was */ } finally { sharing.value = false }
+}
 
 function openAccount(event: MouseEvent) {
   if (account.value?.accounts?.length) void accountMenu.value?.toggle(event.currentTarget as HTMLElement)

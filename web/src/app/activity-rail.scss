@@ -15,3 +15,9 @@
 
   &:focus-visible { outline-offset: 1px; }
 }
+
+// Over the avatar: does this computer send to the site.
+.rail > .rail__share {
+  &[aria-pressed='true'] { color: var(--color-action-run); }
+  &[aria-pressed='false'] { color: var(--color-text-subtle); }
+}
