@@ -40,10 +40,8 @@
         <div v-if="drives.length">
           <UIIcon name="device-ssd" :size="14"/>
           <span>{{ copy.drive }}</span>
-          <select v-model="drive" :aria-label="copy.drive" @change="warning=''">
-            <option disabled value="">{{ copy.chooseDrive }}</option>
-            <option v-for="d in drives" :key="d">{{ d }}</option>
-          </select>
+          <UISelect v-model="drive" :aria-label="copy.drive"
+            :options="driveOptions" @update:model-value="warning=''" />
         </div>
         <div v-if="warning"><span>{{ warning }}</span>
           <button v-if="!drives.length" @click="login">{{ copy.signIn }}</button>
@@ -56,6 +54,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
+import UISelect from '../../shared/ui/UISelect.vue'
 import UIInput from '../../shared/ui/UIInput.vue'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIModal from '../../shared/ui/UIModal.vue'
@@ -67,6 +66,10 @@ const copy = useMusicCopy()
 const text = ref(props.query)
 const drives=ref<string[]>([])
 const drive=ref('')
+const driveOptions=computed(()=>[
+  ...(!drive.value ? [{value:'',label:copy.value.chooseDrive,disabled:true}] : []),
+  ...drives.value.map(name=>({label:name,value:name}))
+])
 const warning=ref('')
 async function refreshDrives(){
   const result=await music?.action('drives').catch(()=>[]) || []
@@ -144,11 +147,11 @@ onBeforeUnmount(()=>{seq++; for(const s of sources) void music?.action('cancel',
 <style scoped lang="scss">
 .versions {
   font-size:12px;
-  form,nav,footer div,.version,button { display:flex; align-items:center; gap:8px; }
-  form .ui-input-field, footer span { flex:1; }
+  form,nav,footer div,.version,nav > button, .version > button, footer div > button { display:flex; align-items:center; gap:8px; }
+  form .ui-input-field, footer span:not(.ui-select-field) { flex:1; }
   nav { margin-top:10px; gap:3px; border-bottom:1px solid var(--color-border-subtle); }
-  button { background:none; border:0; font:inherit; color:var(--color-text-secondary); padding:6px 8px; cursor:pointer; border-radius:5px; }
-  button:hover,.version:hover { background:var(--color-block); color:var(--color-text-strong); }
+  nav > button, .version > button, footer div > button { background:none; border:0; font:inherit; color:var(--color-text-secondary); padding:6px 8px; cursor:pointer; border-radius:5px; }
+  nav > button:hover, .version > button:hover, footer div > button:hover, .version:hover { background:var(--color-block); color:var(--color-text-strong); }
   nav button { padding:8px 10px; border-radius:0; border-bottom:2px solid transparent; }
   [aria-pressed=true] { border-color:var(--color-accent); color:var(--color-text-strong); }
   small,time,.track span,footer,.empty { color:var(--color-text-secondary); font-variant-numeric:tabular-nums; }
@@ -169,7 +172,7 @@ onBeforeUnmount(()=>{seq++; for(const s of sources) void music?.action('cancel',
   .done { color:#14cb7b; }
   .send svg { position:absolute; width:24px; stroke:currentColor; fill:none; stroke-width:2; transform:rotate(-90deg); }
   footer { margin-top:8px; }
-  select { border:1px solid var(--color-border-subtle); border-radius:5px; background:var(--color-editor-bg); color:inherit; padding:4px; font:inherit; }
+  footer :deep(.ui-select-field) { flex:0 1 180px; max-width:48%; }
   .uploading { color:#479aff; }
   .uploading svg,.queued svg,.downloading svg:has(circle[stroke-dasharray="0 100"]) {
     animation: turn 1s linear infinite;

@@ -1,7 +1,43 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {catalog,rank} = require('../music-catalog.cjs')
+const {catalog,rank,readRows,matchingRows} = require('../music-catalog.cjs')
+const {runInNewContext} = require('node:vm')
+
+test('VK keeps recording IDs and durations distinct and ignores a shared album URL', () => {
+  const row = (id, time, download) => ({
+    innerText: 'Levels\nAvicii\n' + time,
+    getClientRects: () => [1],
+    closest: selector => selector === '[data-audio-id]' && id
+      ? {getAttribute: () => id}
+      : null,
+    getAttribute: () => null,
+    querySelector(selector) {
+      if (selector === 'a[download]') return download ? {href:download} : null
+      if (selector.startsWith('.audio_row__title_inner')) return {textContent:'Levels'}
+      if (selector.startsWith('.audio_row__performers')) return {textContent:'Avicii'}
+      if (selector.includes('/audio')) return {href:'https://vk.ru/audio123_999'}
+      return null
+    }
+  })
+  const rows = [
+    row('-12_41','2:46'),
+    row('-12_42','3:00','https://example.test/official.mp3'),
+    row(null,'2:44','https://example.test/download.m3u8'),
+    row('-12_43','2:45')
+  ]
+  const doc = {querySelectorAll: () => rows, querySelector: () => null}
+  const {hits} = runInNewContext('(' + readRows.toString() + ')("vk")', {
+    document:doc,
+    location:{hostname:'vk.ru'}
+  })
+  assert.equal(JSON.stringify(Array.from(hits, h => [h.id,h.time,h.file])), JSON.stringify([
+    ['-12_41','2:46',null],['-12_42','3:00','https://example.test/official.mp3'],[null,'2:44','https://example.test/download.m3u8'],['-12_43','2:45',null]
+  ]))
+  const retained = matchingRows([...hits, {title:'Levels of Noise', artist:'Another Artist'}], 'Avicii Levels')
+  assert.deepEqual(retained.map(h => h.time), ['2:46','3:00','2:44','2:45'])
+  assert.deepEqual(matchingRows(retained, 'Different Search'), [])
+})
 
 test('exact matches first, keep versions and sources',()=>{
   const row={artist:'Артист',title:'Песня',source:'vk',time:'2:20'}

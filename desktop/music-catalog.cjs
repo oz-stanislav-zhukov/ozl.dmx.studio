@@ -10,14 +10,15 @@ function signedIn(provider) {
     : !!document.querySelector('[data-test="profile-button"], [data-test="user-profile"], [data-test="user-menu"], a[href="/settings/account"]')
 }
 // Never return media URLs or provider session data over IPC.
-function readRows(provider,selected,play) {
+function readRows(provider) {
   const vk = provider === 'vk'
   const rows = document.querySelectorAll(vk
     ? '.audio_row, [data-full-id][data-audio], [class*="AudioRow_root"], [data-testid="audio_row"]'
     : '[data-test="track-row"], [data-test="track-list-row"], [class*="trackRow_"], [role="row"]')
   const hits = []
-  const elements = []
   function identity(row) {
+    const record=row.closest('[data-audio-id]')?.getAttribute('data-audio-id')
+    if(record && /^-?\d+_\d+$/.test(record)) return record
     const nodes=[row,row.closest('[data-full-id],[data-audio]'),row.querySelector('[data-full-id],[data-audio]')]
     for(const node of nodes){
       if(!node) continue
@@ -28,7 +29,7 @@ function readRows(provider,selected,play) {
         if(Array.isArray(item) && /^-?\d+_\d+$/.test(item[1]+'_'+item[0])) return item[1]+'_'+item[0]
       } catch {}
     }
-    return row.querySelector('a[href*="/audio"]')?.href.match(/\/audio(-?\d+_\d+)(?:[/?#]|$)/)?.[1]
+    // Album and playlist links do not identify a recording.
   }
   for (const row of rows) {
     if (!row.getClientRects().length) continue
@@ -40,18 +41,10 @@ function readRows(provider,selected,play) {
     if (!title || !artist) continue
     const time = row.innerText.match(/\d{1,3}:\d{2}(?!\d)/)?.[0] || ''
     const version = vk && label('.audio_row__title .audio_row__subtitle,.audio_row__version')
-    let id = vk ? identity(row) : row.querySelector('a[href*="/track/"]')?.href.match(/\/track\/(\d+)/)?.[1]
-    let file=row.querySelector('a[download]')?.href
-    if(vk && !file) {
-      try {
-        const item=JSON.parse(row.getAttribute('data-audio'))
-        if(Array.isArray(item)) {
-          id ||= item[1]+'_'+item[0]
-          if(item[1]+'_'+item[0]===id) file=item[2]
-        }
-      } catch { /* metadata-only result */ }
-    }
-    elements.push(row)
+    const id = vk ? identity(row) : row.querySelector('a[href*="/track/"]')?.href.match(/\/track\/(\d+)/)?.[1]
+    const download = row.querySelector('a[download]')?.href
+    const mediaType = vk ? /\.(?:mp3|flac|wav|m3u8)(?:[?#]|$)/i : /\.(?:mp3|flac|wav)(?:[?#]|$)/i
+    const file = download && /^https:\/\//i.test(download) && mediaType.test(download) ? download : undefined
     hits.push({file,title:version && !title.includes(version) ? title+' '+version : title, artist, time, id})
     if (hits.length >= 40) break
   }
@@ -65,7 +58,6 @@ function readRows(provider,selected,play) {
         const lines=row.innerText.split('\n').map(v=>v.trim()).filter(v=>v && !/^\d+$/.test(v))
         if (lines.length<3) continue
         if (lines.length===3 && lines[2]===el.textContent.trim()) {
-          elements.push(row)
           hits.push({title:lines[0].slice(0,240),artist:lines[1].slice(0,240),time:lines[2],
             id:vk?identity(row):undefined})
         }
@@ -74,62 +66,8 @@ function readRows(provider,selected,play) {
       if (hits.length>=40) break
     }
   }
-  if(selected){
-    const matches=hits.map((hit,i)=>({hit,row:elements[i]})).filter(({hit})=>
-      selected.link ? hit.id===selected.link : selected.time && hit.time===selected.time &&
-        hit.artist===selected.artist && hit.title===selected.title)
-    if(!matches.length) return null
-    if(matches.length!==1) return {error:'ambiguous'}
-    const {row,hit}=matches[0]
-    return play(row,hit)
-  }
   return {hits, login: !!document.querySelector('input[type=password],input[type=tel],#index_login,.VkIdForm') ||
     /^(login|id)\./.test(location.hostname)}
-}
-
-// Let VK start the selected record in a muted, isolated view. Only use
-// ordinary media URLs reported for this exact record, never a similar title.
-async function selectedMedia(row,hit) {
-  const player=window.getAudioPlayer?.()
-  const clean=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase()
-  const text=value=>{
-    const el=document.createElement('textarea')
-    el.innerHTML=String(value||'').replace(/</g,'&lt;')
-    return clean(el.value)
-  }
-  const expected=hit.time?hit.time.split(':').reduce((a,b)=>a*60+Number(b),0):0
-  const matches=(title,artist,duration)=>expected && Math.abs(Number(duration)-expected)<1 &&
-    text(title)===clean(hit.title) && text(artist)===clean(hit.artist)
-  const media=s=>typeof s==='string' && /^https:.*\.(?:m3u8|mp3|flac|wav)(?:\?|$)/i.test(s)
-  if(media(hit.file)) return hit.file
-  const root=row.closest('.audio_row,[data-full-id],[data-audio],[role="listitem"]')||row
-  let button
-  for(let n=0,el=root;n<4 && el;n++,el=el.parentElement) {
-    if((el.innerText.match(/\d{1,3}:\d{2}/g)||[]).length>1) break
-    button=el.querySelector('._audio_row__play_btn,.audio_row__play_btn,button[aria-label*="Воспроизвести"],[aria-label*="Играть"],[aria-label*="Play"],[data-testid*="play"],[class*="playButton"]')
-    if(button) break
-  }
-  performance.clearResourceTimings()
-  const target=button||root
-  target.click()
-  for(let step=0;step<36;step++) {
-    await new Promise(r=>setTimeout(r,200))
-    const item=player?.getCurrentAudio?.()
-    const audio=[...document.querySelectorAll('audio')].find(a=>!a.paused)
-    const meta=navigator.mediaSession?.metadata
-    if(Array.isArray(item)) {
-      if(hit.id ? item[1]+'_'+item[0]!==hit.id : !matches(item[3],item[4],item[5])) {
-        if(step>=15) return {error:'ambiguous'}
-        continue
-      }
-      if(media(item[2])) return item[2]
-    } else if(!matches(meta?.title,meta?.artist,audio?.duration || document.querySelector('video')?.duration)) continue
-    if(media(audio?.currentSrc)) return audio.currentSrc
-    if(step<4) continue
-    const urls=[...new Set(performance.getEntriesByType('resource').map(r=>r.name).filter(media))]
-    if(urls.length===1) return urls[0]
-  }
-  return {error:'stream'}
 }
 
 const norm = v => String(v).toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
@@ -145,6 +83,12 @@ function rank(rows,q) {
     return [{...row,score:score+(label===norm(q)?2:0)}]
   }).sort((a,b)=>b.score-a.score).slice(0,40)
 }
+function matchingRows(rows, query) {
+  const words = norm(query).split(' ').filter(Boolean)
+  return rows.filter(row => typeof row.artist === 'string' && typeof row.title === 'string' &&
+    words.length > 0 && words.every(word => norm(row.artist + ' ' + row.title).includes(word)))
+}
+
 function catalog({parent,session,WebContentsView,profile,allowed,destination,getBridgeInfo,openLink}) {
   const drops = require('./music-drop.cjs').transfers({session,parent,consoleURL,request})
   const current = new Map(), tickets = new Map(), pending = new Map()
@@ -152,21 +96,97 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
     current.get(id)?.abort()
     current.delete(id)
   }
+  // Scope every observed manifest to the isolated player that started it.
+  const observers=new Map()
+  const watched=new WeakSet()
+  function observe(s,wc) {
+    if(!watched.has(s)){
+      s.webRequest.onHeadersReceived({urls:[
+        'https://*.okcdn.ru/*','https://*.vkuseraudio.ru/*','https://*.vkuseraudio.net/*',
+        'https://*.vkuseraudio.com/*'
+      ]},(event,cb)=>{
+        cb({cancel:false})
+        const seen=observers.get(event.webContentsId)
+        if(!seen || ![200,206].includes(event.statusCode)) return
+        const type=Object.entries(event.responseHeaders||{}).find(([k])=>k.toLowerCase()==='content-type')?.[1]?.[0]
+        const u=new URL(event.url)
+        const dash=u.hostname.endsWith('.okcdn.ru') && /^application\/dash\+xml\b/i.test(type)
+        const mp3=event.resourceType==='media' && /\.mp3$/i.test(u.pathname) && /^audio\/mpeg\b/i.test(type)
+        if(dash || mp3){
+          seen.delete(event.url)
+          seen.set(event.url,dash?{dash:event.url}:{mp3:event.url})
+          if(seen.size>8) seen.delete(seen.keys().next().value)
+        }
+      })
+      watched.add(s)
+    }
+    observers.set(wc.id,new Map())
+  }
+  async function playback(wc,record,signal) {
+    if(!/^-?\d+_\d+$/.test(record.link)) return {error:'ambiguous'}
+    const state=(key,start)=>{
+      const row=document.querySelector('[data-audio-id="'+key+'"]')
+      if(!row) return false
+      const buttons=Array.from(row.querySelectorAll('[aria-label]'))
+      const pause=buttons.find(b=>/пауз|pause/i.test(b.getAttribute('aria-label')))
+      if(pause) {
+        if(start==='stop') pause.click()
+        return true
+      }
+      if(start==='stop') return false
+      if(start) buttons.find(b=>/начать прослушивание|воспроизвести|play/i.test(b.getAttribute('aria-label')))?.click()
+      return false
+    }
+    const list=observers.get(wc.id)
+    const prior=[...list.values()]
+    list.clear()
+    const check=action=>wc.executeJavaScript('('+state.toString()+')('+JSON.stringify(record.link)+','+JSON.stringify(action)+')',true)
+    try {
+      for(let n=0;n<65 && !signal.aborted;n++){
+        const playing=await check(n===0)
+        if(playing && n>=8 && list.size){
+          // The first request may belong to the previously playing track.
+          // Prefer the latest request and verify its length before import.
+          if(n>=18 || [...list.values()].some(v=>v.mp3)) return [...list.values()].at(-1)
+        }
+        if(playing && n>=35 && !list.size && prior.length===1) return prior[0]
+        await new Promise(r=>setTimeout(r,200))
+      }
+      return {error:'stream'}
+    } finally {
+      if(!wc.isDestroyed()) await check('stop').catch(()=>{})
+    }
+  }
   async function web(id,q,signal,selected) {
-    const view = new WebContentsView({webPreferences:{session:profile(id),backgroundThrottling:false,sandbox:true,contextIsolation:true,nodeIntegration:false}})
+    const WindowType = id==='vk' ? require('electron').BrowserWindow : WebContentsView
+    const view = new WindowType({show:false,webPreferences:{session:profile(id),backgroundThrottling:false,sandbox:true,contextIsolation:true,nodeIntegration:false}})
     view.setBounds({x:0,y:0,width:1120,height:780})
     const wc = view.webContents
     wc.setWindowOpenHandler(()=>({action:'deny'}))
     wc.setAudioMuted(true)
-    const dispose = () => { if (!wc.isDestroyed()) wc.close({waitForBeforeUnload:false}) }
+    if(id==='vk') observe(wc.session,wc)
+    const viewID=wc.id
+    const dispose = () => {
+      observers.delete(viewID)
+      if (!wc.isDestroyed()) {
+        if(id==='vk') view.destroy()
+        else wc.close({waitForBeforeUnload:false})
+      }
+    }
     signal.addEventListener('abort',dispose,{once:true})
+    let retained=false
     let status = 0
     wc.on('did-navigate',(_,url,code)=>{status=code})
     try {
-      await wc.loadURL(id==='vk'?'https://vk.ru/music':'https://tidal.com/')
+      const load=url=>new Promise((resolve,reject)=>{
+        wc.once('dom-ready',resolve)
+        wc.once('destroyed',()=>reject(Error('closed')))
+        wc.loadURL(url).catch(reject)
+      })
+      await load(id==='vk'?'https://vk.ru/music':'https://tidal.com/')
       if(status>=400) return {error:'login'}
       let ok=false
-      for(let i=0;i<10 && !signal.aborted;i++) {
+      for(let i=0;i<50 && !signal.aborted;i++) {
         if(!allowed(id,wc.getURL())) break
         ok=await wc.executeJavaScript('('+signedIn.toString()+')("'+id+'")')
         if(ok) break
@@ -174,29 +194,55 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
       }
       if(!ok) return {error:'login'}
       if(!q) return {ready:true}
+      const submit=async()=>wc.executeJavaScript('('+((value)=>{
+        const input=document.querySelector('input[placeholder="Поиск музыки"],input[placeholder="Search music"]')
+        if(!input) return false
+        input.focus()
+        const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set
+        set.call(input,'')
+        input.dispatchEvent(new Event('input',{bubbles:true}))
+        set.call(input,value)
+        input.dispatchEvent(new Event('input',{bubbles:true}))
+        return true
+      }).toString()+')('+JSON.stringify(q)+')',true)
       await wc.loadURL(destination(id,q))
+      let submitted=false
       if (status >= 400) return {error:'HTTP '+status}
-      for (let i=0;i<24;i++) {
+      for (let i=0;i<55;i++) {
         if (signal.aborted || !allowed(id,wc.getURL())) break
-        if(selected){
-          const result=await wc.executeJavaScript('('+readRows.toString()+')("vk",'+JSON.stringify(selected)+',('+selectedMedia.toString()+'))',true)
-          if(result!==null) return result
-          await new Promise(r=>setTimeout(r,350))
-          continue
-        }
         const {hits,login} = await wc.executeJavaScript('('+readRows.toString()+')("'+id+'")')
-        if (hits.length) {
-          const rows = hits.filter(h=>typeof h.artist==='string' && typeof h.title==='string').map(h=>drops.register({
+        const matches = matchingRows(hits, q)
+        if(id==='vk' && !matches.length && i>=6 && !submitted && i%3===0) submitted=await submit()
+        if(selected) {
+          if(matches.some(h=>h.id===selected.link && h.time===selected.time))
+            return await playback(wc,selected,signal)
+        } else if (matches.length) {
+          // A second VK page can restore a different track before the
+          // requested search completes. Keep this exact result view briefly.
+          let busy=false
+          const lookup=async row=>{
+            if(wc.isDestroyed() || busy) return web('vk',q,AbortSignal.timeout(40000),row)
+            busy=true
+            try { return await playback(wc,row,signal) }
+            finally { busy=false }
+          }
+          if(id==='vk' && !signal.aborted){
+            retained=true
+            const release=setTimeout(dispose,120000)
+            release.unref()
+            wc.once('destroyed',()=>clearTimeout(release))
+          }
+          const rows = matches.map(h=>drops.register({
             title:h.title.slice(0,240),artist:h.artist.slice(0,240),time:String(h.time).slice(0,7),source:id,
             link:typeof h.id==='string' && (id==='vk'?/^-?\d+_\d+$/:/^\d+$/).test(h.id) ? h.id : ''
-          },h.file,record=>web('vk',q,AbortSignal.timeout(25000),record)))
+          },h.file,id==='vk' && /^-?\d+_\d+$/.test(h.id) ? lookup : undefined))
           return {rows:rank(rows,q)}
         }
         if (login) return {error:'login'}
         await new Promise(r=>setTimeout(r,350))
       }
-      return {error:selected?'stream':'empty'}
-    } finally { dispose() }
+      return {error:selected?'ambiguous':'empty'}
+    } finally { if(!retained) dispose() }
   }
   async function consoleURL() {
     const url = (await getBridgeInfo()).consoleURL
@@ -301,11 +347,11 @@ function catalog({parent,session,WebContentsView,profile,allowed,destination,get
       else if(op!=='search'||typeof q!=='string'||!q.trim()||q.length>256) throw Error('query')
       const c=new AbortController()
       current.set(id,c)
-      const timer=setTimeout(()=>c.abort(),25000)
+      const timer=setTimeout(()=>c.abort(),45000)
       try { return await (id==='engine'?deck(q,c.signal):web(id,q,c.signal)) }
       catch(e) { return {error:/^(login|HTTP \d+)$/.test(e.message)?e.message:'failed'} }
-      finally { clearTimeout(timer); if(current.get(id)===c) current.delete(id) }
+      finally { clearTimeout(timer); if(id!=='vk' && current.get(id)===c) current.delete(id) }
     }
   }
 }
-module.exports={catalog,readRows,rank}
+module.exports={catalog,readRows,rank,matchingRows}

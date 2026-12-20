@@ -67,14 +67,14 @@ function ffmpegPath(platform=process.platform,resources=process.resourcesPath) {
   if(!file) throw Error('ffmpeg')
   return file
 }
-// Only a local MPEG transport stream can enter the decoder. It never gets a
+// Only local transport stream or MP4 bytes can enter the decoder. It never gets a
 // provider URL, manifest, authorization header or network access.
-function convert(data,expected) {
-  if(data[0]!==0x47 || data[188]!==0x47) throw Error('format')
+function convert(data,expected,container='mpegts') {
+  if(container==='mpegts' && (data[0]!==0x47 || data[188]!==0x47)) throw Error('format')
   const exe=ffmpegPath()
   return new Promise((resolve,reject)=>{
     const child=spawn(exe,['-hide_banner','-loglevel','error','-xerror','-nostdin','-protocol_whitelist','pipe',
-      '-f','mpegts','-i','pipe:0','-map','0:a:0','-map_metadata','-1','-vn','-ac','2','-ar','44100',
+      '-f',container,'-i','pipe:0','-map','0:a:0','-map_metadata','-1','-vn','-ac','2','-ar','44100',
       '-c:a','libmp3lame','-b:a','320k','-id3v2_version','0','-write_xing','0','-f','mp3','pipe:1'],
       {windowsHide:true,timeout:90000,stdio:['pipe','pipe','ignore']})
     const chunks=[]
@@ -125,4 +125,80 @@ async function collect(url,time,progress,fetcher=fetch) {
     return output
   } finally { clearTimeout(timer);abort.abort() }
 }
-module.exports={manifest,parse,collect,ffmpegPath}
+function cdn(raw) {
+  const u=new URL(raw)
+  if(u.protocol!=='https:' || u.port || u.username || u.password || !u.hostname.endsWith('.okcdn.ru'))
+    throw Error('host')
+  return u.href
+}
+
+// Only the static, single-period VK audio profile with a complete BaseURL.
+// Reject encrypted, segmented-template and external XML constructs.
+function dashSource(xml,time,base) {
+  if(/ContentProtection|pssh|default_KID|<!DOCTYPE|<!ENTITY/i.test(xml)) throw Error('protected')
+  if(!/<MPD\b[^>]*type="static"/.test(xml) || (xml.match(/<Period\b/g)||[]).length!==1 ||
+    /<Segment(?:Template|List)\b/.test(xml)) throw Error('playlist')
+  const seconds=Number(xml.match(/mediaPresentationDuration="PT([\d.]+)S"/)?.[1])
+  const expected=/^\d+:[0-5]\d$/.test(time)?time.split(':').reduce((a,b)=>60*a+Number(b),0):0
+  if(!expected || !seconds || Math.abs(seconds-expected)>1 || seconds*40000>limit) throw Error('incomplete')
+  const tracks=[]
+  for(const [,attrs,body] of xml.matchAll(/<Representation\b([^>]*)>([\s\S]*?)<\/Representation>/g)) {
+    if(!/mimeType="audio\/mp4"/.test(attrs)) continue
+    const raw=body.match(/<BaseURL>([^<]+)<\/BaseURL>/)?.[1]
+    const size=Number(body.match(/schemeIdUri="urn:vk-video:dash:size-bytes"\s+value="(\d+)"/)?.[1])
+    if(!raw || !size || size>limit) continue
+    const url=cdn(new URL(raw.trim().replace(/&amp;/g,'&'),base).href)
+    tracks.push({url,size,seconds,rate:Number(attrs.match(/bandwidth="(\d+)"/)?.[1]||0)})
+  }
+  if(!tracks.length) throw Error('playlist')
+  return tracks.sort((a,b)=>b.rate-a.rate)[0]
+}
+async function dash(raw,time,progress,fetcher=fetch) {
+  const signal=AbortSignal.timeout(90000)
+  async function get(url,max,report) {
+    const res=await fetcher(cdn(url),{signal,redirect:'error'})
+    if(!res.ok || !res.body) throw Error('download')
+    let size=0
+    const parts=[]
+    for await(const chunk of res.body){
+      size+=chunk.length
+      if(size>max) throw Error('size')
+      parts.push(chunk)
+      if(report) progress(.9*size/max)
+    }
+    return Buffer.concat(parts)
+  }
+  const xml=await get(raw,256*1024,false)
+  const track=dashSource(xml.toString('utf8'),time,raw)
+  const data=await get(track.url,track.size,true)
+  if(data.length!==track.size || data.toString('ascii',4,8)!=='ftyp') throw Error('incomplete')
+  const header=data.subarray(0,Math.max(0,data.indexOf('mdat')))
+  if(['pssh','tenc','sinf','enca'].some(tag=>header.includes(tag))) throw Error('protected')
+  const result=await convert(data,track.seconds,'mov')
+  progress(1)
+  return result
+}
+// Count actual audio samples while keeping the original MP3 untouched.
+async function verifyMP3(data,time) {
+  const expected=/^\d+:[0-5]\d$/.test(time)?time.split(':').reduce((a,b)=>60*a+Number(b),0):0
+  if(!expected) throw Error('incomplete')
+  const exe=ffmpegPath()
+  await new Promise((resolve,reject)=>{
+    const child=spawn(exe,['-nostdin','-loglevel','error','-protocol_whitelist','pipe','-f','mp3','-i','pipe:0',
+      '-map','0:a:0','-ac','1','-ar','8000','-f','s16le','pipe:1'],
+      {windowsHide:true,timeout:60000,stdio:['pipe','pipe','ignore']})
+    let count=0
+    child.stdout.on('data',chunk=>{
+      count+=chunk.length
+      if(count>16000*(expected+1)) child.kill()
+    })
+    child.stdin.on('error',()=>child.kill())
+    child.once('error',reject)
+    child.once('close',code=>{
+      if(code!==0 || Math.abs(count/16000-expected)>1) reject(Error('incomplete'))
+      else resolve()
+    })
+    child.stdin.end(data)
+  })
+}
+module.exports={manifest,parse,collect,ffmpegPath,dash,dashSource,verifyMP3}

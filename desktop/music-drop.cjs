@@ -1,6 +1,6 @@
 'use strict'
 const { randomUUID } = require('node:crypto')
-const {manifest,collect}=require('./music-hls.cjs')
+const {manifest,collect,dash,verifyMP3}=require('./music-hls.cjs')
 const maxSize=128*1024*1024
 const playlist='NY27 Requests'
 
@@ -72,18 +72,21 @@ function transfers({session,consoleURL,request,load=download}) {
     let data
     e.status={state:'downloading',progress:0}
     try {
-      let url=e.link
+      let url=e.link, verify=false
       if(!url && e.lookup){
         const raw=await e.lookup(e.row)
         if(raw?.error) throw Error(raw.error)
-        url=direct(raw,'vk') || manifest(raw)
+        if(raw?.dash) data=await dash(raw.dash,e.row.time,p=>{e.status.progress=p})
+        else if(raw?.mp3){url=direct(raw.mp3,'vk');verify=true}
+        else url=direct(raw,'vk') || manifest(raw)
       }
-      if(!url) throw Error('stream')
+      if(!url && !data) throw Error('stream')
       const progress=p=>{e.status.progress=p}
-      data=manifest(url) && e.row.source==='vk'
+      if(!data) data=manifest(url) && e.row.source==='vk'
         ?await collect(url,e.row.time,progress)
         :await load(url,progress)
       format(data)
+      if(verify) await verifyMP3(data,e.row.time)
     } catch(err) {
       if(e.lookup) e.link=''
       if(['login','ambiguous','ffmpeg','protected','stream','format','incomplete','playlist','host','size'].includes(err.message))
