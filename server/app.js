@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { createAccounts } from './accounts.js'
+import { createCovers } from './covers.js'
 import { openDB } from './db.js'
 import { createLimits, remote } from './limits.js'
 import { createLive } from './live.js'
@@ -32,7 +33,7 @@ export function createApp({ directory, now = Date.now }) {
   const db = openDB(directory)
   const accounts = createAccounts(db, now), snapshots = createSnapshots(db, now)
   const take = createLimits(now), parts = createParts(now)
-  const plays = createPlays(db, now)
+  const plays = createPlays(db, now), covers = createCovers(db, now)
   const handle = db.prepare('SELECT id FROM accounts WHERE handle = ?')
   const byName = name => handle.get(name.toLowerCase())?.id
   const live = createLive(now, byName), panel = createPanel(now, byName), people = createPeople(db, plays, live)
@@ -71,6 +72,11 @@ export function createApp({ directory, now = Date.now }) {
       return panel.put(session, body)
     },
     'POST /panel/asset': (session, body) => { take('asset:' + session.account, 600, HOUR); return panel.asset(session, body) },
+    'POST /covers': (session, body) => {
+      take('cover:' + session.account, 900, HOUR)
+      if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
+      return covers.put(body)
+    },
     'GET /plays': (session, before) => plays.list(session.account, before),
     'GET /activity': session => ({ stats: plays.stats(session.account), ...plays.list(session.account) }),
     'POST /snapshots': (session, body) => { take('put:' + session.account, 60, HOUR); return snapshots.put(session, body) },
@@ -87,6 +93,17 @@ export function createApp({ directory, now = Date.now }) {
       const who = (new URLSearchParams(query).get('who') ?? '').toLowerCase().split(',')
       if (who.length > 8 || who.some(name => !/^[a-z0-9_.-]{2,32}$/.test(name))) throw new Refusal(400, 'invalid-handle')
       return void live.openSeveral(who, res)
+    }
+    if (key === 'GET /covers') {
+      take('covers:' + remote(req), 240, MINUTE)
+      return covers.list((new URLSearchParams(query).get('ids') ?? '').split(','))
+    }
+    const cover = /^\/covers\/([0-9a-f]{24})\.jpg$/.exec(route)
+    if (cover && req.method === 'GET') {
+      take('cover-image:' + remote(req), 1200, MINUTE)
+      const data = covers.image(cover[1])
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': data.length, 'Cache-Control': 'public, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff' })
+      return void res.end(data)
     }
     const page = /^\/people\/([a-z0-9_.-]{2,32})(\/plays|\/live|\/panel(?:\/([12]\/[A-Za-z0-9_-]{1,64}\/(?:artwork|waveform|detail)))?)?$/i.exec(route)
     if (page && req.method === 'GET') {

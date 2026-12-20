@@ -236,6 +236,7 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   }
   handle.sendLight = async (login, on) => { await callAs(await owner(login), 'POST', '/light', { on }) }
   handle.sendPanel = async (login, body, asset = false) => callAs(await owner(login), 'POST', asset ? '/panel/asset' : '/panel', body)
+  handle.sendCover = async (login, body) => callAs(await owner(login), 'POST', '/covers', body)
   return handle
 }
 

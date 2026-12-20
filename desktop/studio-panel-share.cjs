@@ -37,6 +37,7 @@ function panelFrame(status, ageMs = 0) {
 
 function createPanelShare({ origin, account, shrink, request = fetch }) {
   const progress = new Map() // deck/generation -> { phase, percent }
+  const covered = new Map() // what the histories on the site already know
   let timer, stopped = false, failed = 0, watching = 0, sending
   const get = async (path, ms = 4500) => {
     const reply = await request(origin + path, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(ms) })
@@ -68,6 +69,24 @@ function createPanelShare({ origin, account, shrink, request = fetch }) {
     } else data = await reply.json()
     await account.sendPanel(login, { deck: Number(deck), generation: gen, kind, data }, true)
   }
+  // The site's histories show the cover and the key of a played track.
+  async function cover(login, row) {
+    const body = { title: row.title, artist: row.artist || '', key: row.key || '' }
+    const answer = await account.sendCover(login, body)
+    if (!answer?.need || row.artwork !== true) return
+    const image = shrink(Buffer.from(await (await get(media + row.deck + '/' + row.generation + '/artwork', 20_000)).arrayBuffer()))
+    if (image) await account.sendCover(login, { ...body, src: 'data:image/jpeg;base64,' + image.toString('base64') })
+  }
+  function covers(login, frame) {
+    const playing = new Set(frame.decks.filter(row => row.playing === true).map(row => row.deck))
+    for (const row of frame.deckPresentationV1.decks) {
+      const id = JSON.stringify([row.title, row.artist, row.key, row.artwork === true])
+      if (sending || !row.title || !playing.has(row.deck) || (covered.get(id) ?? 0) > Date.now()) continue
+      covered.set(id, Infinity)
+      if (covered.size > 500) covered.delete(covered.keys().next().value)
+      sending = cover(login, row).catch(() => { covered.set(id, Date.now() + 30_000) }).finally(() => { sending = undefined })
+    }
+  }
   async function step() {
     const login = await account.recording()
     if (!login) { watching = 0; return }
@@ -85,6 +104,7 @@ function createPanelShare({ origin, account, shrink, request = fetch }) {
     const answer = await account.sendPanel(login, { frame })
     watching = answer?.watching || 0
     const id = answer?.need?.find(one => /^[12]\/[A-Za-z0-9_-]{1,64}\/(?:artwork|waveform|detail)$/.test(one))
+    if (!id && account.sendCover) covers(login, frame)
     if (id && !sending) sending = deliver(login, id).catch(() => new Promise(done => setTimeout(done, 2000))).finally(() => { sending = undefined })
   }
   const run = () => step().then(() => { failed = 0 }, () => { failed++ })

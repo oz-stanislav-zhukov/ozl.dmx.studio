@@ -35,3 +35,16 @@ test('analysis and pictures go out only while somebody watches', async () => {
   assert.deepEqual(sent.findLast(row => !row.asset).body.frame.progress, { 1: { phase: 'download', percent: 42 } })
   assert.deepEqual(sent.find(row => row.asset).body, { deck: 1, generation: 'aa', kind: 'waveform', data: { version: 1 } })
 })
+
+test('a played track leaves its key and cover for the histories once', async () => {
+  const sent = [], asked = []
+  const share = createPanelShare({ origin: 'http://pc', shrink: () => Buffer.from('jpg'),
+    request: async url => { asked.push(url.slice(9)); return Response.json(status) },
+    account: { recording: async () => 'me', sendPanel: async () => ({ watching: 0, need: [] }),
+      sendCover: async (_, body) => { sent.push(body); return { need: !body.src } } } })
+  for (let i = 0; i < 3; i++) { await share.run(); await new Promise(done => setTimeout(done, 10)) }
+  assert.equal(sent.length, 2)
+  assert.deepEqual(sent[0], { title: 'Artist - Track.mp3', artist: 'One/Two', key: '' })
+  assert.match(sent[1].src, /^data:image\/jpeg;base64,/)
+  assert.deepEqual(asked.filter(path => path.endsWith('/artwork')).length, 1)
+})

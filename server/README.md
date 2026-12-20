@@ -9,6 +9,9 @@ computer (AES-256-GCM; the key is wrapped by a scrypt key from the password and
 by a recovery code). The server stores ciphertext, a login proof, the profile
 (login, nickname, name, avatar) and device names.
 
+Covers and keys of played tracks live in `covers` (by title and artist); the key only
+colours the drawn cover on the site.
+
 The account also keeps a play history in plain form: title, artist, start and
 how long a track really played (30 seconds or more), grouped into sets.
 `GET /people/:nickname` shows it with the nickname, name and avatar, but only

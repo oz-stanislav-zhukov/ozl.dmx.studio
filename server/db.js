@@ -41,6 +41,9 @@ export function openDB(directory) {
       started INTEGER NOT NULL, ended INTEGER NOT NULL, played INTEGER NOT NULL, offset INTEGER NOT NULL,
       PRIMARY KEY (account, id)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS covers (
+      id TEXT PRIMARY KEY, key TEXT NOT NULL, image BLOB, updated INTEGER NOT NULL
+    ) STRICT;
   `)
   // Columns added after the first release. handle is the nickname of an open page.
   const columns = new Set(db.prepare('PRAGMA table_info(accounts)').all().map(row => row.name))
