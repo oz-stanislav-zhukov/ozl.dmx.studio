@@ -4,6 +4,8 @@ import type { Ny27OrderCode } from './ny27OrdersApi'
 
 const ru = {
   auto: 'Искать самому',
+  arrivedOne: 'Новый заказ',
+  arrivedMany: 'Новых заказов: {n}',
   autoHint: 'Studio ищет треки по очереди заявок, начиная с ближайшей. Сначала смотрит на Numark, потом в сервисах',
   load: 'Сразу заливать',
   loadHint: 'Найденный трек сам загрузится на Numark в плейлист Events → Requests',
@@ -82,6 +84,8 @@ const ru = {
 
 const en: typeof ru = {
   auto: 'Find by itself',
+  arrivedOne: 'New request',
+  arrivedMany: 'New requests: {n}',
   autoHint: 'Studio looks for tracks in queue order, the next one first. It checks the Numark, then the services',
   load: 'Load right away',
   loadHint: 'A found track goes to the Numark by itself, into the Events → Requests playlist',

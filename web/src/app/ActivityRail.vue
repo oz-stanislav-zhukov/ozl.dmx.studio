@@ -13,6 +13,7 @@
       @click="$emit('select', item.id)"
     >
       <UIIcon :name="item.icon" :size="16" />
+      <span v-if="item.id === 'ny27' && unseenOrders" class="rail__badge" aria-hidden="true">{{ unseenOrders > 99 ? '99+' : unseenOrders }}</span>
     </button>
     <span class="rail__spacer" />
     <button
@@ -62,6 +63,7 @@ import { useI18n } from 'vue-i18n'
 import UIIcon from '../shared/ui/UIIcon.vue'
 import { useManualStrings } from '../i18n/manualFixtures'
 import { ny27Copy, ny27Icon } from '../components/ny27/ny27'
+import { unseenOrders } from '../components/ny27/ordersWatch'
 import { lightLooksCopy } from '../i18n/lightLooks'
 import AccountMenu from '../components/account/AccountMenu.vue'
 import AccountAvatar from '../components/account/AccountAvatar.vue'
@@ -101,6 +103,6 @@ const items = computed(() => [
   { id: 'looks', label: lightLooksCopy(locale.value).title, icon: 'stars' },
   { id: 'monitor', label: t('panels.monitor'), icon: 'display' },
   { id: 'manualfixtures', label: manualCopy.value.title, icon: 'hand-index-thumb' },
-  { id: 'ny27', label: ny27Copy(locale.value).title, icon: ny27Icon },
+  { id: 'ny27', label: ny27Copy(locale.value).title + (unseenOrders.value ? ' · ' + unseenOrders.value : ''), icon: ny27Icon },
 ])
 </script>

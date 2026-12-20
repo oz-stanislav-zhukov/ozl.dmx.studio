@@ -79,6 +79,8 @@ import ManualFixturesPanel from './components/fixtures/ManualFixturesPanel.vue'
 import LightLooksPanel from './components/looks/LightLooksPanel.vue'
 import MonitorPanel from './components/monitor/MonitorPanel.vue'
 import Ny27Panel from './components/ny27/Ny27Panel.vue'
+import { lookingAtOrders, watchOrders } from './components/ny27/ordersWatch'
+import { useNy27OrdersCopy } from './components/ny27/ny27OrdersCopy'
 import { subscribeNy27TrackPrefill } from './components/ny27requests/ny27RequestsDraft'
 import { openStack } from './shared/ui/modalStack'
 import SettingsModal from './components/dialogs/SettingsModal.vue'
@@ -195,6 +197,16 @@ function toast(severity: ToastItem['severity'], summary: string, detail?: string
 }
 
 useArrived(show, toast, () => openSettings('account'))
+
+// Requests from the site: a note and a badge on the rail, the search starts by itself.
+const ordersCopy = useNy27OrdersCopy().copy
+watch(activePanel, panel => lookingAtOrders(panel === 'ny27'), { immediate: true })
+onBeforeUnmount(watchOrders(orders => {
+  if (activePanel.value === 'ny27') return
+  const one = orders.length === 1 ? orders[0]! : null
+  toast('info', one ? ordersCopy.value.arrivedOne : ordersCopy.value.arrivedMany.replace('{n}', String(orders.length)),
+    one ? [one.artist, one.title].filter(Boolean).join(' · ') : undefined)
+}))
 
 function download(name: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })

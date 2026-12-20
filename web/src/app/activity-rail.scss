@@ -21,3 +21,23 @@
   &[aria-pressed='true'] { color: var(--color-action-run); }
   &[aria-pressed='false'] { color: var(--color-text-subtle); }
 }
+
+// New requests from the site that nobody looked at yet.
+.rail > .rail__btn { position: relative; }
+.rail__badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--color-action-stop);
+  color: #fff;
+  font: 700 9.5px/15px 'Segoe UI', sans-serif;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--color-bg, #14161c);
+  pointer-events: none;
+  animation: rail-badge-in .2s ease-out;
+}
+@keyframes rail-badge-in { from { transform: scale(.4); opacity: 0; } }

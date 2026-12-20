@@ -180,7 +180,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
+import { computed, nextTick, ref, toRef, watch } from 'vue'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import UITabStrip from '../../shared/ui/UITabStrip.vue'
@@ -188,7 +188,7 @@ import UISwitch from '../../shared/ui/UISwitch.vue'
 import MusicPicker from './MusicPicker.vue'
 import OrderTrackBadge from './OrderTrackBadge.vue'
 import { orderQuery } from './orderMatch'
-import { autoFind, autoLoad, followOrders, offline, tracks, work } from './orderTracks'
+import { autoFind, autoLoad, offline, tracks, work } from './orderTracks'
 import { choose, preferred, useMusicCopy } from './music'
 import { ny27RequestDraft } from '../ny27requests/ny27RequestsDraft'
 import { ny27AdminUrl } from './ny27'
@@ -233,7 +233,7 @@ const grouped = computed(() => ({
   played: ny27OrderGroup(rows.value, 'played'),
   canceled: ny27OrderGroup(rows.value, 'canceled'),
 }))
-onBeforeUnmount(followOrders(api, computed(() => grouped.value.queued), fresh))
+// The search runs in the background for the whole Studio (ordersWatch).
 const showsTracks = computed(() => tab.value === 'queued' && !!api?.setTrack)
 function again(row: Ny27Order) {
   const state = tracks.get(row.id)?.state
