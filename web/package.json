@@ -9,8 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@types/three": "^0.187.0",
     "bootstrap-icons": "^1.13.2",
     "pinia": "^4.1.0",
+    "three": "^0.187.0",
     "vue": "^3.5.46",
     "vue-i18n": "^11.4.29",
     "vue-router": "^5.7.1",

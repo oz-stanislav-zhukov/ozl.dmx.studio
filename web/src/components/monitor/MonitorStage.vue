@@ -16,7 +16,7 @@
           <button
             v-for="pin in pins" :key="pin.key" type="button"
             class="monitor-stage__pin studio-monitor__button"
-            :class="{ 'monitor-stage__pin--edge': pin.y > 0.74, 'monitor-stage__pin--spider': lights.get(pin.fixture.index)?.spider }"
+            :class="{ 'monitor-stage__pin--edge': pin.y > 0.74, 'monitor-stage__pin--spider': lights.get(pin.fixture.index)?.spider || lights.get(pin.fixture.index)?.bek }"
             :style="{ left: pin.x * 100 + '%', top: pin.y * 100 + '%', '--light': lights.get(pin.fixture.index)?.colour }"
             v-tippy="{ content: pin.description, theme: 'ozl', placement: 'top' }"
             :aria-label="pin.description"
@@ -31,6 +31,7 @@
             @keydown="key($event, pin.fixture)"
           >
             <StageSpider v-if="lights.get(pin.fixture.index)?.spider" :levels="lights.get(pin.fixture.index)!.spider!" :address="formatAddress(pin.fixture.address)" :flipped="isFlipped(pin.fixture, 0)" />
+            <StageBek v-else-if="lights.get(pin.fixture.index)?.bek" :levels="lights.get(pin.fixture.index)!.bek!" :address="formatAddress(pin.fixture.address)" />
             <span v-else class="monitor-stage__mark" aria-hidden="true">
               <span class="studio-monitor__dot" />
               <span>{{ formatAddress(pin.fixture.address) }}</span>
@@ -41,12 +42,13 @@
           <div
             v-for="copy in copies" :key="copy.key" role="img" tabindex="0"
             class="monitor-stage__pin monitor-stage__copy studio-monitor__button"
-            :class="{ 'monitor-stage__pin--edge': copy.y > 0.74, 'monitor-stage__pin--spider': copy.light?.spider }"
+            :class="{ 'monitor-stage__pin--edge': copy.y > 0.74, 'monitor-stage__pin--spider': copy.light?.spider || copy.light?.bek }"
             :style="{ left: copy.x * 100 + '%', top: copy.y * 100 + '%', '--light': copy.light?.colour }"
             :aria-label="copy.label" v-tippy="{ content: copy.label, theme: 'ozl', placement: 'top' }"
             @pointerdown="grabCopy($event, copy)" @keydown="nudgeCopy($event, copy)"
           >
             <StageSpider v-if="copy.light?.spider" :levels="copy.light.spider" :address="formatAddress(copy.fixture.address)" :flipped="isFlipped(copy.fixture, copy.i + 1)" />
+            <StageBek v-else-if="copy.light?.bek" :levels="copy.light.bek" :address="formatAddress(copy.fixture.address)" />
             <span v-else class="monitor-stage__mark" aria-hidden="true"><span class="studio-monitor__dot" />{{ formatAddress(copy.fixture.address) }}</span>
           </div>
           <div v-if="preview" class="monitor-stage__pin monitor-stage__preview studio-monitor__button"
@@ -128,19 +130,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, shallowRef } from 'vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import StageSpider from './StageSpider.vue'
+// three.js loads only when a BEKBOES is on the plan.
+const StageBek = defineAsyncComponent(() => import('./StageBek.vue'))
 import { useMonitorI18n } from './monitorStrings'
 import { useMonitorStageDrag } from './useMonitorStageDrag'
 import type { LayoutAvailability, LayoutFeedback } from './useMonitorPositionSave'
 import type { StageViewMove } from './stageViewLayout'
 import './monitor-stage-layout.scss'
-import { fixturePins, fixtureRange, formatAddress, type Coverage, type MonitorFixture } from './monitorData'
+import { fixturePins, fixtureRange, formatAddress, type BekValues, type Coverage, type MonitorFixture } from './monitorData'
 import { copyCount, copyPoint, isFlipped, MAX_COPIES, placeCopy, setCopyCount, toggleFlip, type CopyPoint } from './stageCopies'
 
 const props = defineProps<{
-  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null }>
+  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null; bek?: BekValues | null }>
   fixtures: readonly MonitorFixture[]
   coverage: ReadonlyMap<number, Coverage>
   selected: number | null

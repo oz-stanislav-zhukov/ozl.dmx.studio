@@ -165,6 +165,15 @@ export function spiderLevels(profile: string, cells: readonly MonitorCell[]): nu
   return Array.from({ length: 8 }, (_, i) => (sent(cells, 'led' + (i + 1)) ?? 0) / 255 * master / 255)
 }
 
+// BEKBOES DW-8BLL 18CH by its local channels, for the 3D picture on the plan.
+const BEK = 'BEKBOES DW-8BLL 18CH'
+const BEK_LOCAL = { pan: 1, spin: 3, panel1: 5, panel2: 6, dim: 7, r: 9, g: 10, b: 11, w: 12, red1: 13, red2: 14, green1: 15, green2: 16, strobe: 17 } as const
+export type BekValues = Record<keyof typeof BEK_LOCAL, number>
+export function bekLevels(profile: string, cells: readonly MonitorCell[]): BekValues | null {
+  if (profile !== BEK || cells.length < 17 || cells.every(cell => cell.value === null)) return null
+  return Object.fromEntries(Object.entries(BEK_LOCAL).map(([name, local]) => [name, Number(cells[local - 1]?.value ?? 0)])) as BekValues
+}
+
 // The colour a fixture is sent: red, green, blue and white together.
 export function sentColour(cells: readonly MonitorCell[], profile = ''): string | undefined {
   const of = (name: string) => {
