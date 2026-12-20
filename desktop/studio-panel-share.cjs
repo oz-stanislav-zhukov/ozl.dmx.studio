@@ -59,6 +59,7 @@ function createPanelShare({ origin, account, shrink, request = fetch }) {
   const onConsole = new Set() // waves the console computed by itself
   const covered = new Map() // what the histories on the site already know
   let timer, stopped = false, failed = 0, watching = 0, sending
+  let trip = 0 // how long a frame takes to the site and back, smoothed
   const get = async (path, ms = 4500) => {
     const reply = await request(origin + path, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(ms) })
     if (!reply.ok) throw Error('HTTP ' + reply.status)
@@ -127,7 +128,12 @@ function createPanelShare({ origin, account, shrink, request = fetch }) {
         return value ? [[row.deck, value]] : []
       }))
     }
+    // Half the way to the site is already gone when a viewer gets the frame.
+    frame.ageMs += Math.min(1000, Math.round(trip / 2))
+    const sent = Date.now()
     const answer = await account.sendPanel(login, { frame })
+    const took = Date.now() - sent
+    trip = trip ? trip * .7 + took * .3 : took
     watching = answer?.watching || 0
     const id = answer?.need?.find(one => /^[12]\/[A-Za-z0-9_-]{1,64}\/(?:artwork|waveform|detail)$/.test(one))
     if (!id && account.sendCover) covers(login, frame)
