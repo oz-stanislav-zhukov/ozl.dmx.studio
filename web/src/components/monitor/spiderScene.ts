@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { beam, box, darkInk, stage } from './stageScene'
+import { beam, box, darkInk, disc, stage } from './stageScene'
 
 // LED Mini Spider in 3D: two legs of four square lenses, each leg turning on
 // its long axis (pan and tilt channels), the second leg mounted the other way
@@ -11,36 +11,61 @@ const SWING = Math.PI // the leg turns about 180 degrees over 0..255 (not measur
 
 function lens(ink: number) {
   const group = new THREE.Group()
-  const glass = new THREE.MeshStandardMaterial({ color: 0x15171d, roughness: .1, metalness: .5, flatShading: true, emissive: 0x000000 })
-  const cube = new THREE.Mesh(new THREE.BoxGeometry(.44, .38, .12), glass)
-  const light = beam(.2, 2.8)
-  light.rotation.x = Math.PI / 2 // shine forwards (+Z)
-  light.position.z = .06
-  ;(light.material as THREE.MeshBasicMaterial).color.setHex(ink)
-  group.add(cube, light)
-  return { group, glass, light, ink: new THREE.Color(ink) }
+  // A square reflector with four sloped mirrors around a small emitter.
+  const glass = new THREE.MeshStandardMaterial({ color: 0x606773, roughness: .2, metalness: .45, flatShading: true })
+  const cup = new THREE.CylinderGeometry(.32, .088, .123, 4, 1, true)
+  cup.rotateY(Math.PI / 4).rotateX(Math.PI / 2).scale(1, .94, 1)
+  cup.setIndex(Array.from(cup.index!.array).reverse())
+  cup.computeVertexNormals()
+  const reflector = new THREE.Mesh(cup, glass)
+  const emitter = new THREE.MeshStandardMaterial({ color: 0xacb3bb })
+  const source = disc(.065, .04, emitter)
+  source.rotation.x = Math.PI / 2
+  const optic = new THREE.Mesh(new THREE.OctahedronGeometry(.17, 1), glass)
+  optic.scale.z = .36
+  optic.position.z = -.015
+  source.position.z = .034
+  group.add(optic)
+  const light = beam(.52, 4.8)
+  light.rotation.x = Math.PI / 2
+  light.position.z = .056
+  light.material.color.setHex(ink)
+  group.add(reflector, source, light)
+  return { group, glass, emitter, light, ink: new THREE.Color(ink) }
 }
 
 export function spiderScene(canvas: HTMLCanvasElement) {
-  return stage<SpiderMotion>(canvas, [1.7, 1.1, 7.4], [0, 0, 0], scene => {
+  return stage<SpiderMotion>(canvas, [0, .7, 7.65], [0, 0, 0], scene => {
     const body = new THREE.Group()
     scene.add(body)
-    body.add(box(1.5, 2.3, .34, .1))
-    // The two rounded humps on top.
-    for (const x of [-.4, .4]) {
-      const hump = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .34, 20).rotateX(Math.PI / 2), darkInk)
-      hump.position.set(x, 1.1, 0)
+    body.add(box(1.5, 2.32, .48, .135))
+    // Match the pitch of both rows and keep the spindles clear of the shell.
+    for (const x of [-.38, .38]) {
+      const hump = disc(.37, .48, new THREE.MeshStandardMaterial({color: 0x282b31, roughness: .52}))
+      hump.rotation.x = Math.PI / 2
+      hump.position.set(x, 1.02, 0)
+      const hub = disc(.115, .055)
+      hub.rotation.x = Math.PI / 2
+      hub.position.set(x, 1.21, .24)
+      const axle = disc(.102, 2.16, darkInk)
+      axle.position.set(x, 0, .595)
+      body.add(hub, axle)
+      for (const sign of [-1, 1]) {
+        const bracket = box(.52, .16, .63, .074)
+        bracket.position.set(x, sign * 1.084, .417)
+        body.add(bracket)
+      }
       body.add(hump)
     }
-    const legs = [-.4, .4].map((x, leg) => {
+    const legs = [-.38, .38].map((x, leg) => {
       const turn = new THREE.Group()
-      turn.position.set(x, -.05, .3)
+      turn.position.set(x, 0, .595)
       body.add(turn)
-      turn.add(box(.56, 1.95, .28, .08, darkInk))
+      turn.add(box(.54, 1.98, .29, .06, darkInk))
       const lenses = [0, 1, 2, 3].map(row => {
         const n = leg ? 7 - row : row // leg 2 runs white, blue, green, red from the top
         const l = lens(INKS[n % 4]!)
-        l.group.position.set(0, .72 - row * .48, .15)
+        l.group.position.set(0, .72 - row * .48, .208)
         turn.add(l.group)
         return { ...l, n }
       })
@@ -57,7 +82,8 @@ export function spiderScene(canvas: HTMLCanvasElement) {
         leg.turn.rotation.y = leg.angle
         for (const l of leg.lenses) {
           const level = v?.levels[l.n] ?? 0
-          l.glass.emissive.copy(l.ink).multiplyScalar(level * 1.3)
+          l.glass.emissive.copy(l.ink).multiplyScalar(level * .82)
+          l.emitter.emissive.copy(l.ink).addScalar(.38).multiplyScalar(level * 2.2)
           ;(l.light.material as THREE.MeshBasicMaterial).opacity = level * .75
         }
       })

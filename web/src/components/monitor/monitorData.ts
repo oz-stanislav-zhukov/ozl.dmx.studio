@@ -173,7 +173,7 @@ export function spiderMotion(profile: string, cells: readonly MonitorCell[]): { 
 
 // BEKBOES DW-8BLL 18CH by its local channels, for the 3D picture on the plan.
 const BEK = 'BEKBOES DW-8BLL 18CH'
-const BEK_LOCAL = { pan: 1, spin: 3, panel1: 5, panel2: 6, dim: 7, r: 9, g: 10, b: 11, w: 12, red1: 13, red2: 14, green1: 15, green2: 16, strobe: 17 } as const
+const BEK_LOCAL = { pan: 1, tilt: 2, spin: 3, panel1: 5, panel2: 6, dim: 7, r: 9, g: 10, b: 11, w: 12, red1: 13, red2: 14, green1: 15, green2: 16, strobe: 17 } as const
 export type BekValues = Record<keyof typeof BEK_LOCAL, number>
 export function bekLevels(profile: string, cells: readonly MonitorCell[]): BekValues | null {
   if (profile !== BEK || cells.length < 17 || cells.every(cell => cell.value === null)) return null

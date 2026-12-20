@@ -49,8 +49,9 @@ onBeforeUnmount(() => {
     position: absolute;
     left: 50%;
     top: 46%;
-    width: 300px;
-    height: 300px;
+    width: 640px;
+    height: 640px;
+    mask-image: radial-gradient(circle closest-side, black 56%, transparent 99%);
     transform: translate(-50%, -50%);
     pointer-events: none;
   }
