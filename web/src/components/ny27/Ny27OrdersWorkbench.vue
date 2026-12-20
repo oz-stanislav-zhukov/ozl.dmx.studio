@@ -61,6 +61,12 @@
           <span>{{ errorText(issue) }} {{ copy.stale }}</span>
         </div>
 
+        <div v-if="api?.setTrack" class="ny27-orders__auto">
+          <span v-if="offline && autoFind" role="status"><UIIcon name="plug" :size="12" />{{ copy.waiting }}</span>
+          <UISwitch v-model="autoFind" :tooltip="copy.autoHint">{{ copy.auto }}</UISwitch>
+          <UISwitch v-model="autoLoad" :disabled="!autoFind" :tooltip="copy.loadHint">{{ copy.load }}</UISwitch>
+        </div>
+
         <UITabStrip
           :model-value="tab" :items="tabs" :label="copy.listLabel" variant="tool"
           @update:model-value="selectTab"
@@ -91,7 +97,7 @@
             <UIIcon :name="tab === 'queued' ? 'music-note-list' : tab === 'played' ? 'check2-all' : 'archive'" :size="19" />
             <p>{{ copy.absent[tab] }}</p>
           </div>
-          <ol v-else class="ny27-orders__rows">
+          <ol v-else class="ny27-orders__rows" :class="{ 'ny27-orders__rows--track': showsTracks }">
             <li
               v-for="(row, index) in visible" :key="row.id" :data-order-id="row.id"
               class="ny27-orders__row" tabindex="-1"
@@ -105,11 +111,19 @@
                 >{{ copy.duplicate }}</span>
                 <span class="ny27-orders__artist" :title="row.artist"><bdi>{{ row.artist }}</bdi></span>
               </button>
+              <OrderTrackBadge v-if="showsTracks" class="ny27-orders__state" :track="tracks.get(row.id)" />
               <div class="ny27-orders__meta">
                 <span :title="row.name"><bdi>{{ row.name }}</bdi></span>
                 <time v-if="iso(row.createdAt)" :datetime="iso(row.createdAt)">{{ requestTime.format(row.createdAt) }}</time>
               </div>
               <div class="ny27-orders__buttons ny27-orders__row-actions">
+                <UIButton
+                  v-if="showsTracks && again(row)" variant="quiet" :aria-label="again(row) + ': ' + row.title"
+                  v-tippy="again(row)" data-order-load
+                  @click="work(row, { force: true, load: tracks.get(row.id)?.state !== 'missing' })"
+                >
+                  <UIIcon :name="tracks.get(row.id)?.state === 'found' ? 'send' : 'arrow-clockwise'" :size="14" />
+                </UIButton>
                 <UIButton
                   variant="quiet"
                   :aria-label="copy.find + ': ' + row.title" v-tippy="copy.find"
@@ -166,11 +180,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import UIButton from '../../shared/ui/UIButton.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import UITabStrip from '../../shared/ui/UITabStrip.vue'
+import UISwitch from '../../shared/ui/UISwitch.vue'
 import MusicPicker from './MusicPicker.vue'
+import OrderTrackBadge from './OrderTrackBadge.vue'
+import { orderQuery } from './orderMatch'
+import { autoFind, autoLoad, followOrders, offline, tracks, work } from './orderTracks'
 import { choose, preferred, useMusicCopy } from './music'
 import { ny27RequestDraft } from '../ny27requests/ny27RequestsDraft'
 import { ny27AdminUrl } from './ny27'
@@ -184,7 +202,7 @@ import { useNy27Orders } from './useNy27Orders'
 import './Ny27OrdersWorkbench.scss'
 
 const props = defineProps<{ paused: boolean }>()
-const emit = defineEmits<{ 'access-settings': []; apps: []; find: [query: string] }>()
+const emit = defineEmits<{ 'access-settings': []; apps: []; find: [query: string, order?: Ny27Order] }>()
 const labels = useMusicCopy()
 const manual = ref('')
 // Admin prefill is a draft. Only a user action can send it to a provider.
@@ -215,6 +233,12 @@ const grouped = computed(() => ({
   played: ny27OrderGroup(rows.value, 'played'),
   canceled: ny27OrderGroup(rows.value, 'canceled'),
 }))
+onBeforeUnmount(followOrders(api, computed(() => grouped.value.queued), fresh))
+const showsTracks = computed(() => tab.value === 'queued' && !!api?.setTrack)
+function again(row: Ny27Order) {
+  const state = tracks.get(row.id)?.state
+  return state === 'found' ? copy.value.loadOne : state === 'missing' || state === 'error' ? copy.value.retryOne : ''
+}
 const tabs = computed(() => MODES.map(id => ({
   id,
   label: copy.value[id] + ' ' + grouped.value[id].length,
@@ -254,7 +278,7 @@ function isPending(row: Ny27Order, status: Ny27OrderStatus | 'deleted') {
 }
 
 function find(row: Ny27Order) {
-  emit('find', [row.artist, row.title].filter(Boolean).join(' ').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,256))
+  emit('find', orderQuery(row), tab.value === 'queued' ? row : undefined)
 }
 
 async function move(row: Ny27Order, status: Ny27OrderStatus, event: MouseEvent) {

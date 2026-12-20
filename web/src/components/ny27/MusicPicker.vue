@@ -5,12 +5,14 @@
       <svg v-if="id === 'tidal'" width="16" height="12" viewBox="0 0 24 16" fill="currentColor" aria-hidden="true">
         <path d="M0 4l4-4 4 4-4 4zM8 4l4-4 4 4-4 4zM16 4l4-4 4 4-4 4zM8 12l4-4 4 4-4 4z"/>
       </svg>
+      <UIIcon v-else-if="id === 'apple'" name="apple" :size="13" />
       <span v-else aria-hidden="true" class="music-vk">VK</span>
       {{ copy[id] }}
     </button>
   </div>
 </template>
 <script setup lang="ts">
+import UIIcon from '../../shared/ui/UIIcon.vue'
 import { players, useMusicCopy, type Player } from './music'
 defineProps<{ modelValue: Player }>()
 defineEmits<{pick: [id: Player]}>()

@@ -14,7 +14,7 @@ const checkMac = token === 'check-mac-bridge'
 const win = token === 'windows'
 const args = process.argv.slice(3)
 const arches = args.length ? args : (win ? ['x64'] : ['arm64', 'x64'])
-const appFiles = ['main.cjs', 'music-services.cjs', 'music-catalog.cjs', 'music-drop.cjs', 'numark-library.cjs', 'console-access.cjs', 'music-hls.cjs', 'music-preload.cjs', 'Vela-LICENSE.txt', 'bridge.cjs', 'policy.cjs', 'preload.cjs', 'caption.css', 'ny27.cjs', 'ny27-now-playing.cjs', 'ny27-admin-vault.cjs', 'ny27-admin-access.cjs', 'ny27-orders.cjs', 'ny27-queue-events.cjs', 'ny27-publisher-key.cjs',
+const appFiles = ['main.cjs', 'music-services.cjs', 'music-catalog.cjs', 'music-drop.cjs', 'numark-library.cjs', 'console-access.cjs', 'music-hls.cjs', 'music-preload.cjs', 'apple-search.cjs', 'Vela-LICENSE.txt', 'bridge.cjs', 'policy.cjs', 'preload.cjs', 'caption.css', 'ny27.cjs', 'ny27-now-playing.cjs', 'ny27-admin-vault.cjs', 'ny27-admin-access.cjs', 'ny27-orders.cjs', 'ny27-queue-events.cjs', 'ny27-publisher-key.cjs',
   'studio-account.cjs', 'studio-account-crypto.cjs', 'studio-account-document.cjs', 'studio-account-remote.cjs',
   'studio-account-ssh.cjs', 'studio-account-store.cjs', 'studio-account-plays.cjs', 'studio-panel-share.cjs']
 

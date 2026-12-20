@@ -1,0 +1,226 @@
+@use '../../styles/button-feedback' as motion;
+
+// The window is already frosted. Its parts only tint the same glass, as in Settings.
+.versions {
+  --glass-card: color-mix(in srgb, var(--color-chrome-bg) 46%, transparent);
+  --glass-field: color-mix(in srgb, var(--color-input-bg) 54%, transparent);
+  --glass-selected: color-mix(in srgb, var(--ui-control-selected-bg) 76%, transparent);
+  --glass-sheen: linear-gradient(150deg, rgb(255 255 255 / 8%), transparent 72%);
+  --glass-edge: inset 0 1px rgb(255 255 255 / 10%);
+  font-size: 12px;
+
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    --glass-card: var(--color-chrome-bg);
+    --glass-field: var(--color-input-bg);
+    --glass-selected: var(--ui-control-selected-bg);
+    --glass-sheen: none;
+    --glass-edge: none;
+  }
+
+  small, time, .track span, footer, .empty { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+  &__search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    :deep(.ui-input-field) { flex: 1; --ui-control-bg: var(--glass-field); }
+    :deep(.ui-input) { height: 36px; padding-left: 34px; border-radius: 9px; background-image: var(--glass-sheen); font-size: 13px; }
+    :deep(.ui-button) { height: 36px; padding-inline: 18px; border-radius: 9px; box-shadow: var(--glass-edge); font-weight: 600; }
+    &:focus-within .versions__glyph { color: var(--color-accent); }
+  }
+  &__glyph { position: absolute; left: 12px; z-index: 1; color: var(--color-text-secondary); pointer-events: none; transition: color .2s; }
+
+  &__filters {
+    display: flex;
+    gap: 3px;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 12px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--glass-sheen), var(--glass-card);
+    box-shadow: var(--glass-edge);
+    overflow-x: auto;
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: 7px;
+      color: var(--color-text-secondary);
+      font: inherit;
+      white-space: nowrap;
+      cursor: pointer;
+      @include motion.surface(transparent);
+
+      &[aria-pressed='true'] {
+        --button-surface: var(--glass-selected);
+        box-shadow: var(--glass-edge);
+        color: var(--color-text-strong);
+      }
+    }
+  }
+
+  // Some services answer sooner: the line runs until the last one.
+  &__progress {
+    height: 2px;
+    margin: 10px 0 6px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--color-accent), transparent) 0 0 / 40% 100% no-repeat;
+    opacity: 0;
+    transition: opacity .2s;
+
+    &.on { opacity: 1; animation: versions-run 1.3s ease-in-out infinite; }
+  }
+
+  &__list {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    max-height: 48vh;
+    min-height: 236px;
+    overflow: hidden auto;
+  }
+
+  .version {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 6px 8px 6px 12px;
+    border-radius: 10px;
+    background: var(--glass-sheen), var(--glass-card);
+    box-shadow: var(--glass-edge);
+    transition: background-color .2s;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:not(.version--ghost):hover { background-color: color-mix(in srgb, var(--color-text) 9%, transparent); transition: 0s; }
+    }
+
+    > button {
+      position: relative;
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: 8px;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      @include motion.surface(transparent);
+
+      &:disabled { cursor: default; }
+    }
+  }
+
+  .source {
+    flex: none;
+    width: 88px;
+    text-align: center;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: color-mix(in srgb, currentColor 13%, transparent);
+    font-size: 11px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .engine { color: var(--color-accent); }
+  .library { color: #14cb7b; }
+  .here { display: grid; flex: none; place-items: center; width: 32px; &.done { color: #14cb7b; } &.saved { color: #efb73e; } }
+  .vk { color: #519cff; }
+
+  .track {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+
+    > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    strong { color: var(--color-text-strong); font-size: 13px; }
+    small { color: #fa6868; font-size: 11px; }
+    // The same colors as the round button of the row.
+    .sending { white-space: normal; }
+    .sending.queued, .sending.downloading, .sending.uploading { color: #479aff; }
+    .sending.analyzing, .sending.importing, .sending.saved { color: #efb73e; }
+    .sending.done { color: #14cb7b; }
+  }
+
+  .version > .send { color: var(--color-accent); }
+  .version > .queued, .version > .downloading, .version > .uploading { color: #479aff; }
+  .version > .analyzing, .version > .importing, .version > .saved { color: #efb73e; }
+  .version > .error, .version > .unknown { color: #fa545c; }
+  .version > .done { color: #14cb7b; }
+  .send {
+    > * { grid-area: 1 / 1; }
+    svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; transform: rotate(-90deg); }
+    circle { transition: stroke-dasharray .4s linear; }
+  }
+  .uploading svg, .queued svg, .downloading svg:has(circle[stroke-dasharray='0 100']) {
+    animation: versions-turn 1s linear infinite;
+    circle:last-child { stroke-dasharray: 27 100; }
+  }
+
+  &__wait { display: grid; gap: 5px; }
+  &__busy {
+    justify-self: center;
+    padding: 4px 0 6px;
+    background: linear-gradient(90deg, var(--color-text-secondary) 35%, var(--color-text-strong) 50%, var(--color-text-secondary) 65%) 0 0 / 220% 100%;
+    background-clip: text;
+    color: transparent;
+    font-size: 13px;
+    animation: versions-shine 1.6s linear infinite;
+  }
+  .version--ghost {
+    i {
+      display: block;
+      width: 60px;
+      height: 16px;
+      border-radius: 8px;
+      background: linear-gradient(90deg, var(--ghost) 35%, color-mix(in srgb, var(--color-text) 20%, transparent) 50%, var(--ghost) 65%) 0 0 / 220% 100%;
+      animation: versions-shine 1.6s linear infinite;
+      --ghost: color-mix(in srgb, var(--color-text) 8%, transparent);
+    }
+    span { display: grid; flex: 1; gap: 6px; i { width: 46%; height: 10px; } i + i { width: 28%; height: 8px; } }
+    > i:last-child { width: 24px; height: 24px; border-radius: 50%; }
+    @for $n from 2 through 5 { &:nth-child(#{$n}) { opacity: 1.15 - $n * .2; } }
+  }
+
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 46px 20px;
+    text-align: center;
+    :deep(.bi) { opacity: .7; }
+  }
+
+  footer {
+    margin-top: 10px;
+    div { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 11px; }
+    span:not(.ui-select-field) { flex: 1; }
+    :deep(.ui-select-field) { flex: 0 1 180px; max-width: 48%; --ui-control-bg: var(--glass-field); }
+    div > button { padding: 6px 8px; border: 0; border-radius: 6px; color: var(--color-text-strong); font: inherit; cursor: pointer; @include motion.surface(transparent); }
+  }
+}
+
+// Rows arrive one after another and make room for each other.
+.version-enter-active { transition: opacity .24s ease-out, transform .24s cubic-bezier(.2, .8, .3, 1); transition-delay: calc(var(--i, 0) * 28ms); }
+.version-leave-active { position: absolute; right: 0; left: 0; transition: opacity .12s; }
+.version-move { transition: transform .24s cubic-bezier(.2, .8, .3, 1); }
+.version-enter-from { opacity: 0; transform: translateY(10px); }
+.version-leave-to { opacity: 0; }
+
+@keyframes versions-run { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+@keyframes versions-shine { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+@keyframes versions-turn { to { transform: rotate(270deg); } }
+
+:global(:root[data-ui-motion='reduced'] .versions .version) { transition-delay: 0s; transform: none; }

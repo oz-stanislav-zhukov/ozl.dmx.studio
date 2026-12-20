@@ -3,6 +3,27 @@ import { useI18n } from 'vue-i18n'
 import type { Ny27OrderCode } from './ny27OrdersApi'
 
 const ru = {
+  auto: 'Искать самому',
+  autoHint: 'Studio ищет треки по очереди заявок, начиная с ближайшей. Сначала смотрит на Numark, потом в сервисах',
+  load: 'Сразу заливать',
+  loadHint: 'Найденный трек сам загрузится на Numark в плейлист NY27 Requests',
+  waiting: 'Нет связи с библиотекой Numark, поиск подождёт',
+  loadOne: 'Залить на Numark',
+  retryOne: 'Попробовать ещё раз',
+  otherDj: 'Этим занят другой DJ',
+  track: {
+    none: 'Не искали', searching: 'Ищем', downloading: 'Загрузка', uploading: 'Заливаем', analyzing: 'Анализ', importing: 'Импорт',
+    found: 'Найден, не залит', missing: 'Не нашли', done: 'Залит, анализ есть', raw: 'Залит, без анализа',
+    saved: 'Залит, не в библиотеке', listed: 'В Apple Music', error: 'Ошибка',
+  },
+  trackHint: {
+    none: 'Этот трек ещё не искали', searching: 'Ищем трек на Numark и в сервисах', downloading: 'Скачиваем трек',
+    uploading: 'Передаём на Numark', analyzing: 'Numark анализирует трек', importing: 'Добавляем в библиотеку Engine',
+    found: 'Трек найден, но ещё не на Numark', missing: 'Подходящей версии нет. Попробуй найти вручную',
+    done: 'Трек на Numark и проанализирован', raw: 'Трек на Numark, но анализа ещё нет',
+    saved: 'Файл на накопителе, в библиотеку Engine не попал', listed: 'Добавлен в плейлист NY27 Requests в Apple Music',
+    error: 'Не получилось загрузить. Попробуй ещё раз',
+  },
   title: 'Заявки с сайта',
   listLabel: 'Статус заявок',
   queued: 'Очередь',
@@ -60,6 +81,27 @@ const ru = {
 }
 
 const en: typeof ru = {
+  auto: 'Find by itself',
+  autoHint: 'Studio looks for tracks in queue order, the next one first. It checks the Numark, then the services',
+  load: 'Load right away',
+  loadHint: 'A found track goes to the Numark by itself, into the NY27 Requests playlist',
+  waiting: 'The Numark library is out of reach, the search waits',
+  loadOne: 'Load to Numark',
+  retryOne: 'Try again',
+  otherDj: 'Another DJ is on it',
+  track: {
+    none: 'Not searched', searching: 'Searching', downloading: 'Downloading', uploading: 'Uploading', analyzing: 'Analyzing', importing: 'Importing',
+    found: 'Found, not loaded', missing: 'Not found', done: 'Loaded, analyzed', raw: 'Loaded, not analyzed',
+    saved: 'Loaded, not in library', listed: 'In Apple Music', error: 'Error',
+  },
+  trackHint: {
+    none: 'Nobody has searched for this track yet', searching: 'Searching the Numark and the services', downloading: 'Downloading the track',
+    uploading: 'Sending to the Numark', analyzing: 'The Numark is analyzing the track', importing: 'Adding to the Engine library',
+    found: 'The track is found but not on the Numark yet', missing: 'No matching version. Try a manual search',
+    done: 'The track is on the Numark and analyzed', raw: 'The track is on the Numark, not analyzed yet',
+    saved: 'The file is on the drive but not in the Engine library', listed: 'Added to NY27 Requests in Apple Music',
+    error: 'Loading failed. Try again',
+  },
   title: 'Website requests',
   listLabel: 'Request status',
   queued: 'Queue',

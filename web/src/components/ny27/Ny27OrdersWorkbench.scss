@@ -45,7 +45,35 @@
     margin: 0;
     padding: 0;
     list-style: none;
+
+    // The badges and dates of all rows stand under each other.
+    &--track {
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr) auto minmax(90px, .22fr) auto;
+      column-gap: 9px;
+
+      > li { grid-column: 1 / -1; grid-template-columns: subgrid; }
+    }
   }
+
+  &__auto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px 16px;
+    font-size: 12px;
+
+    > span {
+      display: inline-flex;
+      flex: 1;
+      align-items: center;
+      gap: 6px;
+      color: var(--color-text-secondary);
+    }
+  }
+
+  &__state { justify-self: start; margin-right: 8px; }
 
   &__row {
     display: grid;
@@ -212,14 +240,15 @@
 }
 
 @container (max-width: 500px) {
-  .ny27-orders__row {
+  .ny27-orders__row, .ny27-orders__rows--track > li {
     grid-template-columns: 15px minmax(0, 1fr) auto;
     align-items: baseline;
     padding: 6px 2px;
   }
 
-  .ny27-orders__meta {
+  .ny27-orders__meta, .ny27-orders__state {
     grid-column: 2;
+    justify-self: start;
   }
 
   .ny27-orders__row-actions {
@@ -229,7 +258,7 @@
 }
 
 @container (max-width: 355px) {
-  .ny27-orders__row {
+  .ny27-orders__row, .ny27-orders__rows--track > li {
     grid-template-columns: 15px minmax(0, 1fr);
   }
 

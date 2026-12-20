@@ -1,5 +1,5 @@
 <template>
-  <UIModal id="music-player" :open="true" size="lg" :title="login ? copy[player] : copy.hint"
+  <UIModal id="music-player" :open="true" size="lg" :title="title || (login ? copy[player] : copy.hint)"
     :close-label="copy.close" @update:open="close">
     <div class="music-window">
       <form @submit.prevent="run()">
@@ -7,7 +7,7 @@
         <UIInput v-if="!login" v-model="text" :maxlength="256" :aria-label="copy.placeholder"
           :placeholder="copy.placeholder" autocomplete="off" />
         <UIButton v-if="!login" type="submit" variant="primary" :disabled="!text.trim()">{{ copy.search }}</UIButton>
-        <span v-else class="domain">{{ player === 'vk' ? 'vk.ru' : 'login.tidal.com' }}</span>
+        <span v-else class="domain">{{ player === 'apple' ? copy.appleHow : player === 'vk' ? 'vk.ru' : 'login.tidal.com' }}</span>
         <UIButton variant="quiet" :aria-label="copy.browser" v-tippy="copy.browser" @click="external">
           <UIIcon name="box-arrow-up-right" :size="14" />
         </UIButton>
@@ -31,12 +31,12 @@ import UIButton from '../../shared/ui/UIButton.vue'
 import UIModal from '../../shared/ui/UIModal.vue'
 import MusicPicker from './MusicPicker.vue'
 import { music, useMusicCopy, type Player } from './music'
-const props = defineProps<{ initial: Player; query?: string }>()
+const props = defineProps<{ initial: Player; query?: string; track?: string; title?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const copy = useMusicCopy()
 const login = props.query === undefined
 const player = ref(props.initial)
-const text = ref(props.query ?? '')
+const text = ref(props.query ?? props.track ?? '')
 const host = ref<HTMLElement>()
 const failed = ref(!music)
 const errorCode = ref('')
@@ -72,7 +72,7 @@ function external() {
   if (music) void music.action('browser',player.value,text.value.trim()).catch(fail)
   else {
     const q = encodeURIComponent(text.value.trim())
-    const url = player.value === 'vk' ? (q ? 'https://vk.ru/audio?section=search&q='+q : 'https://vk.ru/music')
+    const url = player.value === 'apple' ? 'https://music.apple.com/' + (q && 'search?term=' + q) : player.value === 'vk' ? (q ? 'https://vk.ru/audio?section=search&q='+q : 'https://vk.ru/music')
       : (q ? 'https://tidal.com/search?q='+q : 'https://login.tidal.com/')
     window.open(url,'_blank','noopener,noreferrer')
   }
