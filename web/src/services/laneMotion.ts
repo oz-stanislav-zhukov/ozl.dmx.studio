@@ -13,6 +13,9 @@ const SILENT_MS = 300 // no new readings: stand still, as the card does
 export class LaneMotion {
   ms: number | null = null
   phase: number | null = null
+  // The deck's active loop: inside it the clock turns back at the end, as the
+  // console does, instead of running past and waiting for the next reading.
+  loop: { ms: number; endMs: number } | null = null
   private seen: { deck: EngineDeck; at: number } | undefined
   private last = 0
   private since = 0
@@ -28,11 +31,13 @@ export class LaneMotion {
     if (!seen || seen.deck.positionMs === null || !seen.deck.msPerBeat) { this.ms = this.phase = null; return }
     const { deck } = seen, beat = deck.msPerBeat!, quiet = now - seen.at
     const rate = deck.playing && deck.bpm ? beat * deck.bpm / 60000 : 0
-    const wanted = deck.positionMs! + Math.min(quiet, SILENT_MS) * rate
+    const loop = this.loop, inLoop = !!loop && loop.endMs - loop.ms > 20 && deck.positionMs! >= loop.ms - 30 && deck.positionMs! <= loop.endMs + 600
+    const wrap = (ms: number) => inLoop && ms > loop!.endMs ? loop!.ms + (ms - loop!.ms) % (loop!.endMs - loop!.ms) : ms
+    const wanted = wrap(deck.positionMs! + Math.min(quiet, SILENT_MS) * rate)
     const beatAt = (ms: number) => deck.phase === null ? null : deck.phase + (ms - deck.positionMs!) / beat
     if (this.ms === null || dt > 500) return this.jump(wanted, beatAt(wanted), now)
     if (quiet > SILENT_MS) return
-    const run = this.ms + dt * rate, gap = wanted - run
+    const run = wrap(this.ms + dt * rate), gap = wanted - run
     this.away = Math.abs(gap) > SHIFT_MS ? this.away + dt : 0
     if (Math.abs(gap) > JUMP_MS || this.away > SHIFT_AFTER) return this.jump(wanted, beatAt(wanted), now)
     if (!rate) this.since = now

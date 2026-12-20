@@ -58,6 +58,7 @@ const props = defineProps<{
 const emit = defineEmits<{ seek: [ms: number, done: boolean] }>()
 const motion = new LaneMotion()
 watch(() => props.deck, deck => motion.read(deck, performance.now()), { immediate: true, flush: 'sync' })
+watch(() => props.points?.find(m => m.kind === 'active') ?? null, loop => { motion.loop = loop }, { immediate: true })
 let drag: { x: number; ms: number; clicked: number; width: number; moved: boolean } | null = null
 function laneMs(): number { return SPAN * (props.deck.msPerBeat ?? 0) * Math.min(1.6, Math.max(.4, 1 + (props.deck.pitch ?? 0) / 100)) }
 function down(e: PointerEvent) {
