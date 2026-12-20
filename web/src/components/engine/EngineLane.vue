@@ -7,6 +7,7 @@
       </g>
       <path v-if="whole" class="eos__wave-shape" :d="whole.outer" />
       <path v-for="(color, i) in whole?.colors" :key="i" class="eos__wave-band" :class="'eos__wave-band--' + i" :d="color" />
+      <EngineMarks v-if="whole" :items="points" :duration="nativeWave?.duration" />
       <line v-if="headX !== null" class="eos__playhead" :x1="headX" :x2="headX" y1="0" y2="100" />
     </svg>
     <!-- The moving part: drawn once, then only slid (see laneMotion). -->
@@ -20,6 +21,7 @@
         </template>
         <path v-for="mark in marks" :key="mark.k" class="eos__beat-mark" :class="{ 'eos__beat-mark--down': mark.down }"
           :d="'M' + mark.x + ',0v' + (mark.down ? 16 : 8) + ' M' + mark.x + ',100v-' + (mark.down ? 16 : 8)" />
+        <EngineMarks :items="points" :tile="tile ?? bare" />
       </svg>
       <i class="eos__slide-head" />
     </div>
@@ -33,6 +35,8 @@
 </template>
 
 <script setup lang="ts">
+import EngineMarks from './EngineMarks.vue'
+import type { DeckMark } from '../../services/engineMedia'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { EngineDeck } from '../../services/engineTelemetry'
@@ -43,7 +47,7 @@ import type { DetailProgress } from '../../services/engineAssets'
 
 const { t } = useI18n()
 const props = defineProps<{
-  deck: EngineDeck; nativeWave?: Envelope; detailWave?: Envelope; detailProgress?: DetailProgress
+  deck: EngineDeck; points?: DeckMark[]; nativeWave?: Envelope; detailWave?: Envelope; detailProgress?: DetailProgress
   // Studio deck control: drag scrubs like the deck screen, a click jumps.
   interactive?: boolean; previewMs?: number | null
 }>()

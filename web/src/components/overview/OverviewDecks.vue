@@ -23,7 +23,7 @@
       </div>
 
       <div class="ov-deck__wave">
-        <EngineDeckOverview :wave="assetOf(view.media[deck.id])?.wave" :position-ms="deck.live ? deck.positionMs : null" />
+        <EngineDeckOverview :points="view.media[deck.id]?.marks" :wave="assetOf(view.media[deck.id])?.wave" :position-ms="deck.live ? deck.positionMs : null" />
       </div>
 
       <dl class="ov-deck__facts">

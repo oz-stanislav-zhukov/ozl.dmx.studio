@@ -19,37 +19,57 @@ import (
 
 const freshFor = 2800 * time.Millisecond
 
+type deckMark struct {
+	Kind  string  `json:"kind"`
+	Slot  int     `json:"slot"`
+	MS    int     `json:"ms"`
+	EndMS int     `json:"endMs,omitempty"`
+	Color deckRGB `json:"color,omitempty"`
+}
+type stemChannel struct {
+	On    *bool   `json:"on"`
+	Color deckRGB `json:"color,omitempty"`
+}
+type deckStems struct {
+	Available bool          `json:"available"`
+	Channels  []stemChannel `json:"channels,omitempty"`
+}
+
 type sample struct {
-	Version         int     `json:"version"`
-	Deck            int     `json:"deck"`
-	State           string  `json:"state"`
-	ObservedAt      int64   `json:"observedAt"`
-	Title           string  `json:"title"`
-	Artist          string  `json:"artist"`
-	Key             string  `json:"key"`
-	DeckColor       deckRGB `json:"deckColor,omitempty"`
-	Duration        float64 `json:"durationMs"`
-	MediaRef        string  `json:"mediaRef"`
-	LocalTrackURI   string  `json:"localTrackUri"`
-	LocalNetworkID  string  `json:"localNetworkId,omitempty"`
-	DeckUniversalID string  `json:"deckUniversalId,omitempty"`
-	DeckLibraryURI  string  `json:"deckLibraryUri,omitempty"`
+	Marks           []deckMark `json:"marks,omitempty"`
+	Stems           *deckStems `json:"stems,omitempty"`
+	Version         int        `json:"version"`
+	Deck            int        `json:"deck"`
+	State           string     `json:"state"`
+	ObservedAt      int64      `json:"observedAt"`
+	Title           string     `json:"title"`
+	Artist          string     `json:"artist"`
+	Key             string     `json:"key"`
+	DeckColor       deckRGB    `json:"deckColor,omitempty"`
+	Duration        float64    `json:"durationMs"`
+	MediaRef        string     `json:"mediaRef"`
+	LocalTrackURI   string     `json:"localTrackUri"`
+	LocalNetworkID  string     `json:"localNetworkId,omitempty"`
+	DeckUniversalID string     `json:"deckUniversalId,omitempty"`
+	DeckLibraryURI  string     `json:"deckLibraryUri,omitempty"`
 }
 
 type deckMedia struct {
-	StreamWave string  `json:"streamWave,omitempty"`
-	Service    string  `json:"service,omitempty"`
-	Deck       int     `json:"deck"`
-	SourceID   string  `json:"sourceId"`
-	Generation string  `json:"generation"`
-	AgeMS      int64   `json:"ageMs"`
-	Title      string  `json:"title,omitempty"`
-	Artist     string  `json:"artist,omitempty"`
-	Key        string  `json:"key,omitempty"`
-	DeckColor  deckRGB `json:"deckColor,omitempty"`
-	Duration   float64 `json:"durationMs,omitempty"`
-	Artwork    bool    `json:"artwork,omitempty"`
-	Waveform   bool    `json:"waveform,omitempty"`
+	Marks      []deckMark `json:"marks,omitempty"`
+	Stems      *deckStems `json:"stems,omitempty"`
+	StreamWave string     `json:"streamWave,omitempty"`
+	Service    string     `json:"service,omitempty"`
+	Deck       int        `json:"deck"`
+	SourceID   string     `json:"sourceId"`
+	Generation string     `json:"generation"`
+	AgeMS      int64      `json:"ageMs"`
+	Title      string     `json:"title,omitempty"`
+	Artist     string     `json:"artist,omitempty"`
+	Key        string     `json:"key,omitempty"`
+	DeckColor  deckRGB    `json:"deckColor,omitempty"`
+	Duration   float64    `json:"durationMs,omitempty"`
+	Artwork    bool       `json:"artwork,omitempty"`
+	Waveform   bool       `json:"waveform,omitempty"`
 }
 
 type row struct {
@@ -170,6 +190,13 @@ func (s *store) ingest(v sample, now time.Time) (map[string]any, error) {
 	r.apple, r.hasRef = strings.HasPrefix(ref, "streaming://AppleMusic/"), ref != ""
 	r.received, r.Service = now, trackService(ref)
 	r.Title, r.Artist, r.Key, r.Duration = title, artist, key, duration
+	r.Marks, r.Stems = nil, nil
+	if len(v.Marks) <= 17 {
+		r.Marks = v.Marks
+	}
+	if v.Stems != nil && len(v.Stems.Channels) <= 4 {
+		r.Stems = v.Stems
+	}
 	r.DeckColor = v.DeckColor // a missing value clears the previous heartbeat immediately
 	_, _, admissible := mountedTrack(local)
 	r.eligible = local != "" && local == ref && admissible
@@ -207,6 +234,9 @@ func (s *store) status(now time.Time) []deckMedia {
 		r := &s.decks[i]
 		if fresh(r, now) {
 			v := r.deckMedia
+			if v.Marks == nil {
+				v.Marks = r.wave.saved
+			}
 			if r.apple && r.wave.track != nil {
 				switch {
 				case len(r.wave.detail) > 0:

@@ -12,6 +12,7 @@ import (
 type nativeOverviewLoader func(context.Context, nativewave.LocalTrack) (nativewave.MatchedOverview, error)
 
 type waveState struct {
+	saved          []deckMark
 	detail         []byte
 	streamDone     bool
 	percent        float64
@@ -124,6 +125,13 @@ func (s *store) loadNativeOverview(ctx context.Context, job waveJob, clock func(
 		r.wave.outcome = nativewave.OutcomeAssetShape
 	default:
 
+		for _, m := range asset.Saved {
+			kind := "cue"
+			if m.End > 0 {
+				kind = "saved"
+			}
+			r.wave.saved = append(r.wave.saved, deckMark{Kind: kind, Slot: m.Slot, MS: m.Start, EndMS: m.End, Color: deckRGB(m.Color)})
+		}
 		r.wave.body, r.wave.audio, r.Waveform = body, asset.Audio, true
 		r.wave.outcome = nativewave.OutcomeReady
 	}

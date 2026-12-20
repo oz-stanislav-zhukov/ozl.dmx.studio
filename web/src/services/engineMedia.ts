@@ -2,7 +2,20 @@ import type { EngineDeck } from './engineTelemetry'
 import type { Envelope } from './engineWave'
 
 export type AssetKind = 'artwork' | 'waveform' | 'detail'
+export interface DeckMark {
+  kind: 'cue' | 'saved' | 'active'
+  slot: number
+  ms: number
+  endMs: number
+  color: string
+}
+export interface DeckStems {
+  available: boolean
+  channels: { on: boolean | null; color: string | null }[]
+}
 export interface EngineMedia {
+  marks?: DeckMark[]
+  stems?: DeckStems
   streamWave?: boolean
   deck: number
   sourceId: string
@@ -33,6 +46,33 @@ const deckRGB = (x: unknown): string | null => typeof x === 'string' && x.length
 const text = (x: unknown, max: number) => typeof x === 'string' ?
   Array.from(x.slice(0, max * 2).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim()).slice(0, max).join('') || null : null
 
+function performanceData(entry: Record<string, unknown>) {
+  const out: Pick<EngineMedia, 'marks' | 'stems'> = {}
+  if (Array.isArray(entry.marks)) {
+    const marks: DeckMark[] = []
+    const limit = durationOK(entry.durationMs) ? entry.durationMs + 250 : MAX_DURATION_MS
+    for (const m of entry.marks.slice(0, 17)) {
+      if (!object(m) || !finite(m.ms) || m.ms < 0 || m.ms > limit || !finite(m.slot) || !Number.isInteger(m.slot)) continue
+      const kind = m.kind
+      if (kind !== 'cue' && kind !== 'saved' && kind !== 'active') continue
+      if (kind === 'active' ? m.slot !== 0 : m.slot < 1 || m.slot > 8) continue
+      const endMs = kind === 'cue' ? m.ms : m.endMs
+      if (!finite(endMs) || endMs < m.ms || endMs > limit) continue
+      marks.push({ kind, slot: m.slot, ms: m.ms, endMs, color: deckRGB(m.color) ?? (kind === 'active' ? '#31eb77' : '#dce4ef') })
+    }
+    out.marks = marks
+  }
+  const s = entry.stems
+  if (object(s) && typeof s.available === 'boolean') {
+    const channels = Array.isArray(s.channels) ? s.channels.slice(0, 4).map(c => ({
+      on: object(c) && typeof c.on === 'boolean' ? c.on : null,
+      color: object(c) ? deckRGB(c.color) : null,
+    })) : []
+    out.stems = { available: s.available, channels }
+  }
+  return out
+}
+
 export interface EngineMediaObservation {
   ref: EngineMedia
   ageMs: number
@@ -60,7 +100,7 @@ export function engineMediaObservations(
       ageMs: entry.ageMs,
       artwork: typeof entry.artwork === 'boolean' ? entry.artwork : null,
       waveform: typeof entry.waveform === 'boolean' ? entry.waveform : null,
-      ref: { deck: entry.deck, sourceId: entry.sourceId, generation: entry.generation,
+      ref: { ...performanceData(entry), deck: entry.deck, sourceId: entry.sourceId, generation: entry.generation,
         title: text(entry.title, 200), artist: text(entry.artist, 160), key: text(entry.key, 16),
         deckColor: deckRGB(entry.deckColor),
         ...(typeof entry.service === 'string' && /^[a-z0-9]{1,32}$/.test(entry.service) ? { service: entry.service } : {}),

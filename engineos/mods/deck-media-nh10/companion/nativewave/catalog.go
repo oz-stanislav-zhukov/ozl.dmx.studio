@@ -35,6 +35,7 @@ type LocalTrack struct {
 }
 
 type MatchedOverview struct {
+	Saved     []Marker `json:"-"`
 	artKey    []byte
 	CoverJPEG []byte `json:"-"`
 	TrackID   int64  `json:"-"`
@@ -239,7 +240,9 @@ func catalogOverview(ctx context.Context, name, relative string, checkJournal fu
 	if err != nil {
 		return MatchedOverview{}, err
 	}
-	return MatchedOverview{TrackID: id, Overview: decoded, artKey: key}, nil
+	var cues, loops []byte
+	_ = tx.QueryRowContext(ctx, "SELECT substr(quickCues,1,8192),substr(loops,1,8192) FROM PerformanceData WHERE trackId=?", id).Scan(&cues, &loops)
+	return MatchedOverview{TrackID: id, Overview: decoded, artKey: key, Saved: markers(decoded, cues, loops)}, nil
 }
 
 // ReadLocal resolves one owned mount and exact catalog row without scanning,

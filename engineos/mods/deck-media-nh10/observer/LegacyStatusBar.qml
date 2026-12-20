@@ -31,7 +31,7 @@ AbstractStatusBar {
             { request: null, requestState: "", previousState: "" }])
 
         readonly property Timer observation: Timer {
-            interval: 850
+            interval: 350
             repeat: true
             triggeredOnStart: false
             running: ozlDeckMedia.ready
@@ -356,6 +356,72 @@ AbstractStatusBar {
             } catch (e) { lane.pin = null }
         }
 
+        function markRGB(c) {
+            if (c && Number.isFinite(c.r)) return opaqueDeckRGB({r:c.r, g:c.g, b:c.b, a:1})
+            return opaqueDeckRGB(c)
+        }
+
+        function deckMarks(view, sr) {
+            const out = []
+            const dd = view && view.deckData
+            if (!dd || !(sr >= 8000 && sr <= 384000)) return out
+            function add(kind, index, start, end, color) {
+                if (!Number.isFinite(start) || start < 0) return
+                const m = {kind:kind, slot:index, ms:Math.round(start * 1000 / sr), color:markRGB(color)}
+                if (kind !== "cue") {
+                    if (!Number.isFinite(end) || end <= start) return
+                    m.endMs = Math.round(end * 1000 / sr)
+                }
+                out.push(m)
+            }
+            const loops = dd.loopRegions
+            for (let n = 1; n <= 8; ++n) {
+                try {
+                    const c = dd.getQuickCue(n)
+                    if (c && c.exists) add("cue", n, c.position, 0, c.color)
+                } catch (e) {}
+                try {
+                    const l = loops && loops.getLoopRegion(n)
+                    if (l && l.filled) add("saved", n, l.inPosition, l.outPosition, l.color)
+                } catch (e) {}
+            }
+            if (loops && loops.loopEnableState && (loops.currentLoopStatus & 3) === 3)
+                add("active", 0, loops.currentLoopInPosition, loops.currentLoopOutPosition, Style.loopActiveColor)
+            return out
+        }
+
+        function deckStems(deck) {
+            const lane = lanes[deck]
+            if (!lane.stemProps) {
+                const names = ["Vocal", "Melody", "Bass", "Drums"]
+                const basePath = "/Engine/Deck" + deck + "/"
+                const paths = ["Stems/", "Track/Stems/", "Stem/", "Track/", ""]
+                const props = []
+                for (let j = 0; j < paths.length; ++j) {
+                    const prefix = basePath + paths[j]
+                    const first = lookup(prefix + "VocalState")
+                    if (typeof first.state !== "boolean" && !Number.isFinite(first.value)) continue
+                    for (let i = 0; i < names.length; ++i)
+                        props.push({bit:lookup(prefix + names[i] + "State"), color:lookup(prefix + names[i] + "Color")})
+                    break
+                }
+                lane.stemProps = props
+                console.log("DeckMedia stem channels", deck, props.length)
+            }
+            const enabled = translator(deck,"Stemmed").state
+            const live = !!(root.scLiveStemsMask & (1 << (deck - 1)))
+            if (!live && enabled === false) return {available:false}
+            if (!live && enabled !== true) return undefined
+            const result = {available:true, channels:[]}
+            for (let i = 0; i < lane.stemProps.length; ++i) {
+                const p = lane.stemProps[i]
+                const bit = p.bit
+                const on = typeof bit.state === "boolean" ? bit.state : (bit.value === 1 ? true : bit.value === 0 ? false : null)
+                result.channels.push({on:on, color:markRGB(p.color.color || p.color.string)})
+            }
+            return result
+        }
+
         function frame(deck, hide) {
             if (deck !== 1 && deck !== 2) return null
             const data = {version: 1, deck: deck, state: "empty", observedAt: Date.now()}
@@ -394,12 +460,14 @@ AbstractStatusBar {
             const sr = translator(deck, "SampleRate").value
             if (Number.isFinite(len) && len > 0 && Number.isFinite(sr) && sr >= 8000 && sr <= 384000)
                 data.durationMs = len * 1000 / sr
+            try { data.marks = deckMarks(deckView, sr) } catch (e) {}
+            try { data.stems = deckStems(deck) } catch (e) {}
             return data
         }
 
         function snapshotJSON(data) {
             const wire = JSON.stringify(data)
-            if (!data.deckUniversalId || wire.length * 3 <= 8192) return wire
+            if (wire.length * 3 <= 8192) return wire
             let bytes = 0
             for (let i = 0; i < wire.length && bytes <= 8192; ++i) {
                 const c = wire.charCodeAt(i)
@@ -411,6 +479,8 @@ AbstractStatusBar {
             }
             if (bytes <= 8192) return wire
             // Never let the optional private pin break ordinary metadata.
+            delete data.marks
+            delete data.stems
             delete data.deckUniversalId
             delete data.deckLibraryUri
             return JSON.stringify(data)

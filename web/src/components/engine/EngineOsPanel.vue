@@ -17,6 +17,7 @@
           <EngineSource :service="media[deck.id]?.service" />
           <span v-if="presentation.stale.has(deck.id)" class="eos__deck-role eos__deck-role--stale">{{ t('engine.staleBadge') }}</span>
           <span v-else-if="deck.master || deck.lead" class="eos__deck-role">{{ t(deck.master ? 'overview.master' : 'overview.lead') }}</span>
+          <EngineStems v-if="!presentation.stale.has(deck.id)" :stems="media[deck.id]?.stems" />
           <span class="eos__deck-tail">
             <EngineMixerTrack
               variant="channel" :label="t('engine.channelFaderPosition', { channel: deck.id })"
@@ -74,7 +75,7 @@
               :title="slip(deck) === null ? t('engine.slipUnavailable') : undefined">{{ slip(deck) === null ? 'SLIP ·' : 'SLIP' }}</span>
           </div>
         </div>
-        <EngineDeckOverview
+        <EngineDeckOverview :points="media[deck.id]?.marks"
           :wave="waveOf(deck.id)?.wave" :position-ms="previewOf(deck) ?? (deck.live ? deck.positionMs : null)"
           :warning="ending(deck)" :interactive="deckLive(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
         />
@@ -100,7 +101,7 @@
     </section>
 
     <section class="eos__waves">
-      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" :detail-progress="waveOf(deck.id)?.detailProgress"
+      <EngineLane v-for="deck in decks" :key="deck.id" :deck="deck" :points="media[deck.id]?.marks" :native-wave="waveOf(deck.id)?.wave" :detail-wave="waveOf(deck.id)?.detail" :detail-progress="waveOf(deck.id)?.detailProgress"
         :interactive="deckLive(deck)" :preview-ms="previewOf(deck)" @seek="(ms, done) => seek(deck.id, ms, done)"
       />
     </section>
@@ -177,6 +178,7 @@ import { deckLights, nearTrackEnd } from '../../services/engineMixer'
 import EngineMixerTrack from './EngineMixerTrack.vue'
 import EngineLane from './EngineLane.vue'
 import EngineSource from './EngineSource.vue'
+import EngineStems from './EngineStems.vue'
 import EngineDeckOverview from './EngineDeckOverview.vue'
 import EngineCover from './EngineCover.vue'
 import EngineTrackLine from './EngineTrackLine.vue'

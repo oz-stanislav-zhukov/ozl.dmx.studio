@@ -35,20 +35,38 @@ type mediaLocation struct {
 	revision   uint64
 }
 
+type deckMark struct {
+	Kind  string  `json:"kind"`
+	Slot  int     `json:"slot"`
+	MS    int     `json:"ms"`
+	EndMS int     `json:"endMs,omitempty"`
+	Color deckRGB `json:"color,omitempty"`
+}
+type stemChannel struct {
+	On    *bool   `json:"on"`
+	Color deckRGB `json:"color,omitempty"`
+}
+type deckStems struct {
+	Available bool          `json:"available"`
+	Channels  []stemChannel `json:"channels,omitempty"`
+}
+
 type mediaTrack struct {
-	StreamWave string   `json:"streamWave,omitempty"`
-	Service    string   `json:"service,omitempty"`
-	Deck       int      `json:"deck"`
-	SourceID   string   `json:"sourceId"`
-	Generation string   `json:"generation"`
-	AgeMS      *float64 `json:"ageMs"`
-	Title      string   `json:"title,omitempty"`
-	Artist     string   `json:"artist,omitempty"`
-	Key        string   `json:"key,omitempty"`
-	DeckColor  deckRGB  `json:"deckColor,omitempty"`
-	DurationMS float64  `json:"durationMs,omitempty"`
-	Artwork    bool     `json:"artwork,omitempty"`
-	Waveform   bool     `json:"waveform,omitempty"`
+	Marks      []deckMark `json:"marks,omitempty"`
+	Stems      *deckStems `json:"stems,omitempty"`
+	StreamWave string     `json:"streamWave,omitempty"`
+	Service    string     `json:"service,omitempty"`
+	Deck       int        `json:"deck"`
+	SourceID   string     `json:"sourceId"`
+	Generation string     `json:"generation"`
+	AgeMS      *float64   `json:"ageMs"`
+	Title      string     `json:"title,omitempty"`
+	Artist     string     `json:"artist,omitempty"`
+	Key        string     `json:"key,omitempty"`
+	DeckColor  deckRGB    `json:"deckColor,omitempty"`
+	DurationMS float64    `json:"durationMs,omitempty"`
+	Artwork    bool       `json:"artwork,omitempty"`
+	Waveform   bool       `json:"waveform,omitempty"`
 }
 
 type mediaSummary struct {
@@ -220,6 +238,12 @@ func (m *mediaRelay) readMediaAndMixer(parent context.Context, at mediaLocation)
 		}
 		if entry.StreamWave != "ready" && entry.StreamWave != "overview" {
 			entry.StreamWave = ""
+		}
+		if len(entry.Marks) > 17 {
+			entry.Marks = nil
+		}
+		if entry.Stems != nil && len(entry.Stems.Channels) > 4 {
+			entry.Stems = nil
 		}
 		tracks = append(tracks, entry)
 	}
