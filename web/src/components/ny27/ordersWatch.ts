@@ -6,6 +6,8 @@ import { followOrders } from './orderTracks'
 // the site at once over the live feed, counts the unseen ones for the rail and
 // lets the search (and, with its switch, the upload) start by itself.
 export const unseenOrders = ref(0)
+// New requests the orders tab has not shown yet: it brings them into view.
+export const arrivedOrders = ref<ReadonlySet<string>>(new Set())
 let looking = false
 let take: ((requests: readonly Ny27Order[]) => void) | undefined
 let kick: (() => void) | undefined
@@ -33,6 +35,7 @@ export function watchOrders(tell: (orders: Ny27Order[]) => void) {
     queued.value = rows
     fresh.value = true
     if (!arrived.length) return
+    arrivedOrders.value = new Set([...arrivedOrders.value, ...arrived.map(row => row.id)])
     if (!looking) unseenOrders.value += arrived.length
     tell(arrived)
   }

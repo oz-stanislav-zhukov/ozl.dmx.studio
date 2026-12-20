@@ -189,7 +189,7 @@ import MusicPicker from './MusicPicker.vue'
 import OrderTrackBadge from './OrderTrackBadge.vue'
 import { orderQuery } from './orderMatch'
 import { autoFind, autoLoad, offline, tracks, work } from './orderTracks'
-import { shareOrders } from './ordersWatch'
+import { arrivedOrders, shareOrders } from './ordersWatch'
 import { choose, preferred, useMusicCopy } from './music'
 import { ny27RequestDraft } from '../ny27requests/ny27RequestsDraft'
 import { ny27AdminUrl } from './ny27'
@@ -249,6 +249,25 @@ const tabs = computed(() => MODES.map(id => ({
 })))
 const group = computed(() => grouped.value[tab.value])
 const visible = computed(() => group.value.slice(0, limit.value))
+// A request that just came from the site: glide to it and let it glow briefly.
+watch([arrivedOrders, visible, tab], async () => {
+  if (!arrivedOrders.value.size || tab.value !== 'queued') return
+  await nextTick()
+  const shown = [...arrivedOrders.value].flatMap(id => {
+    const row = listPanel.value?.querySelector<HTMLElement>('[data-order-id="' + CSS.escape(id) + '"]')
+    return row ? [row] : []
+  })
+  if (!shown.length) return
+  shown[0]!.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  for (const row of shown) {
+    row.classList.remove('is-arrived')
+    void row.offsetWidth // starts the glow again
+    row.classList.add('is-arrived')
+    window.setTimeout(() => row.classList.remove('is-arrived'), 2200)
+  }
+  const done = new Set(shown.map(row => row.dataset.orderId))
+  arrivedOrders.value = new Set([...arrivedOrders.value].filter(id => !done.has(id)))
+}, { flush: 'post' })
 const duplicates = computed(() => ny27DuplicateRequests(grouped.value.queued))
 const canChange = computed(() => fresh.value && !reading.value && !pending.value)
 const canUndo = computed(() => {
