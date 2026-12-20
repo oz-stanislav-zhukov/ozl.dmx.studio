@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { beam, box, darkInk, glow, shellInk, stage } from './stageScene'
+import { beam, box, darkInk, glow, stage } from './stageScene'
 
 // BEKBOES DW-8BLL drawn from the values the Studio sends, nothing more:
 // base turns with pan (A016), the head spins with A018, the half-heads with
@@ -15,6 +15,15 @@ const TURN = Math.PI * 2
 const PAN_RANGE = Math.PI * 3 // 540 degrees
 const HEAD_TOP = TURN * .7 // turns per second at the fastest head speed
 const PANEL_TOP = TURN * 1.2
+// The pan motor: about half a turn per second at most, easing in and out.
+const PAN_TOP = Math.PI, PAN_PUSH = Math.PI * 2
+function motor(at: number, speed: number, goal: number, dt: number) {
+  const left = goal - at
+  const want = Math.sign(left) * Math.min(PAN_TOP, Math.sqrt(2 * PAN_PUSH * Math.abs(left)))
+  speed += Math.max(-PAN_PUSH * dt, Math.min(PAN_PUSH * dt, want - speed))
+  at += speed * dt
+  return Math.abs(goal - at) < .002 && Math.abs(speed) < .05 ? [goal, 0] : [at, speed]
+}
 
 // A018 as the helper sends it: 0 and 255 stand, nearer the middle is faster,
 // the lower half turns one way and the upper half the other.
@@ -99,20 +108,21 @@ export function bekScene(canvas: HTMLCanvasElement) {
     return { lamp, flare }
   })
 
-  // Two half-heads in front and behind: drums along the tilt axis (X),
-  // each turning around it with two balls on opposite sides of its body.
+  // Two half-heads in front of and behind the head box (owner's photos):
+  // rounded square blocks turning around the axis that points out of the
+  // head (Z), two balls on opposite edges, the front one has the green
+  // laser in the middle of its outer face. The back one is its mirror.
   const halves = [1, -1].map(side => {
     const turn = new THREE.Group()
-    turn.position.z = side * .72
+    turn.position.z = side * .64
     head.add(turn)
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 1.15, 16).rotateZ(Math.PI / 2), shellInk)
-    turn.add(drum)
+    turn.add(box(1.04, 1.04, .56, .2))
     // Two balls on opposite sides of each drum, as on the fixture.
     const balls = [0, Math.PI].map(angle => {
       const b = ball()
       const holder = new THREE.Group()
-      holder.rotation.x = angle
-      b.group.position.y = .42
+      holder.rotation.z = angle
+      b.group.position.y = .5
       holder.add(b.group)
       turn.add(holder)
       return b
@@ -121,8 +131,8 @@ export function bekScene(canvas: HTMLCanvasElement) {
   })
   // The green laser looks out of the front half-head's end face.
   const laserB = aperture()
-  laserB.rotation.z = -Math.PI / 2
-  laserB.position.x = .58
+  laserB.rotation.x = Math.PI / 2
+  laserB.position.z = .29
   halves[0]!.turn.add(laserB)
 
   // As the owner marked them: the red laser looks out of the head top,
@@ -131,7 +141,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
   laserA.add(...red.map(fan => fan.lines))
   laserB.add(...green.map(fan => fan.lines))
 
-  let pan = 0, spin = 0
+  let pan = 0, panSpeed = 0, spin = 0
 
   function sweep(fan: ReturnType<typeof laserFan>, value: number, t: number, offset: number) {
     const on = value > 0
@@ -149,7 +159,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
 
   return (v, dt, t) => {
     const ease = 1 - Math.exp(-dt / .14)
-    pan += (((v?.pan ?? 128) - 128) / 255 * PAN_RANGE - pan) * ease
+    ;[pan, panSpeed] = motor(pan, panSpeed, ((v?.pan ?? 128) - 128) / 255 * PAN_RANGE, dt)
     yoke.rotation.y = pan
     spin += headSpeed(v?.spin ?? 0) * HEAD_TOP * dt
     head.rotation.x = spin
@@ -158,7 +168,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
       if (move.angle === null) half.angle += move.speed * PANEL_TOP * dt
       else half.angle += (move.angle - half.angle) * ease
       // The two half-heads are mirror images: the back one turns the other way.
-      half.turn.rotation.x = i ? -half.angle : half.angle
+      half.turn.rotation.z = i ? -half.angle : half.angle
     })
 
     const dim = (v?.dim ?? 0) / 255
