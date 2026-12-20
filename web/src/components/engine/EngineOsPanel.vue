@@ -57,7 +57,7 @@
         <div class="eos__deck-meta">
           <div class="eos__deck-values">
             <span class="eos__meta-tempo">
-              <span class="eos__meta-bpm">{{ fmtBpm(deck) }}</span>
+              <span class="eos__meta-bpm" :class="{ 'eos__meta-bpm--clash': clash(deck) > 0 }" :style="clash(deck) > 0 ? { '--clash': clash(deck).toFixed(2) } : undefined">{{ fmtBpm(deck) }}</span>
               <small>BPM</small>
             </span>
             <span
@@ -168,6 +168,7 @@ import { useI18n } from 'vue-i18n'
 import { useShowStore } from '../../stores/show'
 import { awakeStore } from '../../services/awakeStore'
 import { positionText, type EngineDeck } from '../../services/engineTelemetry'
+import { tempoClash } from '../../services/engineTempo'
 import { EnginePresentationCache } from '../../services/enginePresentation'
 import { engineKeyInk } from '../../services/engineKeyInk'
 import { useEngineAssets } from '../../services/engineAssets'
@@ -218,6 +219,9 @@ const mixVisible = computed(() => bottom.value === 'mix')
 const presentationCache = new EnginePresentationCache()
 const presentation = computed(() => presentationCache.read(show.status, show.connected, show.statusElapsedMs, show.rtt, performance.now()))
 const decks = computed(() => presentation.value.decks)
+// The tempo of a deck that is not the master blinks when it does not fit.
+const masterBpm = computed(() => decks.value.find(deck => deck.master && deck.live)?.bpm ?? null)
+const clash = (deck: EngineDeck) => deck.master || !deck.live ? 0 : tempoClash(deck.bpm, masterBpm.value)
 const media = computed(() => presentation.value.media)
 const mixer = computed(() => presentation.value.mixer)
 const lights = computed(() => deckLights(show.status, show.connected, show.statusElapsedMs + Math.max(0, show.rtt || 0) / 2))
