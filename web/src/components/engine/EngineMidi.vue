@@ -23,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onDeactivated, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { noteName } from '../../services/midiKeys'
 import UIIcon from '../../shared/ui/UIIcon.vue'
@@ -59,6 +59,7 @@ function letGo() {
   clicked = null
 }
 onBeforeUnmount(letGo)
+onDeactivated(letGo)
 function hint(note: number) {
   const mark = marks.value.get(note)
   if (!mark) return { content: '', onShow: () => false as const }

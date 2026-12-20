@@ -33,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { EngineDeck } from '../../services/engineTelemetry'
 import { shape, type Envelope } from '../../services/engineWave'
@@ -143,6 +143,10 @@ function placeMarks(base: Tile, x: number, phase: number | null) {
   drawn = { tile: base, at: bar }
   marks.value = Array.from({ length: Math.ceil(base.width / gap) + 1 }, (_, k) => ({ k, x: +(bar + k * gap).toFixed(2), down: k % 4 === 0 }))
 }
-onMounted(draw)
-onBeforeUnmount(() => cancelAnimationFrame(frame))
+const rest = () => cancelAnimationFrame(frame)
+const run = () => { rest(); draw() }
+onMounted(run)
+onActivated(run)
+onDeactivated(rest)
+onBeforeUnmount(rest)
 </script>

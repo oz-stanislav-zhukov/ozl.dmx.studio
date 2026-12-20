@@ -51,7 +51,7 @@ async function pull(path: string, signal: AbortSignal, max: number, timeoutMs = 
   return { bytes, mime, status: res.status }
 }
 
-export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>) {
+export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>, { detail = true } = {}) {
   const assets = shallowRef<Record<number, EngineAsset>>({})
   type Job = { abort: AbortController; url?: string; timer?: ReturnType<typeof setTimeout> }
   type Active = { key: string; detailMode?: LaneWaveMode; jobs: Partial<Record<AssetKind, Job>> }
@@ -210,7 +210,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
         slot.detailMode = laneWaveMode.value
       }
       for (const kind of ['artwork', 'waveform', 'detail'] as const) {
-        if (kind === 'detail' ? !ref.streamWave && ref.waveform && laneWaveMode.value !== 'simple' : ref[kind]) {
+        if (kind === 'detail' ? detail && !ref.streamWave && ref.waveform && laneWaveMode.value !== 'simple' : ref[kind]) {
           if (!slot.jobs[kind]) start(ref, slot, kind)
         } else if (slot.jobs[kind]) {
           cancel(slot, kind)

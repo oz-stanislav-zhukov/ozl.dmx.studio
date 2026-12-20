@@ -1,8 +1,8 @@
 <template>
   <div class="studio-monitor__top">
-    <section class="section monitor-stage" aria-labelledby="monitor-stage-title">
+    <section class="ov-card monitor-stage" aria-labelledby="monitor-stage-title">
       <div class="section__header">
-        <h2 id="monitor-stage-title"><UIIcon name="bounding-box-circles" :size="15" />{{ t('stage') }}</h2>
+        <h2 id="monitor-stage-title">{{ t('stage') }}</h2>
         <span id="monitor-layout-hint" class="studio-monitor__hint monitor-stage__layout-hint">
           <UIIcon v-if="editRevision" name="arrows-move" :size="13" />{{ t(availability) }}
         </span>
@@ -17,7 +17,7 @@
             v-for="pin in pins" :key="pin.key" type="button"
             class="monitor-stage__pin studio-monitor__button"
             :class="{ 'monitor-stage__pin--edge': pin.y > 0.74 }"
-            :style="{ left: pin.x * 100 + '%', top: pin.y * 100 + '%' }"
+            :style="{ left: pin.x * 100 + '%', top: pin.y * 100 + '%', '--light': colours.get(pin.fixture.index) }"
             v-tippy="{ content: pin.description, theme: 'ozl', placement: 'top' }"
             :aria-label="pin.description"
             :aria-pressed="pin.selected"
@@ -39,7 +39,7 @@
           </button>
           <div v-if="preview" class="monitor-stage__pin monitor-stage__preview studio-monitor__button"
             :class="{ 'monitor-stage__pin--edge': preview.position.y > 0.74 }"
-            :style="{ left: preview.position.x * 100 + '%', top: preview.position.y * 100 + '%' }"
+            :style="{ left: preview.position.x * 100 + '%', top: preview.position.y * 100 + '%', '--light': colours.get(preview.fixture.index) }"
             :data-coverage="coverage.get(preview.fixture.index)?.state" aria-hidden="true">
             <span class="monitor-stage__mark"><span class="studio-monitor__dot" />{{ formatAddress(preview.fixture.address) }}</span>
             <span class="monitor-stage__name">{{ preview.fixture.name }}</span>
@@ -62,10 +62,10 @@
         :data-layout-feedback="feedback" role="status">{{ t(feedbackLabel[feedback]) }}</p>
     </section>
 
-    <section class="section monitor-fixtures" aria-labelledby="monitor-fixtures-title">
+    <section class="ov-card monitor-fixtures" aria-labelledby="monitor-fixtures-title">
       <div class="section__header">
         <h2 id="monitor-fixtures-title">
-          <UIIcon name="list-ul" :size="15" />{{ t('fixtures') }}
+          {{ t('fixtures') }}
           <span v-if="!loading" class="studio-monitor__count">{{ fixtures.length }}</span>
         </h2>
         <span v-if="historical" class="studio-monitor__hint">{{ t('lastPatch') }}</span>
@@ -80,7 +80,7 @@
           :aria-pressed="selected === fixture.index" :data-coverage="coverage.get(fixture.index)?.state"
           @click="emit('select', fixture.index)"
         >
-          <span class="monitor-fixtures__icon"><UIIcon name="lamp" :size="15" /></span>
+          <span class="ov-glow" :style="{ '--light': colours.get(fixture.index) }" aria-hidden="true" />
           <span class="monitor-fixtures__identity">
             <strong>{{ fixture.name }}</strong>
             <span v-if="fixture.profile !== fixture.name">{{ fixture.profile }}</span>
@@ -108,6 +108,7 @@ import './monitor-stage-layout.scss'
 import { fixturePins, fixtureRange, formatAddress, type Coverage, type MonitorFixture } from './monitorData'
 
 const props = defineProps<{
+  colours: ReadonlyMap<number, string | undefined>
   fixtures: readonly MonitorFixture[]
   coverage: ReadonlyMap<number, Coverage>
   selected: number | null

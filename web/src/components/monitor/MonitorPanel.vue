@@ -1,12 +1,9 @@
 <template>
-  <div class="panel studio-workspace studio-monitor">
-    <WorkspaceHeader icon="display" :title="t('title')" :subtitle="t('subtitle')">
-      <span class="studio-monitor__connection" role="status">
-        <span class="studio-monitor__badge" :data-coverage="show.connected ? 'complete' : 'none'">
-          <span class="studio-monitor__dot" aria-hidden="true" />{{ connectionLabel }}
-        </span>
-      </span>
-    </WorkspaceHeader>
+  <div class="studio-monitor">
+    <header class="ov-head">
+      <h1>{{ t('title') }}</h1>
+      <ul class="ov-head__states" role="status"><li :data-on="show.connected">{{ connectionLabel }}</li></ul>
+    </header>
 
     <MonitorReadout :report="readout" />
     <p v-if="show.dirty" class="studio-monitor__draft studio-monitor__hint">
@@ -14,7 +11,7 @@
     </p>
 
     <MonitorStage
-      :fixtures="stageFixtures" :coverage="coverage" :selected="selected"
+      :fixtures="stageFixtures" :coverage="coverage" :colours="colours" :selected="selected"
       :loading="show.loading" :historical="!show.connected && !!show.status"
       :edit-revision="editRevision" :availability="availability" :can-reset="canReset" :feedback="feedback"
       @select="selectFixture" @move="move" @reset="reset"
@@ -29,14 +26,13 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import WorkspaceHeader from '../overview/WorkspaceHeader.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import { useShowStore } from '../../stores/show'
 import MonitorStage from './MonitorStage.vue'
 import MonitorChannels from './MonitorChannels.vue'
 import MonitorReadout from './MonitorReadout.vue'
 import { monitorReadout } from './monitorReadout'
-import { EMPTY_FRAME, fixtureCoverage, monitorFixtures, monitorFrames, monitorUniverses } from './monitorData'
+import { EMPTY_FRAME, assignedCells, fixtureCoverage, sentColour, monitorFixtures, monitorFrames, monitorUniverses } from './monitorData'
 import { useMonitorI18n } from './monitorStrings'
 import { useMonitorPositionSave } from './useMonitorPositionSave'
 import './studio-monitor.scss'
@@ -59,6 +55,7 @@ const frame = computed(() => universe.value === null ? EMPTY_FRAME : frames.valu
 const universeFixtures = computed(() => fixtures.value.filter(item => item.universe === universe.value))
 const coverage = computed(() => new Map(fixtures.value.map(f => [f.index, fixtureCoverage(f, frames.value.get(f.universe) ?? EMPTY_FRAME)])))
 
+const colours = computed(() => new Map(fixtures.value.map(f => [f.index, sentColour(assignedCells(f, frames.value.get(f.universe) ?? EMPTY_FRAME))])))
 const running = computed(() => show.connected && show.status?.running === true)
 const expired = computed(() => show.statusElapsedMs > 1500)
 const readout = computed(() => monitorReadout(show.status, show.audioView, show.connected, show.loading, expired.value))

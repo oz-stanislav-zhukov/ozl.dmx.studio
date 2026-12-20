@@ -1,0 +1,132 @@
+// Shared look of Overview and Monitor: large soft surfaces, few lines,
+// numbers first. Colours come from the theme.
+.studio-overview,
+.studio-monitor {
+  --ov-surface: color-mix(in srgb, var(--color-chrome-bg) 78%, var(--color-editor-bg));
+  --ov-raised: color-mix(in srgb, var(--color-text) 6%, transparent);
+  --ov-track: color-mix(in srgb, var(--color-text) 11%, transparent);
+  --ov-edge: inset 0 1px color-mix(in srgb, var(--color-text-strong) 7%, transparent);
+  --ov-round: 18px;
+  container: overview / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+
+  :where(h1, h2, h3, p, dl, dd, ul) { margin: 0; padding: 0; }
+  :where(ul) { list-style: none; }
+  :where(small) { color: var(--color-text-secondary); font-weight: 500; }
+}
+
+.ov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 4px 4px 2px;
+
+  h1 { color: var(--color-text-strong); font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+  &__states { display: flex; flex-wrap: wrap; gap: 6px; }
+  &__states li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--ov-raised);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 550;
+
+    &::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-subtle); }
+    &[data-on='true'] { color: var(--color-text-strong); }
+    &[data-on='true']::before { background: var(--color-action-run); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-action-run) 22%, transparent); }
+  }
+}
+
+.studio-overview .ov-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.studio-overview .ov-note--warn { color: var(--ui-toast-warn); }
+
+.ov-card {
+  min-width: 0;
+  padding: 20px;
+  border-radius: var(--ov-round);
+  background: var(--ov-surface);
+  box-shadow: var(--ov-edge);
+
+  h2 { color: var(--color-text-strong); font-size: 14px; font-weight: 650; }
+  > header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+}
+.ov-empty { color: var(--color-text-secondary); font-size: 13px; }
+
+.ov-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ov-track);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+  &[data-on='true'] { background: color-mix(in srgb, var(--color-action-run) 24%, transparent); color: var(--color-text-strong); }
+}
+
+.ov-glow {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--light, var(--ov-track));
+  box-shadow: 0 0 16px 1px var(--light, transparent);
+}
+
+.ov-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ov-track);
+  > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-accent);
+    transform: translateX(calc((var(--part) - 1) * 100%));
+    transition: transform .12s linear;
+  }
+}
+
+// Every channel is a small fader filled from below.
+.studio-overview, .studio-monitor {
+  .monitor-slots { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+  .monitor-slots__cell {
+    isolation: isolate;
+    min-height: 66px;
+    padding: 6px 4px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--ov-raised);
+  }
+  .monitor-slots__cell[data-state='missing'] { background: transparent; box-shadow: inset 0 0 0 1px var(--ov-track); }
+  .monitor-slots__cell[data-state='zero'] .monitor-slots__value { color: var(--color-text-secondary); }
+  .monitor-slots__address { font-size: 10px; }
+  .monitor-slots__value { font-size: 17px; font-weight: 700; line-height: 1.25; }
+  .monitor-slots__name { font-size: 10px; }
+  .monitor-slots__meter {
+    z-index: -1;
+    inset: auto 0 0;
+    width: auto;
+    height: calc(var(--monitor-slot-level) * 100%);
+    background: color-mix(in srgb, var(--monitor-slot-tone) 34%, transparent);
+  }
+}

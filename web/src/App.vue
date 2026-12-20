@@ -20,8 +20,8 @@
     />
     <main class="main">
       <div ref="mainBody" class="main__body" :class="{ 'main__body--flush': activePanel === 'engineos' }">
-        <!-- These two keep what was open and selected; others own timers or sockets and start anew. -->
-        <KeepAlive :include="['ManualFixturesPanel', 'LightLooksPanel']">
+        <!-- These keep what was open, selected and loaded; others own timers or sockets and start anew. -->
+        <KeepAlive :include="['EngineOsPanel', 'OverviewPanel', 'ManualFixturesPanel', 'LightLooksPanel']">
         <EngineOsPanel v-if="activePanel === 'engineos'" />
         <OverviewPanel v-else-if="activePanel === 'overview'" />
         <ConsolePanel v-else-if="activePanel === 'console'" />

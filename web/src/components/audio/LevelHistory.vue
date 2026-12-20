@@ -22,6 +22,7 @@
             x1="0" :x2="240" :y1="dbToY(db)" :y2="dbToY(db)" />
           <line v-for="x in TIME_TICKS" :key="`v${x}`" class="lhistory__grid"
             :x1="x" :x2="x" y1="0" y2="56" />
+          <polygon v-if="points" class="lhistory__area" :points="area" />
           <polyline
             v-if="points"
             :points="points"
@@ -125,5 +126,9 @@ const points = computed(() => {
       return `${x.toFixed(1)},${dbToY(s.db).toFixed(1)}`
     })
     .join(' ')
+})
+const area = computed(() => {
+  const first = points.value.split(',')[0], last = points.value.split(' ').at(-1)!.split(',')[0]
+  return `${first},${PLOT_H} ${points.value} ${last},${PLOT_H}`
 })
 </script>

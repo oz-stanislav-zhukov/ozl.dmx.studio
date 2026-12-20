@@ -3,7 +3,7 @@
     cursor: grab;
     touch-action: none;
 
-    &:active { cursor: grabbing; transform: translate(-50%, -50%); }
+    &:active { cursor: grabbing; }
     &:focus-visible { outline-offset: 2px; }
   }
 
@@ -12,8 +12,8 @@
   &__preview.monitor-stage__pin.studio-monitor__button {
     z-index: 5;
     pointer-events: none;
-    background: var(--ui-control-selected-bg);
-    border-color: var(--color-focus);
+    outline: 2px solid var(--color-focus);
+    outline-offset: 4px;
     transition: none;
   }
 
@@ -32,8 +32,8 @@
 
   &__reset.studio-monitor__button {
     min-height: 28px;
-    padding: 0 7px;
-    border-radius: 5px;
+    padding: 0 12px;
+    border-radius: 9px;
     display: inline-flex;
     align-items: center;
     gap: 5px;

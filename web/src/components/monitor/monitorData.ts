@@ -151,3 +151,12 @@ export function formatAddress(n: number) {
 export function fixtureRange(f: MonitorFixture): string {
   return formatAddress(f.address) + (f.end !== null && f.end !== f.address ? '–' + formatAddress(f.end) : '')
 }
+
+// The colour of the sent red, green, blue and white values, for fixtures that have them.
+export function sentColour(cells: readonly MonitorCell[]): string | undefined {
+  const of = (name: string) => cells.find(cell => cell.label.trim().toLowerCase() === name)?.value ?? null
+  const rgb = [of('red'), of('green'), of('blue')]
+  if (rgb.some(value => value === null)) return undefined
+  const white = of('white') ?? 0
+  return rgb.some(Boolean) || white ? `rgb(${rgb.map(value => Math.min(255, value! + white)).join(' ')})` : undefined
+}

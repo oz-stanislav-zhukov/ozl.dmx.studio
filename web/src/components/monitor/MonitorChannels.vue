@@ -1,7 +1,7 @@
 <template>
-  <section class="section monitor-channels" aria-labelledby="monitor-channels-title">
+  <section class="ov-card monitor-channels" aria-labelledby="monitor-channels-title">
     <div class="section__header monitor-channels__head">
-      <h2 id="monitor-channels-title"><UIIcon name="grid-3x3-gap" :size="15" />{{ t('channels') }}</h2>
+      <h2 id="monitor-channels-title">{{ t('channels') }}</h2>
       <div class="monitor-channels__summary" v-if="universe !== null">
         <span class="studio-monitor__badge">{{ t('assigned', { n: assigned }) }}</span>
         <span v-if="frame.received" class="studio-monitor__badge" data-testid="monitor-frame-count">
@@ -47,7 +47,7 @@
               type="button" class="monitor-channels__group-title studio-monitor__button"
               :aria-pressed="group.fixture.index === selected" @click="emit('select', group.fixture.index)"
             >
-              <strong>{{ group.fixture.name }}</strong>
+              <span class="ov-glow" :style="{ '--light': sentColour(group.cells) }" aria-hidden="true" /><strong>{{ group.fixture.name }}</strong>
               <span>A{{ fixtureRange(group.fixture) }}</span>
             </button>
             <MonitorSlotGrid v-if="group.cells.length" :cells="group.cells" :label="group.fixture.name" show-labels />
@@ -69,7 +69,7 @@ import UIIcon from '../../shared/ui/UIIcon.vue'
 import UISelect from '../../shared/ui/UISelect.vue'
 import MonitorSlotGrid from './MonitorSlotGrid.vue'
 import { useMonitorI18n } from './monitorStrings'
-import { assignedCells, fixtureRange, universeCells, type MonitorFixture, type MonitorFrame } from './monitorData'
+import { assignedCells, fixtureRange, sentColour, universeCells, type MonitorFixture, type MonitorFrame } from './monitorData'
 
 const props = defineProps<{
   frame: MonitorFrame

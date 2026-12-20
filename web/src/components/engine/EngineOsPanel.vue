@@ -190,6 +190,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useShowStore } from '../../stores/show'
+import { awakeStore } from '../../services/awakeStore'
 import { positionText, type EngineDeck } from '../../services/engineTelemetry'
 import { EnginePresentationCache } from '../../services/enginePresentation'
 import { engineKeyInk } from '../../services/engineKeyInk'
@@ -206,7 +207,7 @@ import EngineTrackLine from './EngineTrackLine.vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import { deckBusy, deckControlError, deckControlUnlocked, deckFadersEnabled, sendDeck } from '../../services/deckControl'
 
-const show = useShowStore()
+const show = awakeStore(useShowStore())
 const { t } = useI18n()
 const audio = computed(() => show.connected && show.audioView?.available && show.audioView.state !== 'stale' ? show.audioView : null)
 // Keep the meter rows in place (empty, no values) through a short link gap.
