@@ -10,5 +10,5 @@ async function request<T>(path:string,data?:unknown):Promise<T>{
 export const getConnection=()=>request<ConnectionState>('')
 export const saveConnection=(config:ConnectionConfig)=>request<ConnectionState>('',config)
 export const testConnection=(config:ConnectionConfig)=>request<Diagnostics>('/test',config)
-export async function reconnectConnection(){const state=await request<ConnectionState>('/reconnect',{});if(state.connected)window.location.reload();return state}
+export async function reconnectConnection(reload=true){const state=await request<ConnectionState>('/reconnect',{});if(state.connected&&reload)window.location.reload();return state}
 export const defaultConnection=()=>request<ConnectionConfig>('/defaults')

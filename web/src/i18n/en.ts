@@ -92,6 +92,10 @@ const en: typeof ru = {
     start: 'Start output',
     blackout: 'Blackout: stop output',
     revert: 'Revert local edits',
+    connect: 'Connect',
+    connecting: 'Connecting…',
+    connectHint: 'No link to the console. Connect again',
+    connectDenied: 'The console answers but did not accept the SSH key. If it has just started, try again in a minute.',
   },
   overview: {
     title: 'Overview',

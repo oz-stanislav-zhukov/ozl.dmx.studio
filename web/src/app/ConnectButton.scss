@@ -1,0 +1,17 @@
+.show-toolbar .ui-button.connect-button {
+  --button-surface: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  --button-tint: var(--color-accent);
+  height: 28px;
+  margin-right: 4px;
+  color: var(--color-text-strong);
+  font-weight: 600;
+  white-space: nowrap;
+
+  .bi { color: var(--color-accent); }
+  &:disabled { opacity: 1; }
+
+  @media (max-width: 640px) { span[role='status'] { display: none; } }
+}
+
+.connect-button-enter-active, .connect-button-leave-active { transition: opacity .2s, transform .2s; }
+.connect-button-enter-from, .connect-button-leave-to { opacity: 0; transform: translateX(8px) scale(.96); }

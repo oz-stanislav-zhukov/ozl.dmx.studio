@@ -1,5 +1,6 @@
 <template>
   <div class="show-toolbar" role="toolbar" :aria-label="t('toolbar.group')">
+    <ConnectButton />
     <button
       type="button"
       class="ui-button ui-button--icon"
@@ -49,6 +50,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import ConnectButton from './ConnectButton.vue'
 import './ShowToolbar.scss'
 import { useShowStore } from '../stores/show'
 
