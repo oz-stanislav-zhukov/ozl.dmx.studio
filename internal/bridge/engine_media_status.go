@@ -36,6 +36,7 @@ type mediaLocation struct {
 }
 
 type mediaTrack struct {
+	StreamWave string   `json:"streamWave,omitempty"`
 	Deck       int      `json:"deck"`
 	SourceID   string   `json:"sourceId"`
 	Generation string   `json:"generation"`
@@ -212,6 +213,9 @@ func (m *mediaRelay) readMediaAndMixer(parent context.Context, at mediaLocation)
 		entry.Key = limitedMediaText(entry.Key, 16)
 		if entry.DurationMS < 0 || entry.DurationMS > 21600000 {
 			entry.DurationMS = 0
+		}
+		if entry.StreamWave != "ready" && entry.StreamWave != "overview" {
+			entry.StreamWave = ""
 		}
 		tracks = append(tracks, entry)
 	}

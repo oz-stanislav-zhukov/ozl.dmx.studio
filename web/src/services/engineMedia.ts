@@ -3,6 +3,7 @@ import type { Envelope } from './engineWave'
 
 export type AssetKind = 'artwork' | 'waveform' | 'detail'
 export interface EngineMedia {
+  streamWave?: boolean
   deck: number
   sourceId: string
   generation: string
@@ -62,6 +63,7 @@ export function engineMediaObservations(
         title: text(entry.title, 200), artist: text(entry.artist, 160), key: text(entry.key, 16),
         deckColor: deckRGB(entry.deckColor),
         durationMs: durationOK(entry.durationMs) ? entry.durationMs : null,
+        ...(entry.streamWave === 'ready' || entry.streamWave === 'overview' ? { streamWave: true } : {}),
         artwork: entry.artwork === true, waveform: entry.waveform === true },
     }
   }

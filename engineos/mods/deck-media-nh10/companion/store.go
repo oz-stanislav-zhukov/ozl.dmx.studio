@@ -36,6 +36,7 @@ type sample struct {
 }
 
 type deckMedia struct {
+	StreamWave string  `json:"streamWave,omitempty"`
 	Deck       int     `json:"deck"`
 	SourceID   string  `json:"sourceId"`
 	Generation string  `json:"generation"`
@@ -185,6 +186,18 @@ func (s *store) status(now time.Time) []deckMedia {
 		r := &s.decks[i]
 		if fresh(r, now) {
 			v := r.deckMedia
+			if r.apple && r.wave.track != nil {
+				switch {
+				case len(r.wave.detail) > 0:
+					v.Waveform = true
+					v.StreamWave = "ready"
+				case r.wave.streamDone:
+					v.StreamWave = "overview"
+				default:
+					v.Waveform = false
+					v.StreamWave = "analyzing"
+				}
+			}
 			v.Artwork = v.Artwork || len(r.wave.cover) > 0
 			v.AgeMS = now.Sub(r.received).Milliseconds()
 			out = append(out, v)

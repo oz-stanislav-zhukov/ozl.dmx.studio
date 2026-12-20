@@ -12,16 +12,20 @@ import (
 type nativeOverviewLoader func(context.Context, nativewave.LocalTrack) (nativewave.MatchedOverview, error)
 
 type waveState struct {
-	track       *nativewave.LocalTrack
-	body        []byte
-	cover       []byte
-	audio       nativewave.AudioFile
-	pending     bool
-	attempts    int
-	nextTry     time.Time
-	firstProven time.Time
-	outcome     nativewave.Outcome
-	volume      *nativewave.VolumeDetails
+	detail         []byte
+	streamDone     bool
+	streamAttempts int
+	retryStream    time.Time
+	track          *nativewave.LocalTrack
+	body           []byte
+	cover          []byte
+	audio          nativewave.AudioFile
+	pending        bool
+	attempts       int
+	nextTry        time.Time
+	firstProven    time.Time
+	outcome        nativewave.Outcome
+	volume         *nativewave.VolumeDetails
 }
 
 type waveJob struct {
@@ -103,6 +107,9 @@ func (s *store) loadNativeOverview(ctx context.Context, job waveJob, clock func(
 		return // reloaded or unpublished while the DB was being read
 	}
 	r.wave.pending = false
+	if fresh(r, clock()) && ctx.Err() == nil && len(cover) > 0 {
+		r.wave.cover = cover
+	}
 	switch {
 	case !fresh(r, clock()):
 		r.wave.outcome = nativewave.OutcomeStale
@@ -114,7 +121,7 @@ func (s *store) loadNativeOverview(ctx context.Context, job waveJob, clock func(
 	case len(body) == 0:
 		r.wave.outcome = nativewave.OutcomeAssetShape
 	default:
-		r.wave.cover = cover
+
 		r.wave.body, r.wave.audio, r.Waveform = body, asset.Audio, true
 		r.wave.outcome = nativewave.OutcomeReady
 	}
@@ -146,8 +153,11 @@ func (s *store) nativeOverviewAsset(deck int, generation string, now time.Time) 
 		return nil
 	}
 	r := &s.decks[deck-1]
-	if !fresh(r, now) || r.Generation != generation || !r.Waveform {
+	if !fresh(r, now) || r.Generation != generation || (!r.Waveform && len(r.wave.detail) == 0) {
 		return nil
+	}
+	if len(r.wave.detail) > 0 {
+		return r.wave.detail
 	}
 	return r.wave.body
 }

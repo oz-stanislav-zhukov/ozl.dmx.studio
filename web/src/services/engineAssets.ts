@@ -174,7 +174,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>)
       }
       if (!slot) continue
       for (const kind of ['artwork', 'waveform', 'detail'] as const) {
-        if (kind === 'detail' ? ref.waveform && laneWaveMode.value === 'detail' : ref[kind]) {
+        if (kind === 'detail' ? !ref.streamWave && ref.waveform && laneWaveMode.value === 'detail' : ref[kind]) {
           if (!slot.jobs[kind]) start(ref, slot, kind)
         } else if (slot.jobs[kind]) {
           cancel(slot, kind)

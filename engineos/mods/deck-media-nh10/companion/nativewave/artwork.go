@@ -88,7 +88,10 @@ func readApple(ctx context.Context, base string, t LocalTrack) (MatchedOverview,
 	}
 	result, err := catalogOverview(ctx, filepath.Join(base, filepath.Join(parts...)), t.MediaRef, check)
 	if err != nil {
-		return MatchedOverview{}, err
+		if len(result.artKey) > 0 && check() == nil {
+			result.CoverJPEG = cachedCover(root, internalVolume, result.artKey, true)
+		}
+		return result, err
 	}
 	if math.Abs(result.DurationMS()-t.DurationMS) > 250 {
 		return MatchedOverview{}, fail(OutcomeDuration)

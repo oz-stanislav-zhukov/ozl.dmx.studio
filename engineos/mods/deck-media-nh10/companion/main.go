@@ -60,6 +60,7 @@ func serve(ctx context.Context, root string) error {
 		var wg sync.WaitGroup
 		wg.Go(func() { s.coverWorker(ctx) })
 		wg.Go(func() { s.nativeOverviewWorker(ctx) })
+		wg.Go(func() { s.appleWorker(ctx) })
 		wg.Wait()
 	}()
 	go func() { errs <- pub.Serve(pl) }()

@@ -203,6 +203,9 @@ func catalogOverview(ctx context.Context, name, relative string, checkJournal fu
 			return MatchedOverview{}, fail(OutcomeLibraryIdentity)
 		}
 	}
+	var key []byte
+	// Older libraries may have analysis without an artwork table.
+	_ = tx.QueryRowContext(ctx, "SELECT substr(a.hash,1,2049) FROM Track t JOIN AlbumArt a ON a.id=t.albumArtId WHERE t.id=?", id).Scan(&key)
 	rows, err := tx.QueryContext(ctx, "SELECT substr(trackData,1,4097), substr(overviewWaveFormData,1,8388609), "+
 		"typeof(trackData), typeof(overviewWaveFormData) FROM PerformanceData WHERE trackId = ? LIMIT 2", id)
 	if err != nil {
@@ -213,7 +216,7 @@ func catalogOverview(ctx context.Context, name, relative string, checkJournal fu
 		if err := rows.Err(); err != nil {
 			return MatchedOverview{}, failedQuery(ctx, OutcomePerformanceQuery, err)
 		}
-		return MatchedOverview{}, fail(OutcomePerformanceMissing)
+		return MatchedOverview{artKey: key}, fail(OutcomePerformanceMissing)
 	}
 	var track, overview []byte
 	var trackType, overviewType string
@@ -227,7 +230,7 @@ func catalogOverview(ctx context.Context, name, relative string, checkJournal fu
 		return MatchedOverview{}, failedQuery(ctx, OutcomePerformanceQuery, err)
 	}
 	if trackType != "blob" || overviewType != "blob" || len(track) == 0 || len(overview) == 0 {
-		return MatchedOverview{}, fail(OutcomePerformanceType)
+		return MatchedOverview{artKey: key}, fail(OutcomePerformanceType)
 	}
 	if err := checkJournal(); err != nil {
 		return MatchedOverview{}, err
@@ -236,9 +239,6 @@ func catalogOverview(ctx context.Context, name, relative string, checkJournal fu
 	if err != nil {
 		return MatchedOverview{}, err
 	}
-	var key []byte
-	// Older libraries may have analysis without an artwork table.
-	_ = tx.QueryRowContext(ctx, "SELECT substr(a.hash,1,2049) FROM Track t JOIN AlbumArt a ON a.id=t.albumArtId WHERE t.id=?", id).Scan(&key)
 	return MatchedOverview{TrackID: id, Overview: decoded, artKey: key}, nil
 }
 
