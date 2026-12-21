@@ -103,12 +103,14 @@ var tuningSpecs = []tuningSpec{
 	{"bek.light.strobeLow", 12, 0, 100, 1, "%"},
 
 	// RGB strobe: its own hit sensitivity, burst and levels.
-	{"strobe.hit.bass", 45, 0, 100, 1, "%"},
+	{"strobe.hit.bass", 60, 0, 100, 1, "%"},
 	{"strobe.hit.gap", 350, 80, 3000, 10, "ms"},
 	{"strobe.hit.time", 250, 40, 2000, 10, "ms"},
 	{"strobe.when.build", 0, 0, 100, 5, "%"},
-	{"strobe.light.burst", 100, 0, 100, 5, "%"},
-	{"strobe.light.idle", 0, 0, 100, 5, "%"},
+	{"strobe.light.burst", 50, 0, 100, 5, "%"},
+	{"strobe.light.idle", 3, 0, 100, 1, "%"},
+	{"strobe.light.hit", 22, 0, 100, 1, "%"},
+	{"strobe.light.fade", 260, 40, 2000, 10, "ms"},
 }
 
 var tuningByKey = func() map[string]tuningSpec {

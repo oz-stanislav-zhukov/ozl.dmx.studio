@@ -31,7 +31,7 @@ const ru = {
     holdMin: 'Держать от', holdMax: 'Держать до', reverse: 'Смена стороны', dropReverse: 'Смена на дропе', vary: 'Разброс скорости', lag: 'Реакция до',
     'bek.kick.hits': 'Бочек подряд', 'bek.kick.tail': 'Бас спадает на', 'bek.kick.miss': 'Сбросить без бочки',
     'strobe.hit.bass': 'Бас в ударе от', 'strobe.hit.gap': 'Не чаще', 'strobe.hit.time': 'Длина вспышки',
-    'strobe.when.build': 'На нарастании', 'strobe.light.burst': 'Во вспышке', 'strobe.light.idle': 'Между вспышками',
+    'strobe.when.build': 'На нарастании', 'strobe.light.burst': 'Во вспышке', 'strobe.light.idle': 'Фон', 'strobe.light.hit': 'На басу', 'strobe.light.fade': 'Затухание',
   } as Record<string, string>,
   hints: {
     'mode.calm.quiet': 'Это место трека тише остальных: 0% самое тихое, 100% самое громкое',
@@ -46,7 +46,9 @@ const ru = {
     'bek.kick.miss': 'Сколько ждать следующую бочку. 16: не проверять',
     'strobe.hit.bass': 'Своя чувствительность стробоскопа: меньше значит чаще. Метка показывает бас сейчас',
     'strobe.when.build': 'На дропе вспышка всегда полной длины. Здесь доля длины на нарастании, 0: только дроп',
-    'strobe.light.idle': '0: между вспышками стробоскоп тёмный',
+    'strobe.light.idle': 'Едва заметный свет в цвет шоу. 0: стробоскоп тёмный',
+    'strobe.light.hit': 'Насколько ярче на сильном ударе баса. Работает и без переключателя Стробоскоп',
+    'strobe.light.burst': 'Только с переключателем Стробоскоп: мерцающая вспышка на дропе',
   } as Record<string, string>,
 }
 const en: typeof ru = {
@@ -79,7 +81,7 @@ const en: typeof ru = {
     holdMin: 'Hold from', holdMax: 'Hold to', reverse: 'Reversal', dropReverse: 'Reversal on drop', vary: 'Speed spread', lag: 'React within',
     'bek.kick.hits': 'Kicks in a row', 'bek.kick.tail': 'Bass falls by', 'bek.kick.miss': 'Reset without a kick',
     'strobe.hit.bass': 'Hit bass from', 'strobe.hit.gap': 'No more often than', 'strobe.hit.time': 'Flash length',
-    'strobe.when.build': 'In a build', 'strobe.light.burst': 'In a flash', 'strobe.light.idle': 'Between flashes',
+    'strobe.when.build': 'In a build', 'strobe.light.burst': 'In a flash', 'strobe.light.idle': 'Glow', 'strobe.light.hit': 'On a bass hit', 'strobe.light.fade': 'Fade',
   },
   hints: {
     'mode.calm.quiet': 'This part is quieter than the rest of the track: 0% quietest, 100% loudest',
@@ -94,7 +96,9 @@ const en: typeof ru = {
     'bek.kick.miss': 'How long to wait for the next kick. 16: no check',
     'strobe.hit.bass': 'The strobe has its own sensitivity: lower means more often. The mark shows the bass now',
     'strobe.when.build': 'In a drop a flash is always full length. This is the share in a build, 0: drop only',
-    'strobe.light.idle': '0: the strobe stays dark between flashes',
+    'strobe.light.idle': 'A faint light in the show colour. 0: the strobe stays dark',
+    'strobe.light.hit': 'How much brighter on a strong bass hit. Works without the Strobe switch too',
+    'strobe.light.burst': 'Only with the Strobe switch: a flickering flash in a drop',
   },
 }
 

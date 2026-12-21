@@ -52,17 +52,26 @@ func TestStrobeFiresOnItsOwnBassHit(t *testing.T) {
 	fr := &showFrame{music: true, fresh: true, director: directorOutput{Stage: "drop"}}
 	fr.bass = .3
 	f.strobeFrame(fr, c, 10)
-	if got := f.strobeValues(fr, c, fx, map[string]int{"intensity": 255})["intensity"]; got != 0 {
-		t.Fatalf("below the threshold the strobe stays dark, got %d", got)
+	if got := f.strobeValues(fr, c, fx, map[string]int{"intensity": 255})["intensity"]; got != 8 {
+		t.Fatalf("below the threshold the strobe only glows, got %d", got)
 	}
 	fr.bass = .6
 	f.strobeFrame(fr, c, 10.05)
 	got := f.strobeValues(fr, c, fx, map[string]int{})
-	if got["intensity"] != 255 || got["strobe"] != 220 {
+	if got["intensity"] != 128 || got["strobe"] != 220 {
 		t.Fatalf("a hit fires the burst, got %v", got)
 	}
 	f.strobeFrame(fr, c, 10.5)
 	if got := f.strobeValues(fr, c, fx, map[string]int{})["strobe"]; got != 0 {
 		t.Fatalf("the burst ends, got %d", got)
+	}
+}
+
+func TestStrobeColourIsSaturated(t *testing.T) {
+	f := &Feature{perf: newShowEngine()}
+	fr := &showFrame{music: true}
+	got := f.strobeValues(fr, map[string]any{}, map[string]any{"profile": strobeProfile}, map[string]int{"red": 254, "green": 90, "blue": 120})
+	if got["red"] != 254 || got["green"] != 0 || got["blue"] != 46 {
+		t.Fatalf("pink must stay pink, not pastel, got %v", got)
 	}
 }
