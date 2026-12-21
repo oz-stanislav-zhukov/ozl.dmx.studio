@@ -9,11 +9,46 @@ const BYTES = /^[A-Za-z0-9+/]{1,700}={0,2}$/
 // The party's sound (owner's request 2026-12-21): Opus packets or plain 16-bit
 // stereo, from a Studio whose sound switch is on, only while somebody listens.
 const SOUND = /^[A-Za-z0-9+/]{1,140000}={0,2}$/, CODECS = new Set(['opus', 'pcm'])
+// Light and sound come by different roads; both are held here until the same
+// moment of the party plus DELAY, so they leave together and a viewer gets
+// them in step (owner's request 2026-12-21). TICK is how often the hold opens.
+const DELAY = 3000, TICK = 25
 
 export function createStage(now) {
   const readers = new Set()
   let who = null, at = 0, timer, people = { player: null, light: null }, heard = null, heardAt = 0
   const sounding = () => heardAt > now() - LIVE
+  // [due, kind, row, codec, rate], in order of due.
+  let held = [], flush
+  function hold(due, kind, row, codec, rate) {
+    let i = held.length
+    while (i > 0 && held[i - 1][0] > due) i--
+    held.splice(i, 0, [due, kind, row, codec, rate])
+    if (held.length > 4000) held = held.slice(-4000)
+    if (!flush) { flush = setInterval(release, TICK); flush.unref?.() }
+  }
+  function release() {
+    const t = now()
+    let n = 0
+    while (n < held.length && held[n][0] <= t) n++
+    if (!n) { if (!held.length) { clearInterval(flush); flush = undefined } return }
+    const due = held.slice(0, n)
+    held = held.slice(n)
+    const light = due.filter(one => one[1] === 'light').map(one => [Math.max(0, Math.round(t - one[0])), one[2]])
+    if (light.length) {
+      const line = 'event: light\ndata: ' + JSON.stringify(light) + '\n\n'
+      for (const reader of readers) if (reader.frames && !reader.res.writableNeedDrain) reader.res.write(line) // a slow viewer skips frames
+    }
+    const sound = due.filter(one => one[1] === 'sound')
+    for (let i = 0; i < sound.length;) {
+      const [, , , codec, rate] = sound[i]
+      let j = i
+      while (j < sound.length && sound[j][3] === codec && sound[j][4] === rate) j++
+      const line = 'event: sound\ndata: ' + JSON.stringify({ codec, rate, packets: sound.slice(i, j).map(one => one[2]) }) + '\n\n'
+      for (const reader of readers) if (reader.sound && !reader.res.writableNeedDrain) reader.res.write(line)
+      i = j
+    }
+  }
   const live = () => at > now() - LIVE
   const state = reader => {
     const on = live(), text = JSON.stringify({ live: on, sound: on && sounding(), nick: on ? people.player?.page ?? null : null, ...(on ? people : {}) })
@@ -34,8 +69,8 @@ export function createStage(now) {
         people = seen
       }
       if (frames.length && who === session.account) {
-        const line = 'event: light\ndata: ' + JSON.stringify(frames.map(([ago, bytes]) => [Math.round(ago), bytes])) + '\n\n'
-        for (const reader of readers) if (reader.frames && !reader.res.writableNeedDrain) reader.res.write(line) // a slow viewer skips frames
+        const t = now()
+        for (const [ago, bytes] of frames) hold(t - ago + DELAY, 'light', bytes)
       }
       for (const reader of readers) state(reader)
       // Another Studio that sends too gets told nobody needs it.
@@ -47,15 +82,17 @@ export function createStage(now) {
       if (!CODECS.has(codec) || ![44100, 48000].includes(rate) || channels !== 2 || !Array.isArray(packets) || packets.length > 64) throw new Refusal(400, 'invalid-sound')
       let size = 0
       for (const row of packets) {
-        if (!Array.isArray(row) || row.length !== 2 || !Number.isSafeInteger(row[0]) || row[0] < 0 || typeof row[1] !== 'string' || !SOUND.test(row[1])) throw new Refusal(400, 'invalid-sound')
+        // [sample, bytes, ms ago]; Studio 0.6.95 and older send no age.
+        if (!Array.isArray(row) || (row.length !== 2 && row.length !== 3) || !Number.isSafeInteger(row[0]) || row[0] < 0 || typeof row[1] !== 'string' || !SOUND.test(row[1]) ||
+            (row.length === 3 && (!Number.isFinite(row[2]) || row[2] < 0 || row[2] > 60_000))) throw new Refusal(400, 'invalid-sound')
         size += row[1].length
       }
       if (size > 400_000) throw new Refusal(400, 'invalid-sound')
       heard = session.account
       heardAt = now()
       if (packets.length) {
-        const line = 'event: sound\ndata: ' + JSON.stringify({ codec, rate, packets }) + '\n\n'
-        for (const reader of readers) if (reader.sound && !reader.res.writableNeedDrain) reader.res.write(line)
+        const t = now()
+        for (const [sample, bytes, ago = 0] of packets) hold(t - ago + DELAY, 'sound', [sample, bytes], codec, rate)
       }
       for (const reader of readers) state(reader)
       let listening = 0
@@ -79,6 +116,6 @@ export function createStage(now) {
       if (who === account) { who = null; at = 0; people = { player: null, light: null } }
       if (heard === account) { heard = null; heardAt = 0 }
     },
-    close() { clearInterval(timer); for (const reader of readers) reader.res.end() },
+    close() { clearInterval(timer); clearInterval(flush); for (const reader of readers) reader.res.end() },
   }
 }

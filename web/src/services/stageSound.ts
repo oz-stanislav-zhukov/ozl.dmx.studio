@@ -16,7 +16,7 @@ export const soundQuality = ref<SoundQuality>(stored())
 watch(soundQuality, v => { try { localStorage.setItem(KEY, v) } catch { /* private mode */ } })
 
 const READ = 200, IDLE = 2000, CHUNK = 0.25
-type Packet = [number, string]
+type Packet = [number, string] | [number, string, number]
 
 function b64(bytes: Uint8Array) {
   let s = ''
@@ -33,6 +33,9 @@ let started = false
 export function startStageSound() {
   if (started || !hasAccounts) return
   started = true
+  // The time of a sample on this computer: the last read ended about now.
+  let clockNext = 0, clockAt = 0
+  const age = (sample: number) => Math.max(0, Math.round(performance.now() - (clockAt - (clockNext - sample) / rate * 1000)))
   let after = 0, listening = 0, rate = 0, encoder: AudioEncoder | null = null, made = ''
   let queue: Packet[] = []
   const reset = () => { try { encoder?.close() } catch { /* closed */ } encoder = null; made = ''; queue = [] }
@@ -62,9 +65,10 @@ export function startStageSound() {
     if (listening > 0) {
       const read = await liveSoundAction(after, AbortSignal.timeout(2000))
       if (read.rate && read.data) {
-        if (read.from !== after || read.rate !== rate) reset()
+        if (read.rate !== rate) reset()
         rate = read.rate
         after = read.next
+        clockNext = read.next; clockAt = performance.now()
         const pcm = unb64(read.data), frames = pcm.length / 4
         const enc = codec === 'opus' ? await opus(rate, quality) : null
         if (codec === 'opus' && !enc) codec = 'pcm'
@@ -77,6 +81,8 @@ export function startStageSound() {
         }
       }
     } else { after = 0; reset() }
+    // Each piece says how old it is, so the site can put it with the light.
+    packets = packets.map(([sample, bytes]) => [sample, bytes, Math.min(60_000, age(sample))])
     const answer = await accountCall('stageSoundSend', { codec, rate: rate || 48000, channels: 2, packets })
     if (answer.off) { listening = 0; return IDLE }
     listening = answer.listening ?? 0

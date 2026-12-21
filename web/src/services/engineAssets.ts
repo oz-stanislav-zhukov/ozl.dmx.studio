@@ -97,35 +97,9 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>,
       if (first) job.timer = setTimeout(finish, 2200)
     }
 
-    if (kind === 'detail' && laneWaveMode.value === 'numark') {
-      // The console analyses the track itself; only the finished wave comes here.
-      const path = mediaAssetPath(ref, 'console')
-      const poll = async () => {
-        if (!current() || !path) return
-        let wait = 700
-        try {
-          const payload = await pull(path, job.abort.signal, MAX_WAVE_BYTES, 20000)
-          if (!current()) return
-          const raw: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload.bytes))
-          if (payload.status === 202) {
-            const percent = Number((raw as { percent?: unknown } | null)?.percent)
-            publish(id, { ...assets.value[id], ref, detailProgress: { phase: 'analyze', percent: Math.max(0, Math.min(100, percent || 0)) } })
-          } else {
-            const wave = normalizeWaveform(raw, ref)
-            publish(id, { ...assets.value[id], ref, detail: wave ?? undefined, detailProgress: wave ? undefined : { phase: 'failed', percent: 0 } })
-            return
-          }
-        } catch (error) {
-          wait = 3000
-          const status = (error as { status?: number }).status
-          if (current() && (status === 404 || status === 422)) publish(id, { ...assets.value[id], ref, detailProgress: { phase: 'failed', percent: 0 } })
-        }
-        if (current()) job.timer = setTimeout(poll, wait)
-      }
-      job.timer = setTimeout(poll, 200)
-      return
-    }
-    if (kind === 'detail') {
+    // The PC downloads the mp3 and builds the wave; also when the console
+    // cannot (a very long mix, for one), so the lane still shows its progress.
+    function pcDetail() {
       // The bridge builds the wave in the background (download capped so the
       // link keeps room for deck status); here only short polls, then one
       // fetch of the finished wave. No request is held open meanwhile.
@@ -149,6 +123,38 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>,
         if (current()) job.timer = setTimeout(poll, wait)
       }
       job.timer = setTimeout(poll, 200)
+    }
+    if (kind === 'detail' && laneWaveMode.value === 'numark') {
+      // The console analyses the track itself; only the finished wave comes here.
+      const path = mediaAssetPath(ref, 'console')
+      const poll = async () => {
+        if (!current() || !path) return
+        let wait = 700
+        try {
+          const payload = await pull(path, job.abort.signal, MAX_WAVE_BYTES, 20000)
+          if (!current()) return
+          const raw: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload.bytes))
+          if (payload.status === 202) {
+            const percent = Number((raw as { percent?: unknown } | null)?.percent)
+            publish(id, { ...assets.value[id], ref, detailProgress: { phase: 'analyze', percent: Math.max(0, Math.min(100, percent || 0)) } })
+          } else {
+            const wave = normalizeWaveform(raw, ref)
+            if (wave) publish(id, { ...assets.value[id], ref, detail: wave, detailProgress: undefined })
+            else pcDetail()
+            return
+          }
+        } catch (error) {
+          wait = 3000
+          const status = (error as { status?: number }).status
+          if (current() && (status === 404 || status === 422)) { pcDetail(); return }
+        }
+        if (current()) job.timer = setTimeout(poll, wait)
+      }
+      job.timer = setTimeout(poll, 200)
+      return
+    }
+    if (kind === 'detail') {
+      pcDetail()
       return
     }
 

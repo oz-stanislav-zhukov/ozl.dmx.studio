@@ -46,11 +46,16 @@ function panelFrame(status, ageMs = 0) {
     .map(row => ({ ...pick(row, trackFields), title: publicText(row.title, 200), artist: publicText(row.artist, 160),
       marks: marks(row.marks), stems: stems(row.stems) })) : []
   const mixer = status?.engine?.deckMixer
+  // The pad banks as the console shows them: mode, half, label, colour, lit.
+  const padBank = bank => bank && typeof bank.mode === 'string' && /^[A-Z_]{1,16}$/.test(bank.mode) && Array.isArray(bank.cells) && bank.cells.length === 4
+    ? { mode: bank.mode, offset: bank.offset === 4 ? 4 : 0, cells: bank.cells.map(cell => ({ label: typeof cell?.label === 'string' ? cell.label.slice(0, 16) : '',
+      color: typeof cell?.color === 'string' && /^#[0-9a-f]{6}$/i.test(cell.color) ? cell.color : '', active: cell?.active === true })) } : null
   return {
     ageMs, decks, decksAgeMs: status?.decksAgeMs, deckError: status?.deckError ? 'error' : '', capabilities: { deckTelemetry: 1 },
     deckPresentationV1: { decks: tracks },
     ...(mixer ? { engine: { deckMixer: { ...pick(mixer, ['source', 'ageMs', 'ch1', 'ch2', 'crossfader', 'crossfaderEnabled']),
-      ...(mixer.lights ? { lights: pick(mixer.lights, ['slip1', 'slip2', 'warningSeconds']) } : {}) } } } : {}),
+      ...(mixer.lights ? { lights: pick(mixer.lights, ['slip1', 'slip2', 'warningSeconds']) } : {}),
+      ...(Array.isArray(mixer.pads) && mixer.pads.length === 2 ? { pads: mixer.pads.map(padBank) } : {}) } } } : {}),
   }
 }
 
