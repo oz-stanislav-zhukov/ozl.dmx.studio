@@ -7,7 +7,7 @@ import { beam, box, darkInk, disc, stage, strobeClock } from './stageScene'
 export type SpiderMotion = { levels: readonly number[]; a: number; b: number; shutter: number; flipped: boolean }
 
 const INKS = [0xff2a2a, 0x12e67a, 0x2f5bff, 0xeef4ff] // red, green, blue, white
-const SWING = Math.PI // the leg turns about 180 degrees over 0..255 (not measured)
+const MAX_ANGLE = 38 * Math.PI / 180 // Estimated travel to either side of centre.
 
 function lens(ink: number) {
   const group = new THREE.Group()
@@ -79,7 +79,7 @@ export function spiderScene(canvas: HTMLCanvasElement) {
       body.rotation.z = v?.flipped ? Math.PI : 0
       legs.forEach((leg, i) => {
         const value = i ? v?.b ?? 128 : v?.a ?? 128
-        const goal = (value - 128) / 255 * SWING * (i ? -1 : 1)
+        const goal = (value - 128) / (value < 128 ? 128 : 127) * MAX_ANGLE * (i ? -1 : 1)
         leg.angle += (goal - leg.angle) * ease
         leg.turn.rotation.y = leg.angle
         for (const l of leg.lenses) {
