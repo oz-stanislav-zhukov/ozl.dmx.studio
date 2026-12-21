@@ -53,7 +53,8 @@
     }
     dd span { font-size: 12px; line-height: 1.35; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
   }
-  [data-tone='error'] strong { font-size: 13px; color: var(--color-error-text); }
+  // One short line, so the tile keeps its height while the error comes and goes.
+  [data-tone='error'] strong { -webkit-line-clamp: 1; font-size: 15px; color: var(--color-error-text); }
 
   // Input level along the bottom edge of its own tile.
   &__level {

@@ -5,7 +5,7 @@
       <div class="monitor-readout__text">
         <dt>{{ tile.label }}</dt>
         <dd>
-          <strong :class="{ 'is-selectable': tile.tone === 'error' }">{{ tile.title }}</strong>
+          <strong>{{ tile.title }}</strong>
           <span v-if="tile.note">{{ tile.note }}</span>
         </dd>
       </div>
@@ -92,9 +92,19 @@ const calm = computed(() => props.report.reason === 'trigger' || (props.report.r
 const causeTitle = computed(() => {
   const { reason, trigger, output } = props.report
   if (calm.value) return phase.value || (trigger ? t('trigger_' + trigger) : '')
-  if (reason === 'outputError') return output.error
+  if (reason === 'outputError') return outputErrorText(output.error)
   return t('reason_' + reason, { universes: unitList(output.unserved) })
 })
+// The helper joins one error per route; say it once, in plain words.
+function outputErrorText(raw: string | null | undefined) {
+  const text = String(raw ?? '').toLowerCase()
+  if (/input\/output|\beio\b/.test(text)) return t('err_io')
+  if (/no such (file|device)|enoent|enodev/.test(text)) return t('err_missing')
+  if (/busy|ebusy|in use/.test(text)) return t('err_busy')
+  if (/permission|eacces|eperm/.test(text)) return t('err_denied')
+  const parts = [...new Set(String(raw ?? '').split(';').map(s => s.trim()).filter(Boolean))]
+  return parts.length === 1 && parts[0]!.length <= 60 ? parts[0]! : t('err_other')
+}
 const causeNote = computed(() => {
   const { reason, trigger, input } = props.report
   if (calm.value) return phase.value && trigger ? t('trigger_' + trigger) : ''
