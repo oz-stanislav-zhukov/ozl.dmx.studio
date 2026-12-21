@@ -212,7 +212,7 @@ const en: typeof ru = {
     groupGone: 'This fixture is no longer in the patch',
     syncWith: 'In sync with',
     syncNone: 'On its own',
-    syncHint: 'The fixture repeats the output of the chosen fixture of the same profile. With Mirrored a Spider's legs turn the other way. Takes effect after Apply.',
+    syncHint: 'The fixture repeats the output of the chosen fixture of the same profile. With Mirrored the legs of a Spider turn the other way. Takes effect after Apply.',
     mirror: 'Mirrored',
     mirrorHint: 'For a second Spider next to the first: each leg turns the other way (0 becomes 255), colours stay as they are, so both face the middle. Takes effect after Apply.',
     motorHint: 'This flag covers the head and the panels. Manual DMX has a separate control for the two verified main axes; it does not change the fixture patch.',

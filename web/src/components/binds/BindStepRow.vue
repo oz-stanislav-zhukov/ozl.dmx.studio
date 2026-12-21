@@ -51,7 +51,7 @@ import { lookName, useBindStrings } from '../../i18n/binds'
 import { useManualConsoleStrings } from '../../i18n/manualConsole'
 import { fixturePlace, MAX_MS, type Bind, type BindItem } from '../../services/binds/model'
 import { manualAudioSources } from '../../services/manualChannelAudio'
-import { fixtureGroups, groupIdOf, groupPlace, stepPlaces } from '../../services/fixtureGroups'
+import { fixtureGroups, groupIdOf, groupPlace, placeProfile, stepPlaces } from '../../services/fixtureGroups'
 import type { ManualBankView } from '../fixtures/manualStrips'
 import { stepIcons, switchable, type FrameReader } from './bindSteps'
 
@@ -88,6 +88,9 @@ const fixture = computed({
   set: next => {
     const bank = props.banks.find(b => fixturePlace(b.fixture) === lead(next))
     if (!bank || next === place.value) return
+    // Same profile (a fixture to its group, one Spider to the other): keep
+    // the chosen channel, value, look and preset as they are.
+    if (placeProfile(lead(next)) === placeProfile(lead(place.value))) return put({ fixture: next })
     if (props.step.kind === 'preset') put({ fixture: next, values: props.read(bank) })
     else if (props.step.kind === 'channel') put({ fixture: next, channel: switchable(bank)[0]?.channel ?? 1, value: 'manual' })
     else if (props.step.kind === 'look') put({ fixture: next, look: bank.state?.looks?.[0] ?? '' })
