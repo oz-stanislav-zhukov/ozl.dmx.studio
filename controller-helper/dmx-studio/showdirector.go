@@ -7,6 +7,7 @@ type directorInput struct {
 	Beats, Seconds, BPM, Level, Bass, Mid, High, Hit float64
 	EnergeticStudio                                  bool
 	Overview, SoftOverview                           bool
+	DeepQuiet                                        bool // the quietest part of the track: kicks there are no drop
 	Fresh, Playing                                   bool
 }
 type directorOutput struct {
@@ -89,7 +90,9 @@ func (d *showDirector) update(in directorInput) directorOutput {
 		d.runBeat = in.Beats
 	}
 	run := d.runHits >= hits
-	soft := in.SoftOverview && !run
+	// A kick run outweighs a soft overview, but not the very quietest part of
+	// the track: a calm section that keeps its kick is still calm.
+	soft := in.SoftOverview && (!run || in.DeepQuiet)
 	// A loud overview can support a drop, but never substitutes for live rhythm.
 	d.bassBed = approach(d.bassBed, in.Bass, dt, .55)
 	vocal := in.Beats-d.lastKick > 1.35 && in.Mid > .16 && d.bassBed < .48*in.Mid && in.Bass < .18
