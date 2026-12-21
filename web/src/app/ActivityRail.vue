@@ -20,6 +20,19 @@
       v-if="account?.accounts?.length"
       type="button"
       class="rail__btn rail__share"
+      :aria-pressed="account.stageSound === true"
+      :aria-label="accountCopy.stageSound[account.stageSound === true ? 'on' : 'off']"
+      v-tippy="{ content: `<b>${accountCopy.stageSound[account.stageSound === true ? 'on' : 'off']}</b><br>${accountCopy.stageSound.hint}`, allowHTML: true, theme: 'ozl ozl-rail', placement: 'right', maxWidth: 280 }"
+      v-ui-interaction
+      :disabled="sounding"
+      @click="toggleStageSound"
+    >
+      <UIIcon :name="account.stageSound === true ? 'soundwave' : 'volume-mute'" :size="16" />
+    </button>
+    <button
+      v-if="account?.accounts?.length"
+      type="button"
+      class="rail__btn rail__share"
       :aria-pressed="account.stageLight === true"
       :aria-label="accountCopy.stageLight[account.stageLight === true ? 'on' : 'off']"
       v-tippy="{ content: `<b>${accountCopy.stageLight[account.stageLight === true ? 'on' : 'off']}</b><br>${accountCopy.stageLight.hint}`, allowHTML: true, theme: 'ozl ozl-rail', placement: 'right', maxWidth: 280 }"
@@ -81,6 +94,7 @@ import { lightLooksCopy } from '../i18n/lightLooks'
 import AccountMenu from '../components/account/AccountMenu.vue'
 import AccountAvatar from '../components/account/AccountAvatar.vue'
 import { useAccountStrings } from '../i18n/account'
+import { startStageSound } from '../services/stageSound'
 import { account, accountCall, accountLabel, hasAccounts } from '../services/account/api'
 import './activity-rail.scss'
 
@@ -101,6 +115,17 @@ async function toggleShare() {
     if (account.value) account.value = { ...account.value, share }
   } catch { /* stays as it was */ } finally { sharing.value = false }
 }
+
+const sounding = ref(false)
+async function toggleStageSound() {
+  if (!account.value) return
+  sounding.value = true
+  try {
+    const { stageSound } = await accountCall('stageSound', { on: account.value.stageSound !== true })
+    if (account.value) account.value = { ...account.value, stageSound }
+  } catch { /* stays as it was */ } finally { sounding.value = false }
+}
+startStageSound()
 
 const staging = ref(false)
 async function toggleStageLight() {

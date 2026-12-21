@@ -39,6 +39,7 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   const sharing = () => book.share !== false
   // The real DMX frames to the NY27 stage: off until the owner turns it on.
   const staging = () => book.stageLight === true
+  const sounding = () => book.stageSound === true
   const current = async () => {
     await open()
     if (!session) throw fail('signed-out')
@@ -84,18 +85,18 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     const local = { signedIn: true, login, undo: await store.undo.info(login), sshLocked: await ssh.waiting(), base }
     const me = await callAs(row, 'GET', '/me')
     await keepProfile(me.profile)
-    return { ...local, ...me, accounts: accounts(), share: sharing(), stageLight: staging() }
+    return { ...local, ...me, accounts: accounts(), share: sharing(), stageLight: staging(), stageSound: sounding() }
   }
   const loginName = value => word(value, 1, 64, 'invalid-login').trim().toLowerCase()
 
   const ops = {
     async state() {
       await open()
-      if (!session) return { signedIn: false, available: await store.available(), accounts: accounts(), share: sharing(), stageLight: staging() }
+      if (!session) return { signedIn: false, available: await store.available(), accounts: accounts(), share: sharing(), stageLight: staging(), stageSound: sounding() }
       try { return await overview() } catch (error) {
         if (!session) return { signedIn: false, available: true, accounts: accounts() }
         const { login, base, profile } = session
-        return { signedIn: true, login, profile, devices: [], snapshots: [], accounts: accounts(), share: sharing(), stageLight: staging(),
+        return { signedIn: true, login, profile, devices: [], snapshots: [], accounts: accounts(), share: sharing(), stageLight: staging(), stageSound: sounding(),
           undo: await store.undo.info(login), sshLocked: await ssh.waiting(), base, offline: error.code }
       }
     },
@@ -171,6 +172,21 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
       if (typeof on !== 'boolean') throw fail('failed')
       if (on !== staging()) await save({ stageLight: on })
       return { stageLight: staging() }
+    },
+    async stageSound({ on }) {
+      await open()
+      if (typeof on !== 'boolean') throw fail('failed')
+      if (on !== sounding()) await save({ stageSound: on })
+      return { stageSound: sounding() }
+    },
+    // The party's sound for the NY27 stage, encoded in the window: it goes out
+    // only while the switch is on, under the light's account (else the player's).
+    async stageSoundSend(body) {
+      await open()
+      if (!sharing() || !sounding()) return { off: true }
+      const row = find(book.light) ?? find(book.player)
+      if (!row || row.record === false) return { off: true }
+      return { off: false, ...await callAs(row, 'POST', '/stage/sound', body) }
     },
     async upload({ force, ...input }) {
       await current()

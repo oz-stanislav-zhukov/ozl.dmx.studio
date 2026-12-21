@@ -6,13 +6,17 @@ import { Refusal } from './validate.js'
 // Only one light at a time: the last account that sent frames.
 const LIVE = 5000, BEAT = 3000, READERS = 300, BATCH = 40
 const BYTES = /^[A-Za-z0-9+/]{1,700}={0,2}$/
+// The party's sound (owner's request 2026-12-21): Opus packets or plain 16-bit
+// stereo, from a Studio whose sound switch is on, only while somebody listens.
+const SOUND = /^[A-Za-z0-9+/]{1,140000}={0,2}$/, CODECS = new Set(['opus', 'pcm'])
 
 export function createStage(now) {
   const readers = new Set()
-  let who = null, at = 0, timer, people = { player: null, light: null }
+  let who = null, at = 0, timer, people = { player: null, light: null }, heard = null, heardAt = 0
+  const sounding = () => heardAt > now() - LIVE
   const live = () => at > now() - LIVE
   const state = reader => {
-    const on = live(), text = JSON.stringify({ live: on, nick: on ? people.player?.page ?? null : null, ...(on ? people : {}) })
+    const on = live(), text = JSON.stringify({ live: on, sound: on && sounding(), nick: on ? people.player?.page ?? null : null, ...(on ? people : {}) })
     if (text === reader.live) return false
     reader.live = text
     reader.res.write('event: state\ndata: ' + text + '\n\n')
@@ -39,10 +43,29 @@ export function createStage(now) {
       for (const reader of readers) if (reader.frames) watching++
       return { watching: who === session.account ? watching : 0 }
     },
+    sound(session, { codec, rate, channels, packets }) {
+      if (!CODECS.has(codec) || ![44100, 48000].includes(rate) || channels !== 2 || !Array.isArray(packets) || packets.length > 64) throw new Refusal(400, 'invalid-sound')
+      let size = 0
+      for (const row of packets) {
+        if (!Array.isArray(row) || row.length !== 2 || !Number.isSafeInteger(row[0]) || row[0] < 0 || typeof row[1] !== 'string' || !SOUND.test(row[1])) throw new Refusal(400, 'invalid-sound')
+        size += row[1].length
+      }
+      if (size > 400_000) throw new Refusal(400, 'invalid-sound')
+      heard = session.account
+      heardAt = now()
+      if (packets.length) {
+        const line = 'event: sound\ndata: ' + JSON.stringify({ codec, rate, packets }) + '\n\n'
+        for (const reader of readers) if (reader.sound && !reader.res.writableNeedDrain) reader.res.write(line)
+      }
+      for (const reader of readers) state(reader)
+      let listening = 0
+      for (const reader of readers) if (reader.sound) listening++
+      return { listening }
+    },
     // frames: false only asks whether the light is on air.
-    open(res, frames) {
+    open(res, frames, sound = false) {
       if (readers.size >= READERS) throw new Refusal(503, 'busy')
-      const reader = { res, live: null, frames }
+      const reader = { res, live: null, frames, sound }
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' })
       res.write('retry: 2000\n\n')
       readers.add(reader)
@@ -52,7 +75,10 @@ export function createStage(now) {
     },
     // For the home page: only whether the stage is on air.
     state: () => ({ live: live() }),
-    forget(account) { if (who === account) { who = null; at = 0; people = { player: null, light: null } } },
+    forget(account) {
+      if (who === account) { who = null; at = 0; people = { player: null, light: null } }
+      if (heard === account) { heard = null; heardAt = 0 }
+    },
     close() { clearInterval(timer); for (const reader of readers) reader.res.end() },
   }
 }

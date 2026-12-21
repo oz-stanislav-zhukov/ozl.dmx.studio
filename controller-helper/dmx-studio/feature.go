@@ -54,6 +54,7 @@ type Feature struct {
 	systemAt            time.Time
 	perf                *showEngine
 	live                liveLight
+	sound               liveSound
 	overview            overviewHints // Engine track overview, read from Deck Media
 	deckCtl             deckControl   // Studio deck control (play, faders, seek)
 	FlashUntil          float64
@@ -682,6 +683,8 @@ func (f *Feature) Action(req map[string]any) (any, error) {
 		return nil, err
 	}
 	switch action {
+	case "live-sound":
+		return f.liveSoundAction(req)
 	case "deck-control":
 		return f.deckControlAction(req)
 	case "fixture-manual-source":

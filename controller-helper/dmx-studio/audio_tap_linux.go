@@ -109,6 +109,9 @@ func (f *Feature) audioLoop() {
 			continue
 		}
 		if n > 0 {
+			if f.sound.wanted(time.Now()) {
+				f.sound.push(buffer, n, status.SampleRate)
+			}
 			f.audio.publish(dsp.process(buffer, n, status.SampleRate, settings), time.Now(), generation)
 			lastRead = time.Now()
 		} else if time.Since(lastRead) > 350*time.Millisecond {

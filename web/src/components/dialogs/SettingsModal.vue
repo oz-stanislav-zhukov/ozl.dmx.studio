@@ -185,6 +185,7 @@
             <NowPlayingControl ref="playHistory" history />
             <Ny27AdminKeySettings />
             <NowPlayingKeyControl @changed="nowPlaying?.refresh(); playHistory?.refresh()" />
+            <StageSoundQuality />
           </div>
         </template>
 
@@ -228,6 +229,7 @@ import ShowProgram from '../audio/ShowProgram.vue'
 import Ny27AdminKeySettings from '../ny27/Ny27AdminKeySettings.vue'
 import NowPlayingControl from '../ny27/NowPlayingControl.vue'
 import NowPlayingKeyControl from '../ny27/NowPlayingKeyControl.vue'
+import StageSoundQuality from '../ny27/StageSoundQuality.vue'
 import { getNy27AdminControl, useNy27AdminSettingsCopy } from '../ny27/ny27AdminSettings'
 import { useAppearanceStore, STUDIO_THEMES, type LangId } from '../../stores/appearance'
 import { useShowStore } from '../../stores/show'

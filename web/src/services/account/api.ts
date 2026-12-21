@@ -12,6 +12,7 @@ export interface AccountState {
   accounts?: KnownAccount[]
   share?: boolean
   stageLight?: boolean
+  stageSound?: boolean
 }
 export interface KnownAccount { login: string; nick: string; avatar: string; record: boolean; active: boolean; player: boolean; light: boolean }
 export type Local = Record<string, string>
@@ -36,6 +37,8 @@ interface Calls {
   light: [{ login: string }, { accounts: KnownAccount[] }]
   share: [{ on: boolean }, { share: boolean }]
   stageLight: [{ on: boolean }, { stageLight: boolean }]
+  stageSound: [{ on: boolean }, { stageSound: boolean }]
+  stageSoundSend: [{ codec: 'opus' | 'pcm'; rate: number; channels: 2; packets: [number, string][] }, { off: boolean; listening?: number }]
   upload: [Mine & { force?: boolean }, { conflict?: Version; snapshots?: Version[] }]
   download: [Mine & { id: string }, Loaded]
   undo: [Mine, Loaded]

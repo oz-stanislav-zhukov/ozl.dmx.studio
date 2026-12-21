@@ -82,6 +82,11 @@ export function createApp({ directory, now = Date.now }) {
       // be another account than the light's), only while their page is open.
       return stage.put(session, body, { player: card(panel.sending(session.account)), light: card(live.lighting() ?? session.account) })
     },
+    'POST /stage/sound': (session, body) => {
+      take('sound:' + session.account, 40_000, HOUR)
+      if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
+      return stage.sound(session, body)
+    },
     'POST /panel/asset': (session, body) => { take('asset:' + session.account, 600, HOUR); return panel.asset(session, body) },
     'POST /covers': (session, body) => {
       take('cover:' + session.account, 900, HOUR)
@@ -111,7 +116,8 @@ export function createApp({ directory, now = Date.now }) {
     }
     if (key === 'GET /stage/light') {
       take('stage-view:' + remote(req), 120, MINUTE)
-      return void stage.open(res, new URLSearchParams(query).get('frames') === '1')
+      const ask = new URLSearchParams(query)
+      return void stage.open(res, ask.get('frames') === '1', ask.get('sound') === '1')
     }
     if (key === 'GET /covers') {
       take('covers:' + remote(req), 240, MINUTE)
