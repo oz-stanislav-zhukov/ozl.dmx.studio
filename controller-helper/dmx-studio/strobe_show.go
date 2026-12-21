@@ -48,7 +48,8 @@ func (f *Feature) strobeFrame(fr *showFrame, c map[string]any, now float64) {
 // strobeValues sets the strobe fixture's own level and speed; the colour
 // follows the show.
 func (f *Feature) strobeValues(fr *showFrame, c, fx map[string]any, src map[string]int) map[string]int {
-	if fr == nil || !fr.music || pyStr(fx["profile"]) != strobeProfile {
+	// With the strobe switch off the fixture keeps the ordinary show light.
+	if armed, _ := c["showStrobe"].(bool); fr == nil || !fr.music || !armed || pyStr(fx["profile"]) != strobeProfile {
 		return src
 	}
 	out := make(map[string]int, len(src))
