@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { beam, box, darkInk, disc, stage } from './stageScene'
+import { beam, box, darkInk, disc, stage, strobeClock } from './stageScene'
 
 // LED Mini Spider in 3D: two legs of four square lenses, each leg turning on
 // its long axis (pan and tilt channels), the second leg mounted the other way
 // round, so its colours run backwards and it turns mirrored. Picture only.
-export type SpiderMotion = { levels: readonly number[]; a: number; b: number; flipped: boolean }
+export type SpiderMotion = { levels: readonly number[]; a: number; b: number; shutter: number; flipped: boolean }
 
 const INKS = [0xff2a2a, 0x12e67a, 0x2f5bff, 0xeef4ff] // red, green, blue, white
 const SWING = Math.PI // the leg turns about 180 degrees over 0..255 (not measured)
@@ -72,7 +72,9 @@ export function spiderScene(canvas: HTMLCanvasElement) {
       return { turn, lenses, angle: 0 }
     })
 
+    const shutter = strobeClock()
     return (v, dt) => {
+      const open = shutter(v?.shutter ?? 0, dt)
       const ease = 1 - Math.exp(-dt / .14)
       body.rotation.z = v?.flipped ? Math.PI : 0
       legs.forEach((leg, i) => {
@@ -81,7 +83,7 @@ export function spiderScene(canvas: HTMLCanvasElement) {
         leg.angle += (goal - leg.angle) * ease
         leg.turn.rotation.y = leg.angle
         for (const l of leg.lenses) {
-          const level = v?.levels[l.n] ?? 0
+          const level = open ? v?.levels[l.n] ?? 0 : 0
           l.glass.emissive.copy(l.ink).multiplyScalar(level * .82)
           l.emitter.emissive.copy(l.ink).addScalar(.38).multiplyScalar(level * 2.2)
           ;(l.light.material as THREE.MeshBasicMaterial).opacity = level * .75

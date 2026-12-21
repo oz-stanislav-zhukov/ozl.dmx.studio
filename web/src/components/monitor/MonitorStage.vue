@@ -173,7 +173,7 @@ import { fixturePins, fixtureRange, formatAddress, type BekValues, type Coverage
 import { copyCount, copyPoint, isFlipped, MAX_COPIES, placeCopy, setCopyCount, setStage3d, SIZE_STEPS, fixtureSize, stage3d, stageZoom, stepFixtureSize, stepStageZoom, toggleFlip, type CopyPoint } from './stageCopies'
 
 const props = defineProps<{
-  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null; legs?: { a: number; b: number } | null; bek?: BekValues | null }>
+  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null; legs?: { a: number; b: number; shutter: number } | null; bek?: BekValues | null }>
   fixtures: readonly MonitorFixture[]
   coverage: ReadonlyMap<number, Coverage>
   selected: number | null
@@ -206,7 +206,7 @@ const pins = computed(() => {
 
 function spiderLook(index: number, flipped: boolean) {
   const light = props.lights.get(index)
-  return light?.spider ? { levels: light.spider, a: light.legs?.a ?? 128, b: light.legs?.b ?? 128, flipped } : null
+  return light?.spider ? { levels: light.spider, a: light.legs?.a ?? 128, b: light.legs?.b ?? 128, shutter: light.legs?.shutter ?? 0, flipped } : null
 }
 
 // The selected fixture can say how many of it hang on its address.

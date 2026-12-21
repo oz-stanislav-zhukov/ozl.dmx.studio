@@ -48,6 +48,18 @@ export function beam(radius: number, length: number) {
   return new THREE.Mesh(cone, ink)
 }
 
+// Display approximation. Zero leaves an RGB shutter open. Start each
+// burst on a bright frame and keep at least two samples per cycle.
+export function strobeClock() {
+  let phase = 0
+  return (value: number, dt: number) => {
+    if (!value) { phase = 0; return true }
+    const lit = phase < .42
+    phase = (phase + Math.min(.42, dt * (1.5 + value / 255 * 14))) % 1
+    return lit
+  }
+}
+
 export type Stage<L> = { set(levels: L | null): void; play(on: boolean): void; dispose(): void }
 
 // eye/look place the camera; step moves the model for each drawn frame.
@@ -103,6 +115,7 @@ export function stage<L>(
       cancelAnimationFrame(frame)
       scene.traverse(item => {
         const mesh = item as THREE.Mesh
+        if (item instanceof THREE.InstancedMesh) item.dispose()
         mesh.geometry?.dispose()
         const material = mesh.material as THREE.Material | THREE.Material[] | undefined
         for (const m of Array.isArray(material) ? material : material ? [material] : [])

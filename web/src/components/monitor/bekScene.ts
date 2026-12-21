@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import { beam, box, darkInk, disc, glow, housing, stage } from './stageScene'
+import { beam, box, darkInk, disc, housing, stage, strobeClock } from './stageScene'
 
 // BEKBOES DW-8BLL drawn from the values the Studio sends, nothing more:
 // base turns with pan (A016), the head spins with A018, the half-heads with
 // A020/A021, the balls glow in RGBW, the lasers fan out, the yellow strobes
 // flash. A picture only: it never talks to the fixture.
 export type BekLevels = {
-  pan: number; tilt: number; spin: number; panel1: number; panel2: number; dim: number
+  pan: number; tilt: number; spin: number; panel1: number; panel2: number; dim: number; shutter: number
   r: number; g: number; b: number; w: number
   red1: number; red2: number; green1: number; green2: number; strobe: number
 }
@@ -86,6 +86,36 @@ function laserFan(color: number) {
   return { lines, points, geometry }
 }
 
+// A stack of camera-facing slices along each lamp's local +Y axis.
+// The lit air widens away from the emitter and fades towards its edges.
+function amberHaze() {
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      varying vec2 radial;
+      varying float density;
+      void main() {
+        float d = float(gl_InstanceID) / 23.;
+        float distanceAlong = .04 + 3.6 * d * d;
+        vec4 center = modelViewMatrix * vec4(0., distanceAlong, 0., 1.);
+        center.xy += position.xy * (.32 + distanceAlong * .48);
+        radial = position.xy;
+        density = .31 * pow(1. - d, 1.65);
+        gl_Position = projectionMatrix * center;
+      }`,
+    fragmentShader: `
+      varying vec2 radial;
+      varying float density;
+      void main() {
+        float falloff = max(0., 1. - dot(radial, radial));
+        gl_FragColor = vec4(1., .78, .16, density * falloff * falloff * falloff);
+      }`,
+  })
+  const haze = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), material, 24)
+  haze.frustumCulled = false
+  return haze
+}
+
 export function bekScene(canvas: HTMLCanvasElement) {
   return stage<BekLevels>(canvas, [4.3, 4.75, 7.2], [0, 1.4, 0], scene => {
 
@@ -125,7 +155,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
   head.position.y = 1.49
   head.add(box(1.21, 1.04, .68, .085))
   yoke.add(head)
-  const strobes: { lamp: THREE.Mesh; flare: THREE.Mesh }[] = []
+  const strobes: { lamp: THREE.Mesh; flare: ReturnType<typeof amberHaze> }[] = []
   const halves = [1, -1].map(side => {
     // Fixed relative to the tilt shaft: one red aperture between two amber LEDs.
     const face = new THREE.Group()
@@ -138,7 +168,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
     for (const x of [-.35, .35]) {
       const lamp = disc(.105, .035, new THREE.MeshStandardMaterial({color: 0xb8830b, roughness: .24}))
       lamp.position.x = x
-      const flare = new THREE.Mesh(new THREE.CircleGeometry(.155, 24).rotateX(-Math.PI / 2), glow(0xffcf3a))
+      const flare = amberHaze()
       flare.position.set(x, .024, 0)
       face.add(lamp, flare)
       strobes.push({ lamp, flare })
@@ -195,6 +225,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
     fan.geometry.attributes.position!.needsUpdate = true
   }
 
+  const shutter = strobeClock(), yellow = strobeClock()
   return (v, dt, t) => {
     const ease = 1 - Math.exp(-dt / .14)
     ;[pan, panSpeed] = motor(pan, panSpeed, ((v?.pan ?? 128) - 128) / 255 * PAN_RANGE, dt)
@@ -210,7 +241,7 @@ export function bekScene(canvas: HTMLCanvasElement) {
       half.turn.rotation.z = half.angle
     })
 
-    const dim = (v?.dim ?? 0) / 255
+    const dim = shutter(v?.shutter ?? 0, dt) ? (v?.dim ?? 0) / 255 : 0
     const white = (v?.w ?? 0) / 255
     const colour = new THREE.Color(
       Math.min(1, (v?.r ?? 0) / 255 + white), Math.min(1, (v?.g ?? 0) / 255 + white), Math.min(1, (v?.b ?? 0) / 255 + white))
@@ -227,11 +258,10 @@ export function bekScene(canvas: HTMLCanvasElement) {
     sweep(green[0]!, v?.green1 ?? 0, t * 1.13, 1.7)
     sweep(green[1]!, v?.green2 ?? 0, t * 1.27, 2.4)
 
-    const rate = v?.strobe ? 1.5 + v.strobe / 255 * 14 : 0
-    const flash = rate > 0 && (t * rate) % 1 < .3
+    const flash = yellow(v?.strobe ?? 0, dt) && !!v?.strobe
     for (const s of strobes) {
       ;(s.lamp.material as THREE.MeshStandardMaterial).emissive.setHex(flash ? 0xffd040 : 0x000000)
-      ;(s.flare.material as THREE.MeshBasicMaterial).opacity = flash ? .55 : 0
+      s.flare.visible = flash
     }
 
   }
