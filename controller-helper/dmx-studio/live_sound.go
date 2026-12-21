@@ -3,7 +3,9 @@ package dmxstudio
 import (
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"math"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -85,9 +87,15 @@ func (s *liveSound) read(after uint64, now time.Time) map[string]any {
 }
 
 func (f *Feature) liveSoundAction(req map[string]any) (any, error) {
-	after, _ := req["after"].(float64)
-	if after < 0 || after > 1<<52 {
-		after = 0
+	// Actions keep numbers as json.Number.
+	var after uint64
+	switch v := req["after"].(type) {
+	case json.Number:
+		after, _ = strconv.ParseUint(v.String(), 10, 64)
+	case float64:
+		if v > 0 && v < 1<<52 {
+			after = uint64(v)
+		}
 	}
-	return f.sound.read(uint64(after), time.Now()), nil
+	return f.sound.read(after, time.Now()), nil
 }
