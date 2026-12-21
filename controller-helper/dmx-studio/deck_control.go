@@ -78,11 +78,21 @@ func (d *deckControl) open(stop <-chan struct{}) {
 	d.client = &http.Client{Timeout: 1500 * time.Millisecond}
 	m, err := openPanelMIDI()
 	if err != nil {
+		// Engine opens its panel ports some time after boot: try again.
 		d.err = err.Error()
+		d.opened = false
 		d.mu.Unlock()
+		go func() {
+			select {
+			case <-stop:
+			case <-time.After(5 * time.Second):
+				d.open(stop)
+			}
+		}()
 		return
 	}
 	d.midi = m
+	d.err = ""
 	d.mu.Unlock()
 	go m.Listen(stop, func(ch, cc, value int) {
 		if i := panelSlot(ch, cc); i >= 0 && value >= 0 && value <= 127 {
