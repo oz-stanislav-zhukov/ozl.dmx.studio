@@ -20,7 +20,9 @@ function createStageLight({ origin, account, request = fetch }) {
     const on = now - last < 1500
     const frames = watching ? read.slice(-batch).map(row => [Math.max(0, now - row.at), row.d]) : []
     beat = now
-    const answer = await account.sendStageLight(login, { on, frames })
+    // sent: this computer's clock, so the site's server times light and sound
+    // alike whatever the road took (sound carries it too).
+    const answer = await account.sendStageLight(login, { on, frames, sent: Date.now() })
     watching = answer?.watching || 0
   }
   const run = () => step().then(() => { failed = 0 }, () => { failed++ })

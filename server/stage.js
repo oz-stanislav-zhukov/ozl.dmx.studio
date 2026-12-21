@@ -23,6 +23,18 @@ export function createStage(now) {
   // [due, kind, row, codec, rate], in order of due.
   let held = [], flush
   const hls = createHls(now)
+  // Studio's clock against ours, per account: the shortest road seen (it
+  // creeps up slowly, so a changed road is followed). A frame or a piece of
+  // sound was made at Studio's sent - ago, which is that plus the offset here,
+  // the same for light and sound whatever each request took on the way.
+  const clocks = new Map()
+  function made(account, sent, ago, t) {
+    if (!Number.isFinite(sent)) return t - ago // Studio 0.6.98 and older
+    const seen = t - sent, last = clocks.get(account)
+    const offset = last === undefined || seen < last ? seen : last + (seen - last) * .002
+    clocks.set(account, offset)
+    return sent + offset - ago
+  }
   function hold(due, kind, row, codec, rate) {
     let i = held.length
     while (i > 0 && held[i - 1][0] > due) i--
@@ -55,7 +67,7 @@ export function createStage(now) {
     return true
   }
   return {
-    put(session, { on, frames }, seen = { player: null, light: null }) {
+    put(session, { on, frames, sent }, seen = { player: null, light: null }) {
       if (!Array.isArray(frames) || frames.length > BATCH) throw new Refusal(400, 'invalid-light')
       for (const row of frames) {
         if (!Array.isArray(row) || row.length !== 2 || !Number.isFinite(row[0]) || row[0] < 0 || row[0] > 60_000 || typeof row[1] !== 'string' || !BYTES.test(row[1])) throw new Refusal(400, 'invalid-light')
@@ -67,7 +79,7 @@ export function createStage(now) {
       }
       if (frames.length && who === session.account) {
         const t = now()
-        for (const [ago, bytes] of frames) hold(t - ago + DELAY, 'light', bytes)
+        for (const [ago, bytes] of frames) hold(made(session.account, sent, ago, t) + DELAY, 'light', bytes)
       }
       for (const reader of readers) state(reader)
       // Another Studio that sends too gets told nobody needs it.
@@ -75,7 +87,7 @@ export function createStage(now) {
       for (const reader of readers) if (reader.frames) watching++
       return { watching: who === session.account ? watching : 0 }
     },
-    sound(session, { codec, rate, channels, packets }) {
+    sound(session, { codec, rate, channels, packets, sent }) {
       if (codec !== 'opus' || ![44100, 48000].includes(rate) || channels !== 2 || !Array.isArray(packets) || packets.length > 64) throw new Refusal(400, 'invalid-sound')
       let size = 0
       for (const row of packets) {
@@ -89,7 +101,7 @@ export function createStage(now) {
       heard = session.account
       heardAt = now()
       const t = now()
-      hls.push(codec, rate, packets.map(([sample, bytes, ago]) => [sample, Buffer.from(bytes, 'base64'), t - ago]))
+      hls.push(codec, rate, packets.map(([sample, bytes, ago]) => [sample, Buffer.from(bytes, 'base64'), made(session.account, sent, ago, t)]))
       for (const reader of readers) state(reader)
       return { listening: hls.listening() }
     },

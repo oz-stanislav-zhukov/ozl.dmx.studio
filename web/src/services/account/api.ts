@@ -38,7 +38,7 @@ interface Calls {
   share: [{ on: boolean }, { share: boolean }]
   stageLight: [{ on: boolean }, { stageLight: boolean }]
   stageSound: [{ on: boolean }, { stageSound: boolean }]
-  stageSoundSend: [{ codec: 'opus' | 'pcm'; rate: number; channels: 2; packets: ([number, string] | [number, string, number])[] }, { off: boolean; listening?: number }]
+  stageSoundSend: [{ codec: 'opus' | 'pcm'; rate: number; channels: 2; packets: ([number, string] | [number, string, number])[]; sent?: number }, { off: boolean; listening?: number }]
   upload: [Mine & { force?: boolean }, { conflict?: Version; snapshots?: Version[] }]
   download: [Mine & { id: string }, Loaded]
   undo: [Mine, Loaded]

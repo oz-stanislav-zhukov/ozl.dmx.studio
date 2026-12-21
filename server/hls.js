@@ -42,6 +42,10 @@ function fragment(seq, start, samples) {
 export function createHls(now) {
   let rate = 0, map = 0, maps = new Map(), segments = [], seq = 0
   let open = null, nextSample = -1, gap = true, discontinuities = 0
+  // The party's time of sample 0: the earliest estimate seen, creeping up
+  // slowly (the console's clock is not ours). Segment times follow the samples,
+  // so a late request never shifts them.
+  let zero = null
   const listeners = new Map() // remote -> last playlist read
   function close() {
     if (!open?.samples.length) { open = null; return }
@@ -56,10 +60,14 @@ export function createHls(now) {
     // packets: [sample, Buffer, captured at (server ms)], in sample order.
     push(codec, nextRate, packets) {
       if (codec !== 'opus') return
-      if (nextRate !== rate) { close(); rate = nextRate; map++; maps.set(map, init(rate)); gap = true; nextSample = -1 }
+      if (nextRate !== rate) { close(); rate = nextRate; map++; maps.set(map, init(rate)); gap = true; nextSample = -1; zero = null }
       for (let i = 0; i < packets.length; i++) {
-        const [sample, bytes, at] = packets[i]
+        const [sample, bytes, made] = packets[i]
         if (sample < nextSample) continue // a repeat
+        const guess = made - sample / rate * 1000
+        if (zero === null || sample < nextSample - rate || Math.abs(guess - zero) > 2000) zero = guess // a new run
+        else zero = guess < zero ? guess : zero + (guess - zero) * .002
+        const at = zero + sample / rate * 1000
         const step = (packets[i + 1]?.[0] ?? sample + Math.round(rate / 50)) - sample
         if (nextSample >= 0 && sample - nextSample > rate / 10) { close(); gap = true } // a hole: the player starts anew
         const start = Math.round(sample / rate * TS), duration = Math.round((sample + step) / rate * TS) - start

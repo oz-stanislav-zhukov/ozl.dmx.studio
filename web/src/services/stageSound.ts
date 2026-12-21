@@ -78,7 +78,7 @@ export function startStageSound() {
     } else { after = 0; reset() }
     // Each piece says how old it is, so the site can put it with the light.
     packets = packets.map(([sample, bytes]) => [sample, bytes, Math.min(60_000, age(sample))])
-    const answer = await accountCall('stageSoundSend', { codec: 'opus', rate: rate || 48000, channels: 2, packets })
+    const answer = await accountCall('stageSoundSend', { codec: 'opus', rate: rate || 48000, channels: 2, packets, sent: Date.now() })
     if (answer.off) { listening = 0; return IDLE }
     listening = answer.listening ?? 0
     return listening ? READ : IDLE
