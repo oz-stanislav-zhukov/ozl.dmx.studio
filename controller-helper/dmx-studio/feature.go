@@ -115,7 +115,7 @@ func NewFeature(state string) (*Feature, error) {
 		Config: map[string]any{
 			"musicMode": "off", "audioGain": 2.0, "audioGateDB": -60.0, "audioSensitivity": 1.0,
 			"showStyle": "manual", "showPhraseBeats": 16.0, "white": 255.0,
-			"showProgram": "phrases", "showLasers": false, "showLEDStrobe": false, "showYellowStrobe": false, "showYellowSpeed": 0.0, "showAccent": .6, "showTuning": map[string]any{},
+			"showProgram": "phrases", "showLasers": false, "showLEDStrobe": false, "showYellowStrobe": false, "showYellowSpeed": 0.0, "showStrobe": false, "showStrobeSpeed": 220.0, "showAccent": .6, "showTuning": map[string]any{},
 			"outputs": []any{}, "patch": []any{}, "bpm": 120.0, "effect": "Circle", "speed": 4.0,
 			"followDeck": true, "phraseBeats": 0.0, "phraseScenes": []any{}, "midiClock": false, "studioAuto": false,
 			"pan": 32768.0, "tilt": 32768.0, "width": 16000.0, "height": 16000.0,

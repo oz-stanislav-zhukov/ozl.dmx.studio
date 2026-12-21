@@ -20,6 +20,17 @@ func validateProgram(c map[string]any) error {
 	if _, err := modkit.Integer(c["showYellowSpeed"], 0, 255); err != nil {
 		return err
 	}
+	// The RGB strobe keys came later: older Studios do not send them.
+	if raw, exists := c["showStrobe"]; exists {
+		if _, ok := raw.(bool); !ok {
+			return modkit.Bad("showStrobe must be boolean")
+		}
+	}
+	if raw, exists := c["showStrobeSpeed"]; exists {
+		if _, err := modkit.Integer(raw, 0, 255); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now float64) {
@@ -93,7 +104,7 @@ func (f *Feature) prepareProgram(fr *showFrame, c map[string]any, beats, now flo
 	fr.cycle = f.perf.cycle
 }
 func (f *Feature) programAccents(fr *showFrame, c map[string]any, out map[string]int) {
-	for _, key := range []string{"laserRed1", "laserRed2", "laserGreen1", "laserGreen2", "yellowStrobe"} {
+	for _, key := range []string{"laserRed1", "laserRed2", "laserGreen1", "laserGreen2", "yellowStrobe", "strobe"} {
 		out[key] = 0
 	}
 	if !fr.music {
@@ -137,5 +148,9 @@ func (f *Feature) programAccents(fr *showFrame, c map[string]any, out map[string
 	}
 	if armed, _ := c["showYellowStrobe"].(bool); armed && live && fr.director.YellowGate {
 		out["yellowStrobe"] = int(num(c["showYellowSpeed"]))
+	}
+	// The RGB strobe flashes in the same drop bursts, only when armed.
+	if armed, _ := c["showStrobe"].(bool); armed && live && fr.director.YellowGate {
+		out["strobe"] = int(num(c["showStrobeSpeed"]))
 	}
 }

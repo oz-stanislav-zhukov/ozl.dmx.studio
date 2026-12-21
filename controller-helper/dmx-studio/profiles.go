@@ -46,7 +46,7 @@ func parseProfiles(raw any) (map[string][]profileChannel, error) {
 			value := 0
 			switch source {
 			case "pan", "panFine", "tilt", "tiltFine", "intensity", "red", "green", "blue", "zero",
-				"laserRed1", "laserRed2", "laserGreen1", "laserGreen2", "yellowStrobe",
+				"laserRed1", "laserRed2", "laserGreen1", "laserGreen2", "yellowStrobe", "strobe",
 				"white", "panelPan", "panelTilt",
 				"led1", "led2", "led3", "led4", "led5", "led6", "led7", "led8":
 				if _, exists := ch["value"]; exists {

@@ -409,6 +409,8 @@ export default {
     ledStrobe: 'Вспышки светодиодов',
     yellowStrobe: 'Жёлтый стробоскоп',
     yellowSpeed: 'Скорость жёлтого стробоскопа: {value}',
+    strobe: 'RGB стробоскоп',
+    strobeSpeed: 'Скорость RGB стробоскопа: {value}',
     stage: 'Этап',
     stageIdle: 'Покой',
     stageBreak: 'Пауза',

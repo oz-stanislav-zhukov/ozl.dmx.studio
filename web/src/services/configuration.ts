@@ -3,7 +3,7 @@ import {defaultConfig} from './defaults'
 import {latestLayoutPatch,layoutSupported} from './fixtureLayoutMerge'
 import {studioAutoConfigure} from './studioAuto'
 export function plain<T>(value:T):T{return JSON.parse(JSON.stringify(value)) as T}
-const sources=new Set(['pan','panFine','tilt','tiltFine','intensity','red','green','blue','zero','white','panelPan','panelTilt','led1','led2','led3','led4','led5','led6','led7','led8','laserRed1','laserRed2','laserGreen1','laserGreen2','yellowStrobe','constant'])
+const sources=new Set(['pan','panFine','tilt','tiltFine','intensity','red','green','blue','zero','white','panelPan','panelTilt','led1','led2','led3','led4','led5','led6','led7','led8','laserRed1','laserRed2','laserGreen1','laserGreen2','yellowStrobe','strobe','constant'])
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 export function profileDefinition(raw:unknown):Profile{
  if(!record(raw)||raw.version!==1||typeof raw.name!=='string'||!raw.name.trim()||raw.name!==raw.name.trim()||raw.name.length>96||['__proto__','prototype','constructor'].includes(raw.name)||!Array.isArray(raw.channels)||raw.channels.length<1||raw.channels.length>512)throw new Error('Profile requires version 1, a name and 1..512 channels')
@@ -31,7 +31,7 @@ export function validateConfig(config:ShowConfig,status:HelperStatus|null){
   if(!Number.isInteger(config.showPhraseBeats)||config.showPhraseBeats<4||config.showPhraseBeats>64)throw new Error('showPhraseBeats: enter an integer within 4..64')
   const white=config.white;if(typeof white!=='number'||!Number.isFinite(white)||white<0||white>255)throw new Error('white: enter a number within 0..255')
  }
- if(status?.capabilities?.showDirector===1){if(!['phrases','music'].includes(config.showProgram))throw new Error('Unknown musical program');for(const key of ['showLasers','showLEDStrobe','showYellowStrobe'])if(typeof config[key]!=='boolean')throw new Error(key+' must be boolean');if(!Number.isInteger(config.showYellowSpeed)||config.showYellowSpeed<0||config.showYellowSpeed>255)throw new Error('Yellow strobe speed0..255 required');if(!Number.isFinite(config.showAccent)||config.showAccent<0||config.showAccent>1)throw new Error('Accent strength0..1 required')}
+ if(status?.capabilities?.showDirector===1){if(!['phrases','music'].includes(config.showProgram))throw new Error('Unknown musical program');for(const key of ['showLasers','showLEDStrobe','showYellowStrobe'])if(typeof config[key]!=='boolean')throw new Error(key+' must be boolean');if(!Number.isInteger(config.showYellowSpeed)||config.showYellowSpeed<0||config.showYellowSpeed>255)throw new Error('Yellow strobe speed0..255 required');if(config.showStrobe!==undefined&&typeof config.showStrobe!=='boolean')throw new Error('showStrobe must be boolean');if(config.showStrobeSpeed!==undefined&&(!Number.isInteger(config.showStrobeSpeed)||config.showStrobeSpeed<0||config.showStrobeSpeed>255))throw new Error('Strobe speed0..255 required');if(!Number.isFinite(config.showAccent)||config.showAccent<0||config.showAccent>1)throw new Error('Accent strength0..1 required')}
  for(const key of ['followDeck','midiClock','smokeArmed'])if(typeof config[key]!=='boolean')throw new Error(key+' must be boolean')
  if(config.smokeDuration>config.smokeInterval)throw new Error('Smoke duration exceeds interval')
  if(!Array.isArray(config.outputs)||config.outputs.length>8)throw new Error('Outputs require an array of at most 8 routes')
@@ -51,7 +51,7 @@ export function buildConfig(status:HelperStatus,draft:ShowConfig,baseline:ShowCo
  if(config.customProfiles)config.customProfiles={...status.config.customProfiles,...config.customProfiles}
  if(status.capabilities?.audioReactive!==1)for(const key of ['musicMode','audioGain','audioGateDB','audioSensitivity']){if(Object.hasOwn(status.config,key))config[key]=status.config[key];else delete config[key]}
  // Older helpers without the lightingShow capability never see the new fields.
- if(status.capabilities?.showDirector!==1)for(const key of ['showProgram','showLasers','showLEDStrobe','showYellowStrobe','showYellowSpeed','showAccent']){if(Object.hasOwn(status.config,key))config[key]=status.config[key];else delete config[key]}
+ if(status.capabilities?.showDirector!==1)for(const key of ['showProgram','showLasers','showLEDStrobe','showYellowStrobe','showYellowSpeed','showStrobe','showStrobeSpeed','showAccent']){if(Object.hasOwn(status.config,key))config[key]=status.config[key];else delete config[key]}
  if(status.capabilities?.lightingShow!==1)for(const key of ['showStyle','showPhraseBeats','white']){if(Object.hasOwn(status.config,key))config[key]=status.config[key];else delete config[key]}
  const studioAuto=studioAutoConfigure(status,draft,baseline)
  delete config.studioAuto

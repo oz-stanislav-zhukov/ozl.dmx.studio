@@ -99,6 +99,8 @@ var knownManualLayouts = map[string][]string{
 		"pan", "tilt", "zero", "zero", "panelPan", "panelTilt", "intensity", "zero", "red", "green", "blue", "white",
 		"laserRed1", "laserRed2", "laserGreen1", "laserGreen2", "yellowStrobe", "zero",
 	},
+	// Owner's map 2026-12-21: 6 is the built-in programs, 7 their speed.
+	strobeProfile: {"intensity", "red", "green", "blue", "strobe", "zero", "zero"},
 }
 
 // Names alone are not proof of the channel map. A changed layout cannot
@@ -150,7 +152,7 @@ func (f *Feature) fixtureManualSpec(fx map[string]any) (fixtureManualSpec, bool)
 			// These slots are independent LED dimmers in this exact Spider layout.
 			// The separately clamped master remains the physical light limit.
 			s.channels[source] = manualChannel{index: slot, limit: manualRange{0, ch.Max}}
-		case "zero", "laserRed1", "laserRed2", "laserGreen1", "laserGreen2", "yellowStrobe":
+		case "zero", "laserRed1", "laserRed2", "laserGreen1", "laserGreen2", "yellowStrobe", "strobe":
 			s.protected = append(s.protected, slot)
 		}
 	}

@@ -179,6 +179,11 @@ func (f *Feature) autoChannels(fx map[string]any) []int {
 				out = append(out, 17)
 			}
 		}
+	case strobeProfile:
+		out = append(out, 1, 2, 3, 4)
+		if f.Config["showProgram"] == "music" && f.Config["showStrobe"] == true {
+			out = append(out, 5)
+		}
 	}
 	return out
 }

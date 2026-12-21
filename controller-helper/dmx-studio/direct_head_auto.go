@@ -9,6 +9,9 @@ import (
 
 const spiderShowProfile = "LED Mini Spider 15CH Show"
 
+// RGB strobe added by the owner 2026-12-21 (A049..055).
+const strobeProfile = "RGB Strobe 7CH"
+
 func (f *Feature) verifiedWholeHead(p string) bool {
 	if p == panelProfile {
 		return f.verifiedBekHeadCommand()

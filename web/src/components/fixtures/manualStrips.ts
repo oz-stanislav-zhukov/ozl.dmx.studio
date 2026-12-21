@@ -43,6 +43,12 @@ const known: Record<string, readonly Row[]> = {
     row(3, ['Жёлтый', 'Жёлтый строб'], ['Yellow', 'Yellow strobe'], 'yellow'),
     row(3, ['Макрос', 'Макрос движения'], ['Macro', 'Movement macro']),
   ],
+  'RGB Strobe 7CH': [
+    row(1, ['Яркость'], ['Master']),
+    row(2, ['Красный'], ['Red'], 'red'), row(2, ['Зелёный'], ['Green'], 'green'), row(2, ['Синий'], ['Blue'], 'blue'),
+    row(3, ['Строб', 'Скорость строба'], ['Strobe', 'Strobe speed']),
+    row(3, ['Макрос', 'Заготовки'], ['Macro', 'Programs']), row(3, ['Скорость', 'Скорость заготовок'], ['Speed', 'Program speed']),
+  ],
 }
 
 // One bank per applied fixture, one strip per channel, in DMX order.

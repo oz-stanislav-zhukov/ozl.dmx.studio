@@ -411,6 +411,8 @@ const en: typeof ru = {
     ledStrobe: 'LED flash accents',
     yellowStrobe: 'Yellow strobe',
     yellowSpeed: 'Yellow strobe speed: {value}',
+    strobe: 'RGB strobe',
+    strobeSpeed: 'RGB strobe speed: {value}',
     stage: 'Stage',
     stageIdle: 'Idle',
     stageBreak: 'Break',

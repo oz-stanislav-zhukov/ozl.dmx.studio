@@ -1,6 +1,6 @@
 export interface Route { protocol:string; universe:number; device?:string; host?:string; bus?:number; address?:number; [key:string]:unknown }
 export interface Fixture { profile:string; universe:number; address:number; x?:number; y?:number;motionEnabled?:boolean;mirror?:boolean;syncWith?:string;name?:string;parkPan?:number;parkTilt?:number;parkPanelPan?:number;parkPanelTilt?:number; [key:string]:unknown }
-export type ChannelSource='pan'|'panFine'|'tilt'|'tiltFine'|'intensity'|'red'|'green'|'blue'|'zero'|'white'|'panelPan'|'panelTilt'|'led1'|'led2'|'led3'|'led4'|'led5'|'led6'|'led7'|'led8'|'laserRed1'|'laserRed2'|'laserGreen1'|'laserGreen2'|'yellowStrobe'|'constant'
+export type ChannelSource='pan'|'panFine'|'tilt'|'tiltFine'|'intensity'|'red'|'green'|'blue'|'zero'|'white'|'panelPan'|'panelTilt'|'led1'|'led2'|'led3'|'led4'|'led5'|'led6'|'led7'|'led8'|'laserRed1'|'laserRed2'|'laserGreen1'|'laserGreen2'|'yellowStrobe'|'strobe'|'constant'
 export interface Profile { version:1; name:string; notes?:string; channels:{label?:string;source:ChannelSource;value?:number;max?:number}[] }
 export interface ShowConfig {
  outputs:Route[];patch:Fixture[];customProfiles?:Record<string,Profile>;
@@ -8,7 +8,7 @@ export interface ShowConfig {
  intensity:number;red:number;green:number;blue:number;pan:number;tilt:number;width:number;height:number;
  smokeLevel:number;smokeInterval:number;smokeDuration:number;smokeArmed:boolean;
  musicMode:'off'|'beat'|'audio'|'hybrid';audioGain:number;audioGateDB:number;audioSensitivity:number;
- showProgram:'phrases'|'music';showLasers:boolean;showLEDStrobe:boolean;showYellowStrobe:boolean;showYellowSpeed:number;showAccent:number;
+ showProgram:'phrases'|'music';showLasers:boolean;showLEDStrobe:boolean;showYellowStrobe:boolean;showYellowSpeed:number;showStrobe?:boolean;showStrobeSpeed?:number;showAccent:number;
  showStyle:'manual'|'balanced'|'energetic'|'ambient';showPhraseBeats:number;white:number;studioAuto?:boolean;
  [key:string]:unknown
 }

@@ -5,6 +5,7 @@ const effectKeys = [
   ['lasers', 'showLasers'],
   ['led', 'showLEDStrobe'],
   ['yellow', 'showYellowStrobe'],
+  ['strobe', 'showStrobe'],
 ] as const
 
 type EffectID = typeof effectKeys[number][0]
@@ -18,10 +19,11 @@ const mappingSources: Record<EffectID, readonly string[]> = {
   lasers: ['laserRed1', 'laserRed2', 'laserGreen1', 'laserGreen2'],
   led: ['red', 'green', 'blue', 'white', 'led1', 'led2', 'led3', 'led4', 'led5', 'led6', 'led7', 'led8'],
   yellow: ['yellowStrobe'],
+  strobe: ['strobe'],
 }
 const fields = [
   'musicMode', 'showStyle', 'showProgram', 'showAccent',
-  'showLasers', 'showLEDStrobe', 'showYellowStrobe', 'showYellowSpeed',
+  'showLasers', 'showLEDStrobe', 'showYellowStrobe', 'showYellowSpeed', 'showStrobe', 'showStrobeSpeed',
 ] as const
 
 function sourceSlots(status: HelperStatus, id: EffectID): Slot[] {
@@ -75,6 +77,7 @@ export function showProgramDiagnostic(
     else if (program !== 'music') rule = 'phrases'
     else if (applied !== true) rule = 'disabled'
     else if (id === 'yellow' && config?.showYellowSpeed === 0) rule = 'zeroSpeed'
+    else if (id === 'strobe' && config?.showStrobeSpeed === 0) rule = 'zeroSpeed'
     else if (!matched.running) rule = 'stopped'
     else if (matched.error) rule = 'routeError'
     else if (slots.length === 0) rule = 'noMapping'

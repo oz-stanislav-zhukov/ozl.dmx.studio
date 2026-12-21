@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "RGB Strobe 7CH",
+  "notes": "RGB strobe, 7 channels, owner's map 2026-12-21 (A049). 1 master dimmer, 2 red, 3 green, 4 blue, 5 strobe speed (about 194 lands near 128 BPM, 220 for drops), 6 built-in programs, 7 program speed. The show drives strobe speed only in drops with the Strobe switch on; programs stay off.",
+  "channels": [
+    {"label": "Master dimmer", "source": "intensity"},
+    {"label": "Red", "source": "red"},
+    {"label": "Green", "source": "green"},
+    {"label": "Blue", "source": "blue"},
+    {"label": "Strobe speed", "source": "strobe"},
+    {"label": "Programs OFF", "source": "zero"},
+    {"label": "Program speed (unused)", "source": "zero"}
+  ]
+}

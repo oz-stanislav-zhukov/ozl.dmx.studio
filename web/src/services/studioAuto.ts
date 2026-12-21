@@ -44,7 +44,7 @@ const storedControls = [
   'pan', 'tilt', 'width', 'height', 'effect',
   'bpm', 'speed', 'phraseBeats', 'followDeck', 'midiClock',
   'showProgram', 'musicMode', 'showStyle', 'showPhraseBeats', 'showAccent',
-  'showLasers', 'showLEDStrobe', 'showYellowStrobe', 'showYellowSpeed',
+  'showLasers', 'showLEDStrobe', 'showYellowStrobe', 'showYellowSpeed', 'showStrobe', 'showStrobeSpeed',
   'smokeArmed', 'smokeLevel', 'smokeInterval', 'smokeDuration',
 ] as const
 

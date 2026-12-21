@@ -56,6 +56,18 @@
       />
       <span class="field-row__value">{{ yellowSpeedModel }}</span>
     </div>
+    <!-- The RGB strobe: flashes in drop bursts only while this is on. -->
+    <div class="field-row">
+      <span class="field-row__label">{{ t('showProgram.strobe') }}</span>
+      <UISwitch v-model="strobeModel" :disabled="locked" :aria-label="t('showProgram.strobe')" />
+      <span class="field-row__value" />
+    </div>
+    <div class="field-row">
+      <span class="field-row__label">{{ t('showProgram.strobeSpeed', { value: strobeSpeedModel }) }}</span>
+      <UISlider v-model="strobeSpeedModel" :min="0" :max="255" :step="1" :disabled="locked || !strobeModel"
+        :aria-label="t('showProgram.strobeSpeed', { value: strobeSpeedModel })" />
+      <span class="field-row__value">{{ strobeSpeedModel }}</span>
+    </div>
     </template>
     <p v-if="!auto" class="show-program__note">{{ supported ? t('showProgram.hint') : t('showProgram.unsupported') }}</p>
     <p v-if="armed && !diagnostic.auto" class="show-program__note show-program__note--warn" role="status">{{ t('showProgram.armNote') }}</p>
@@ -184,7 +196,7 @@ const auto = computed(() => diagnostic.value.auto)
 const shownEffects = computed(() => auto.value
   ? diagnostic.value.effects.filter(effect => effect.id === 'led')
   : diagnostic.value.effects)
-const effectLabels = { lasers: 'showProgram.lasers', led: 'showProgram.ledStrobe', yellow: 'showProgram.yellowStrobe' }
+const effectLabels = { lasers: 'showProgram.lasers', led: 'showProgram.ledStrobe', yellow: 'showProgram.yellowStrobe', strobe: 'showProgram.strobe' }
 function slotText(slots: { universe: number; address: number }[]) {
   const short = slots.slice(0, 8).map(slot => 'U' + slot.universe + ' A' + String(slot.address).padStart(3, '0')).join(' · ')
   return slots.length > 8 ? short + ' +' + (slots.length - 8) : short
@@ -219,6 +231,12 @@ const yellowSpeedModel = computed<number>({
   set: (value) => { if (!locked.value && !auto.value) show.draft.showYellowSpeed = Math.round(clampNumber(value, 0, 255, 0)) },
 })
 
+const strobeModel = boolModel('showStrobe')
+const strobeSpeedModel = computed<number>({
+  get: () => diagnostic.value.auto ? 0 : Math.round(clampNumber(show.draft.showStrobeSpeed, 0, 255, 220)),
+  set: (value) => { if (!locked.value && !auto.value) show.draft.showStrobeSpeed = Math.round(clampNumber(value, 0, 255, 220)) },
+})
+
 const programOptions = computed(() => [
   { value: 'phrases', label: t('showProgram.programPhrases') },
   { value: 'music', label: t('showProgram.programMusic') },
@@ -239,5 +257,5 @@ const stageText = computed(() => {
 })
 
 // Concise reminder shown only while an effect opt-in is on.
-const armed = computed(() => lasersModel.value || ledStrobeModel.value || yellowStrobeModel.value)
+const armed = computed(() => lasersModel.value || ledStrobeModel.value || yellowStrobeModel.value || strobeModel.value)
 </script>
