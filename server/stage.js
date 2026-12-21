@@ -19,7 +19,7 @@ export function createStage(now) {
   let who = null, at = 0, timer, people = { player: null, light: null }, heard = null, heardAt = 0
   const sounding = () => heardAt > now() - LIVE
   // [due, kind, row, codec, rate], in order of due.
-  let held = [], flush
+  let held = [], flush, soundDue = 0, soundSample = -1
   function hold(due, kind, row, codec, rate) {
     let i = held.length
     while (i > 0 && held[i - 1][0] > due) i--
@@ -95,7 +95,14 @@ export function createStage(now) {
       heardAt = now()
       if (packets.length) {
         const t = now()
-        for (const [sample, bytes, ago = 0] of packets) hold(t - ago + DELAY, 'sound', [sample, bytes], codec, rate)
+        for (const [sample, bytes, ago = 0] of packets) {
+          // Ages jitter a little; sound must still leave in sample order, or
+          // the listener's Opus decoder stutters. A smaller sample: a new run.
+          let due = t - ago + DELAY
+          if (sample > soundSample) due = Math.max(due, soundDue)
+          soundDue = due; soundSample = sample
+          hold(due, 'sound', [sample, bytes], codec, rate)
+        }
       }
       for (const reader of readers) state(reader)
       let listening = 0
