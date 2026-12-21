@@ -498,6 +498,7 @@ func (f *Feature) Render(now float64) map[int][]byte {
 		}
 		src = f.parkBekboes(fx, src)
 		src = mirrorSpider(fx, src)
+		src = f.strobeValues(showFrame, c, fx, src)
 		if channels, ok := f.customProfiles[fx["profile"].(string)]; ok {
 			for offset, channel := range channels {
 				value := channel.Value

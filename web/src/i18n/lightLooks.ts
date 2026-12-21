@@ -6,13 +6,14 @@ const ru = {
   offline: 'Нет связи с контроллером', unsupported: 'Обнови хелпер на контроллере',
   reset: 'Сбросить всё', back: 'Вернуть {value}', now: 'Играет сейчас',
   units: { s: 'с', ms: 'мс', hz: '/с', 'dmx/s': '/с', n: '×', Hz: 'Гц', beat: 'бит' } as Record<string, string>,
-  devices: { mode: 'Когда включать', spider: 'Паук', bek: 'BEKBOES' } as Record<string, string>,
+  devices: { mode: 'Когда включать', spider: 'Паук', bek: 'BEKBOES', strobe: 'Стробоскоп' } as Record<string, string>,
   groups: {
     'mode.calm': 'Спокойно, если', 'mode.build': 'Нарастание, если', 'mode.drop': 'Дроп, если', 'mode.band': 'Частоты',
     'spider.calm': 'Спокойно: волна 1', 'spider.wave': 'Спокойно: волна 2', 'spider.groove': 'Грув',
     'spider.drive': 'Драйв: строб', 'spider.move': 'Ноги', 'spider.light': 'Общая яркость',
     'bek.color': 'Цвет', 'bek.pan': 'Повороты', 'bek.head': 'Вращение головы', 'bek.panel': 'Вращение полуголов',
     'bek.spin': 'Смена вращения', 'bek.kick': 'Вращать как на дропе, если', 'bek.light': 'Общая яркость',
+    'strobe.hit': 'Вспышка, если', 'strobe.when': 'Когда', 'strobe.light': 'Яркость',
   } as Record<string, string>,
   rows: {
     'mode.calm.quiet': 'Место тише', 'mode.calm.bass': 'Бас ниже', 'mode.calm.voice': 'Бас к голосу ниже',
@@ -29,6 +30,8 @@ const ru = {
     waitMin: 'Пауза от', waitMax: 'Пауза до', stepMin: 'Шаг от', stepMax: 'Шаг до', from: 'Край слева', to: 'Край справа',
     holdMin: 'Держать от', holdMax: 'Держать до', reverse: 'Смена стороны', dropReverse: 'Смена на дропе', vary: 'Разброс скорости', lag: 'Реакция до',
     'bek.kick.hits': 'Бочек подряд', 'bek.kick.tail': 'Бас спадает на', 'bek.kick.miss': 'Сбросить без бочки',
+    'strobe.hit.bass': 'Бас в ударе от', 'strobe.hit.gap': 'Не чаще', 'strobe.hit.time': 'Длина вспышки',
+    'strobe.when.build': 'На нарастании', 'strobe.light.burst': 'Во вспышке', 'strobe.light.idle': 'Между вспышками',
   } as Record<string, string>,
   hints: {
     'mode.calm.quiet': 'Это место трека тише остальных: 0% самое тихое, 100% самое громкое',
@@ -41,6 +44,9 @@ const ru = {
     'bek.kick.hits': 'Пока столько бочек не набралось, крутит как на нарастании. 0: не проверять',
     'bek.kick.tail': 'Бочка спадает между ударами, длинный бас тянется. Метка показывает последний удар',
     'bek.kick.miss': 'Сколько ждать следующую бочку. 16: не проверять',
+    'strobe.hit.bass': 'Своя чувствительность стробоскопа: меньше значит чаще. Метка показывает бас сейчас',
+    'strobe.when.build': 'На дропе вспышка всегда полной длины. Здесь доля длины на нарастании, 0: только дроп',
+    'strobe.light.idle': '0: между вспышками стробоскоп тёмный',
   } as Record<string, string>,
 }
 const en: typeof ru = {
@@ -48,13 +54,14 @@ const en: typeof ru = {
   offline: 'No link to the controller', unsupported: 'Update the controller helper',
   reset: 'Reset all', back: 'Back to {value}', now: 'Playing now',
   units: { s: 's', ms: 'ms', hz: '/s', 'dmx/s': '/s', n: '×', Hz: 'Hz', beat: 'beats' },
-  devices: { mode: 'When to switch', spider: 'Spider', bek: 'BEKBOES' },
+  devices: { mode: 'When to switch', spider: 'Spider', bek: 'BEKBOES', strobe: 'Strobe' },
   groups: {
     'mode.calm': 'Calm when', 'mode.build': 'Build when', 'mode.drop': 'Drop when', 'mode.band': 'Frequencies',
     'spider.calm': 'Calm: wave 1', 'spider.wave': 'Calm: wave 2', 'spider.groove': 'Groove',
     'spider.drive': 'Drive: strobe', 'spider.move': 'Legs', 'spider.light': 'Overall level',
     'bek.color': 'Colour', 'bek.pan': 'Turns', 'bek.head': 'Head rotation', 'bek.panel': 'Half-head rotation',
     'bek.spin': 'Rotation changes', 'bek.kick': 'Spin as a drop when', 'bek.light': 'Overall level',
+    'strobe.hit': 'Flash when', 'strobe.when': 'When', 'strobe.light': 'Level',
   },
   rows: {
     'mode.calm.quiet': 'Place quieter than', 'mode.calm.bass': 'Bass below', 'mode.calm.voice': 'Bass to voice below',
@@ -71,6 +78,8 @@ const en: typeof ru = {
     waitMin: 'Rest from', waitMax: 'Rest to', stepMin: 'Step from', stepMax: 'Step to', from: 'Left edge', to: 'Right edge',
     holdMin: 'Hold from', holdMax: 'Hold to', reverse: 'Reversal', dropReverse: 'Reversal on drop', vary: 'Speed spread', lag: 'React within',
     'bek.kick.hits': 'Kicks in a row', 'bek.kick.tail': 'Bass falls by', 'bek.kick.miss': 'Reset without a kick',
+    'strobe.hit.bass': 'Hit bass from', 'strobe.hit.gap': 'No more often than', 'strobe.hit.time': 'Flash length',
+    'strobe.when.build': 'In a build', 'strobe.light.burst': 'In a flash', 'strobe.light.idle': 'Between flashes',
   },
   hints: {
     'mode.calm.quiet': 'This part is quieter than the rest of the track: 0% quietest, 100% loudest',
@@ -83,6 +92,9 @@ const en: typeof ru = {
     'bek.kick.hits': 'Until this many kicks arrive it spins as in a build. 0: no check',
     'bek.kick.tail': 'A kick falls away between hits, a long bass rings on. The mark shows the last hit',
     'bek.kick.miss': 'How long to wait for the next kick. 16: no check',
+    'strobe.hit.bass': 'The strobe has its own sensitivity: lower means more often. The mark shows the bass now',
+    'strobe.when.build': 'In a drop a flash is always full length. This is the share in a build, 0: drop only',
+    'strobe.light.idle': '0: the strobe stays dark between flashes',
   },
 }
 

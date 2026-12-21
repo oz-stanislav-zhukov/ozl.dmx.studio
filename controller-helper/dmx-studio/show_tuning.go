@@ -101,6 +101,14 @@ var tuningSpecs = []tuningSpec{
 	{"bek.light.calm", 100, 0, 200, 5, "%"},
 	{"bek.light.drive", 100, 0, 200, 5, "%"},
 	{"bek.light.strobeLow", 12, 0, 100, 1, "%"},
+
+	// RGB strobe: its own hit sensitivity, burst and levels.
+	{"strobe.hit.bass", 45, 0, 100, 1, "%"},
+	{"strobe.hit.gap", 350, 80, 3000, 10, "ms"},
+	{"strobe.hit.time", 250, 40, 2000, 10, "ms"},
+	{"strobe.when.build", 0, 0, 100, 5, "%"},
+	{"strobe.light.burst", 100, 0, 100, 5, "%"},
+	{"strobe.light.idle", 0, 0, 100, 5, "%"},
 }
 
 var tuningByKey = func() map[string]tuningSpec {
@@ -285,6 +293,7 @@ func (f *Feature) senses(fr *showFrame, rank float64) map[string]float64 {
 		"mode.drop.kick": percent(fr.bass), "mode.drop.bass": percent(fr.bass),
 		"mode.drop.hits": float64(d.runHits),
 		"bek.kick.hits":  float64(f.perf.kick.count), "bek.kick.tail": percent(f.perf.kick.fall),
+		"strobe.hit.bass": percent(fr.bass),
 	}
 	if fr.mid > .05 {
 		out["mode.calm.voice"] = math.Round(math.Min(150, 100*fr.look.bass/fr.mid))

@@ -149,8 +149,4 @@ func (f *Feature) programAccents(fr *showFrame, c map[string]any, out map[string
 	if armed, _ := c["showYellowStrobe"].(bool); armed && live && fr.director.YellowGate {
 		out["yellowStrobe"] = int(num(c["showYellowSpeed"]))
 	}
-	// The RGB strobe flashes in the same drop bursts, only when armed.
-	if armed, _ := c["showStrobe"].(bool); armed && live && fr.director.YellowGate {
-		out["strobe"] = int(num(c["showStrobeSpeed"]))
-	}
 }

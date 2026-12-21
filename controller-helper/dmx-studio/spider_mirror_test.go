@@ -44,3 +44,25 @@ func TestSyncFollowerRepeatsLeaderMirrored(t *testing.T) {
 		}
 	}
 }
+
+func TestStrobeFiresOnItsOwnBassHit(t *testing.T) {
+	f := &Feature{Running: true, perf: newShowEngine()}
+	c := map[string]any{"showStrobe": true, "showStrobeSpeed": 220.0, "intensity": 255.0}
+	fx := map[string]any{"profile": strobeProfile}
+	fr := &showFrame{music: true, fresh: true, director: directorOutput{Stage: "drop"}}
+	fr.bass = .3
+	f.strobeFrame(fr, c, 10)
+	if got := f.strobeValues(fr, c, fx, map[string]int{"intensity": 255})["intensity"]; got != 0 {
+		t.Fatalf("below the threshold the strobe stays dark, got %d", got)
+	}
+	fr.bass = .6
+	f.strobeFrame(fr, c, 10.05)
+	got := f.strobeValues(fr, c, fx, map[string]int{})
+	if got["intensity"] != 255 || got["strobe"] != 220 {
+		t.Fatalf("a hit fires the burst, got %v", got)
+	}
+	f.strobeFrame(fr, c, 10.5)
+	if got := f.strobeValues(fr, c, fx, map[string]int{})["strobe"]; got != 0 {
+		t.Fatalf("the burst ends, got %d", got)
+	}
+}

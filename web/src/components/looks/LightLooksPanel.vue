@@ -89,7 +89,7 @@ const devices = computed(() => {
 })
 // A follower only repeats its leader: its looks do not reach it.
 const leader = computed(() => props.all || props.fixture === null ? null : syncLeader(show.draft.patch, show.draft.patch[props.fixture]))
-const families: Record<string, string> = { 'LED Mini Spider 15CH Show': 'spider', 'BEKBOES DW-8BLL 18CH': 'bek' }
+const families: Record<string, string> = { 'LED Mini Spider 15CH Show': 'spider', 'BEKBOES DW-8BLL 18CH': 'bek', 'RGB Strobe 7CH': 'strobe' }
 const shown = computed(() => {
   if (props.all) return devices.value
   const row = props.fixture === null ? undefined : show.draft.patch[props.fixture]
@@ -105,7 +105,8 @@ const title = (id: string) => copy.value.groups[id] ?? id
 const label = (key: string) => copy.value.rows[key] ?? copy.value.rows[key.split('.').pop()!] ?? key
 
 const looks = computed(() => show.connected ? show.status?.showLooks ?? {} : {})
-const playing = (groupId: string) => looks.value.bek !== undefined && groupId === 'mode.' + looks.value.bek || looks.value.spider !== undefined && groupId === 'spider.' + looks.value.spider
+const playing = (groupId: string) => looks.value.bek !== undefined && groupId === 'mode.' + looks.value.bek || looks.value.spider !== undefined && groupId === 'spider.' + looks.value.spider ||
+  looks.value.strobe !== undefined && groupId === 'strobe.' + looks.value.strobe
 function rowPlaying(key: string) {
   const [device, group, row] = key.split('.')
   return device === 'bek' && (group === 'head' || group === 'panel') && row === (looks.value.spin ?? looks.value.bek)

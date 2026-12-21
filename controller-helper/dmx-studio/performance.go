@@ -95,6 +95,7 @@ type showEngine struct {
 	pos           map[[2]int]showPos
 	director      showDirector
 	kick          bekKick
+	strobe        strobeState
 	directorState directorOutput
 	scoreTrigger  string
 	score         musicalScore
@@ -224,7 +225,11 @@ func (f *Feature) beginShow(c map[string]any, totalBeats, now float64, patch []m
 		f.perf.ledPunch.banks = studioLEDPunchBanks(patch, f.perf.banks)
 	}
 	fr.ledPunch = f.studioLEDPunchFrame(fr, c, totalBeats, now)
+	f.strobeFrame(fr, c, now)
 	f.perf.looks, f.perf.senses = fr.looks(), f.senses(fr, rank)
+	if f.perf.strobe.on && f.perf.looks != nil {
+		f.perf.looks["strobe"] = "hit"
+	}
 	f.nameHeldLooks(patch)
 	return fr
 }
