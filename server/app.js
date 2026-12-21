@@ -105,6 +105,10 @@ export function createApp({ directory, now = Date.now }) {
       if (who.length > 8 || who.some(name => !/^[a-z0-9_.-]{2,32}$/.test(name))) throw new Refusal(400, 'invalid-handle')
       return void live.openSeveral(who, res)
     }
+    if (key === 'GET /stage/state') {
+      take('stage-view:' + remote(req), 120, MINUTE)
+      return stage.state()
+    }
     if (key === 'GET /stage/light') {
       take('stage-view:' + remote(req), 120, MINUTE)
       return void stage.open(res, new URLSearchParams(query).get('frames') === '1')

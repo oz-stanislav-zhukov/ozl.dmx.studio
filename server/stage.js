@@ -50,6 +50,8 @@ export function createStage(now) {
       res.on('close', () => { readers.delete(reader); if (!readers.size) { clearInterval(timer); timer = undefined } })
       timer ??= setInterval(() => { for (const one of readers) if (!state(one) && !one.res.writableNeedDrain) one.res.write('event: beat\ndata: {}\n\n') }, BEAT).unref()
     },
+    // For the home page: only whether the stage is on air.
+    state: () => ({ live: live() }),
     forget(account) { if (who === account) { who = null; at = 0; people = { player: null, light: null } } },
     close() { clearInterval(timer); for (const reader of readers) reader.res.end() },
   }
