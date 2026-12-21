@@ -98,7 +98,6 @@ function openAccount(event: MouseEvent) {
 const items = computed(() => [
   { id: 'engineos', label: t('panels.engineOs'), icon: 'vinyl' },
   { id: 'overview', label: t('panels.overview'), icon: 'speedometer2' },
-  { id: 'console', label: t('panels.console'), icon: 'sliders' },
   { id: 'fixtures', label: t('panels.fixtures'), icon: 'lamp' },
   { id: 'looks', label: lightLooksCopy(locale.value).title, icon: 'stars' },
   { id: 'monitor', label: t('panels.monitor'), icon: 'display' },

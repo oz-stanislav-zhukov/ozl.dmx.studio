@@ -413,7 +413,7 @@ const en: typeof ru = {
     yellowStrobe: 'Yellow strobe',
     yellowSpeed: 'Yellow strobe speed: {value}',
     strobe: 'RGB strobe',
-    strobeSpeed: 'RGB strobe speed: {value}',
+    strobeSpeed: 'RGB strobe speed',
     stage: 'Stage',
     stageIdle: 'Idle',
     stageBreak: 'Break',

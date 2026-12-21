@@ -12,10 +12,10 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  padding: 6px 14px;
-  border-radius: 16px;
-  background: var(--color-chrome-bg);
-  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+  padding: 12px 20px;
+  border-radius: 18px;
+  background: var(--ov-surface, var(--color-chrome-bg));
+  box-shadow: var(--ov-edge, none);
 
   h2 { margin: 0; font-size: 15px; font-weight: 650; line-height: 34px; color: var(--color-text-strong); }
   &__pads { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; min-width: 0; }

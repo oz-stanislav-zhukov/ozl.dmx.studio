@@ -1,5 +1,6 @@
 <template>
   <div class="show-program">
+    <StudioAutoControl />
     <div class="field-row">
       <span class="field-row__label">{{ t('audio.showStyle') }}</span>
       <UISelect v-model="styleModel" :aria-label="t('audio.showStyle')" :options="styleOptions" :disabled="!showSupported" />
@@ -56,7 +57,9 @@
       />
       <span class="field-row__value">{{ yellowSpeedModel }}</span>
     </div>
-    <!-- The RGB strobe: flashes in drop bursts only while this is on. -->
+    </template>
+    <!-- The RGB strobe: flashes in drop bursts only while this is on. Like
+         the LED flash it stays the owner's choice under Studio Auto. -->
     <div class="field-row">
       <span class="field-row__label">{{ t('showProgram.strobe') }}</span>
       <UISwitch v-model="strobeModel" :disabled="locked" :aria-label="t('showProgram.strobe')" />
@@ -68,7 +71,6 @@
         :aria-label="t('showProgram.strobeSpeed', { value: strobeSpeedModel })" />
       <span class="field-row__value">{{ strobeSpeedModel }}</span>
     </div>
-    </template>
     <p v-if="!auto" class="show-program__note">{{ supported ? t('showProgram.hint') : t('showProgram.unsupported') }}</p>
     <p v-if="armed && !diagnostic.auto" class="show-program__note show-program__note--warn" role="status">{{ t('showProgram.armNote') }}</p>
     <details v-if="supported" class="show-program__diagnostics" :aria-label="local('diagnostics.current')">
@@ -91,6 +93,7 @@
 </template>
 
 <script setup lang="ts">
+import StudioAutoControl from './StudioAutoControl.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import './ShowProgram.scss'
@@ -194,7 +197,7 @@ const locked = computed(() => !show.connected || !supported.value)
 // accent strength and the LED flash opt-in still act, so only those show.
 const auto = computed(() => diagnostic.value.auto)
 const shownEffects = computed(() => auto.value
-  ? diagnostic.value.effects.filter(effect => effect.id === 'led')
+  ? diagnostic.value.effects.filter(effect => effect.id === 'led' || effect.id === 'strobe')
   : diagnostic.value.effects)
 const effectLabels = { lasers: 'showProgram.lasers', led: 'showProgram.ledStrobe', yellow: 'showProgram.yellowStrobe', strobe: 'showProgram.strobe' }
 function slotText(slots: { universe: number; address: number }[]) {
@@ -217,10 +220,11 @@ const accentModel = computed<number>({
   get: () => clampNumber(show.draft.showAccent, 0, 1, 0.6),
   set: (value) => { if (!locked.value) show.draft.showAccent = clampNumber(value, 0, 1, 0.6) },
 })
+const ownerChoice = new Set(['showLEDStrobe', 'showStrobe'])
 function boolModel(key: string) {
   return computed<boolean>({
-    get: () => diagnostic.value.auto && key !== 'showLEDStrobe' ? false : show.draft[key] === true,
-    set: (value) => { if (!locked.value && (!auto.value || key === 'showLEDStrobe')) show.draft[key] = value === true },
+    get: () => diagnostic.value.auto && !ownerChoice.has(key) ? false : show.draft[key] === true,
+    set: (value) => { if (!locked.value && (!auto.value || ownerChoice.has(key))) show.draft[key] = value === true },
   })
 }
 const lasersModel = boolModel('showLasers')
@@ -233,8 +237,8 @@ const yellowSpeedModel = computed<number>({
 
 const strobeModel = boolModel('showStrobe')
 const strobeSpeedModel = computed<number>({
-  get: () => diagnostic.value.auto ? 0 : Math.round(clampNumber(show.draft.showStrobeSpeed, 0, 255, 220)),
-  set: (value) => { if (!locked.value && !auto.value) show.draft.showStrobeSpeed = Math.round(clampNumber(value, 0, 255, 220)) },
+  get: () => Math.round(clampNumber(show.draft.showStrobeSpeed, 0, 255, 220)),
+  set: (value) => { if (!locked.value) show.draft.showStrobeSpeed = Math.round(clampNumber(value, 0, 255, 220)) },
 })
 
 const programOptions = computed(() => [

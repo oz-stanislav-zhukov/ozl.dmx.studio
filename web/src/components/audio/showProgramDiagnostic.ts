@@ -60,7 +60,7 @@ export function showProgramDiagnostic(
   const waitingConfig = !!config && !auto && fields.some(key => draft[key] !== config[key])
   const stage = matched?.showDirector?.stage
   const effects: Effect[] = effectKeys.map(([id, key]) => {
-    const applied = typeof config?.[key] === 'boolean' ? auto && id !== 'led' ? false : config[key] : null
+    const applied = typeof config?.[key] === 'boolean' ? auto && id !== 'led' && id !== 'strobe' ? false : config[key] : null
     const slots = matched ? sourceSlots(matched, id) : []
     const routed = slots.filter(slot => config?.outputs?.some(route => route.universe === slot.universe))
     const samples = routed.flatMap(({ universe, address }) => {
@@ -71,7 +71,7 @@ export function showProgramDiagnostic(
     let rule: Rule
     if (!connected) rule = 'offline'
     else if (!matched) rule = 'unsupported'
-    else if (auto && id !== 'led') rule = 'protected'
+    else if (auto && id !== 'led' && id !== 'strobe') rule = 'protected'
     else if (mode === 'off' || style === 'manual') rule = 'manual'
     else if (mode === 'beat') rule = 'tempo'
     else if (program !== 'music') rule = 'phrases'

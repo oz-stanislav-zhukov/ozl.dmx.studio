@@ -411,7 +411,7 @@ export default {
     yellowStrobe: 'Жёлтый стробоскоп',
     yellowSpeed: 'Скорость жёлтого стробоскопа: {value}',
     strobe: 'RGB стробоскоп',
-    strobeSpeed: 'Скорость RGB стробоскопа: {value}',
+    strobeSpeed: 'Скорость RGB строба',
     stage: 'Этап',
     stageIdle: 'Покой',
     stageBreak: 'Пауза',

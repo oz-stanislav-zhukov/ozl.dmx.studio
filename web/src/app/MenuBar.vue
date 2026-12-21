@@ -87,7 +87,7 @@ import { lightLooksCopy } from '../i18n/lightLooks'
 import ShowToolbar from './ShowToolbar.vue'
 import './workspace-menu.scss'
 
-type PanelId = 'engineos' | 'overview' | 'console' | 'fixtures' | 'looks' | 'monitor' | 'manualfixtures' | 'ny27'
+type PanelId = 'engineos' | 'overview' | 'fixtures' | 'looks' | 'monitor' | 'manualfixtures' | 'ny27'
 type MenuEntry = MenuItem | '-' | 'pages' | 'layout'
 
 interface MenuItem {
@@ -116,9 +116,9 @@ const panelEl = ref<HTMLElement | null>(null)
 const panelStyle = ref<Record<string, string>>({})
 const anchor = ref({ left: 0, top: 0 })
 
-const PANEL_IDS: PanelId[] = ['overview', 'engineos', 'console', 'fixtures', 'looks', 'monitor', 'manualfixtures', 'ny27']
+const PANEL_IDS: PanelId[] = ['overview', 'engineos', 'fixtures', 'looks', 'monitor', 'manualfixtures', 'ny27']
 const panelIcons: Record<PanelId, string> = {
-  overview: 'speedometer2', engineos: 'vinyl', console: 'sliders', fixtures: 'lamp', looks: 'stars',
+  overview: 'speedometer2', engineos: 'vinyl', fixtures: 'lamp', looks: 'stars',
   monitor: 'display', manualfixtures: 'hand-index-thumb', ny27: ny27Icon,
 }
 
