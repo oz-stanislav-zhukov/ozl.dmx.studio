@@ -74,8 +74,10 @@ export function createApp({ directory, now = Date.now }) {
     },
     'POST /stage/light': (session, body) => {
       take('stage:' + session.account, 20_000, HOUR)
-      if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
-      return stage.put(session, body)
+      const { profile } = accounts.me(session)
+      if (!profile.record) throw new Refusal(409, 'recording-off')
+      // The decks of that DJ show on the stage only while their page is open.
+      return stage.put(session, body, profile.open ? profile.nick.toLowerCase() : null)
     },
     'POST /panel/asset': (session, body) => { take('asset:' + session.account, 600, HOUR); return panel.asset(session, body) },
     'POST /covers': (session, body) => {

@@ -9,17 +9,17 @@ const BYTES = /^[A-Za-z0-9+/]{1,700}={0,2}$/
 
 export function createStage(now) {
   const readers = new Set()
-  let who = null, at = 0, timer
+  let who = null, at = 0, timer, page = null
   const live = () => at > now() - LIVE
   const state = reader => {
-    const on = live()
-    if (on === reader.live) return false
-    reader.live = on
-    reader.res.write('event: state\ndata: {"live":' + on + '}\n\n')
+    const on = live(), text = JSON.stringify({ live: on, nick: on ? page : null })
+    if (text === reader.live) return false
+    reader.live = text
+    reader.res.write('event: state\ndata: ' + text + '\n\n')
     return true
   }
   return {
-    put(session, { on, frames }) {
+    put(session, { on, frames }, nick = null) {
       if (!Array.isArray(frames) || frames.length > BATCH) throw new Refusal(400, 'invalid-light')
       for (const row of frames) {
         if (!Array.isArray(row) || row.length !== 2 || !Number.isFinite(row[0]) || row[0] < 0 || row[0] > 60_000 || typeof row[1] !== 'string' || !BYTES.test(row[1])) throw new Refusal(400, 'invalid-light')
@@ -27,6 +27,7 @@ export function createStage(now) {
       if (on === true || frames.length) {
         who = session.account
         at = now()
+        page = nick
       }
       if (frames.length && who === session.account) {
         const line = 'event: light\ndata: ' + JSON.stringify(frames.map(([ago, bytes]) => [Math.round(ago), bytes])) + '\n\n'
@@ -49,7 +50,7 @@ export function createStage(now) {
       res.on('close', () => { readers.delete(reader); if (!readers.size) { clearInterval(timer); timer = undefined } })
       timer ??= setInterval(() => { for (const one of readers) if (!state(one) && !one.res.writableNeedDrain) one.res.write('event: beat\ndata: {}\n\n') }, BEAT).unref()
     },
-    forget(account) { if (who === account) { who = null; at = 0 } },
+    forget(account) { if (who === account) { who = null; at = 0; page = null } },
     close() { clearInterval(timer); for (const reader of readers) reader.res.end() },
   }
 }
