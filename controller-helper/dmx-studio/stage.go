@@ -79,8 +79,11 @@ func (s *Stage) Clock(beat, bpm, positionMS float64, playing bool) {
 	if math.IsNaN(beat) || math.IsNaN(bpm) || math.IsNaN(positionMS) {
 		return
 	}
+	// A local Engine deck, so everything that waits for a real deck clock
+	// (the Spider drop drive among them) runs as on the console.
 	now := s.f.now()
-	_, _ = s.f.clockAction(map[string]any{"deck": 1.0, "beat": beat, "bpm": bpm, "playing": playing, "position": positionMS}, now, wallMillis())
+	s.f.clock.update(now, now, s.f.Config["bpm"].(float64), clockSample{deck: 1, sourceOrigin: "local", sourceID: "stage", playing: playing, beat: beat, bpm: bpm, position: positionMS})
+	s.f.lastExternalClock = now
 	s.f.decks = []deckSnapshot{{Deck: 1, Master: true, Lead: true, Playing: playing, BPM: bpm, CurrentBPM: bpm, Beat: beat, PositionMS: positionMS}}
 	s.f.decksAt = time.Now()
 }
@@ -104,7 +107,12 @@ func (s *Stage) Overview(bands []byte, binsPerSec float64) {
 
 // Frame renders universe 1 now.
 func (s *Stage) Frame() []byte {
-	frames := s.f.Render(s.f.now())
+	now := s.f.now()
+	frames := s.f.Render(now)
+	// The page shows this frame as the console would send it: count it as
+	// transmitted, like the output loop does.
+	patch, _ := objects(s.f.Config["patch"])
+	s.f.lastOutputFrames, s.f.lastOutputAt, s.f.lastOutputSignature = frames, now, patchSignature(patch)
 	out := make([]byte, 512)
 	copy(out, frames[1])
 	return out
