@@ -104,6 +104,7 @@ func StartConfigured(binary, host string, o Options) (*Session, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("cannot start SSH (%s): %w", binary, err)
 	}
+	bindToStudio(cmd)
 	s := &Session{cmd: cmd, done: make(chan struct{})}
 	go func() { s.err = cmd.Wait(); close(s.done) }()
 	return s, nil
