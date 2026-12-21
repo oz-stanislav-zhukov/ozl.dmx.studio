@@ -17,6 +17,7 @@ const { createNy27QueueEvents } = require('./ny27-queue-events.cjs')
 const { createNy27Orders, ordersPartition, registerNy27OrdersIpc, secureNy27OrdersSession } = require('./ny27-orders.cjs')
 const { createStudioAccount, registerStudioAccountIpc } = require('./studio-account.cjs')
 const { createPanelShare } = require('./studio-panel-share.cjs')
+const { createStageLight } = require('./studio-stage-light.cjs')
 const { createAccountRemote } = require('./studio-account-remote.cjs')
 const { createAccountSsh } = require('./studio-account-ssh.cjs')
 const { createAccountStore } = require('./studio-account-store.cjs')
@@ -315,7 +316,9 @@ async function start() {
     return reply?.ok ? (await reply.json()).running === true : false
   } })
   lightShare.start()
-  w.once('closed', () => { removeAccountIpc(); playDelivery.close(); liveShare.close(); panelShare.close(); lightShare.close() })
+  const stageLight = createStageLight({ origin, account })
+  stageLight.start()
+  w.once('closed', () => { removeAccountIpc(); playDelivery.close(); liveShare.close(); panelShare.close(); lightShare.close(); stageLight.close() })
   contents.setWindowOpenHandler(({ url, referrer, postBody }) => {
     if (sameOrigin(contents.getURL(), origin) && (!referrer?.url || sameOrigin(referrer.url, origin))) {
       if (isNy27AdminLink(url)) {

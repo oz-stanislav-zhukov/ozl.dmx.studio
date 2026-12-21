@@ -53,6 +53,7 @@ type Feature struct {
 	system              map[string]any
 	systemAt            time.Time
 	perf                *showEngine
+	live                liveLight
 	overview            overviewHints // Engine track overview, read from Deck Media
 	deckCtl             deckControl   // Studio deck control (play, faders, seek)
 	FlashUntil          float64
@@ -609,6 +610,7 @@ func (f *Feature) loop() {
 				f.lastOutputFrames, f.lastOutputAt = f.frames, now
 				patch, _ := objects(f.Config["patch"])
 				f.lastOutputSignature = patchSignature(patch)
+				f.keepLiveLight(now)
 			}
 		}
 		f.mu.Unlock()
@@ -663,7 +665,7 @@ func (f *Feature) statusLocked() map[string]any {
 	}
 	clock := f.clockStatusLocked(f.now())
 	return map[string]any{"config": config, "studioAutoV1": studioAutoStatus(f.Config, clock), "patchRevision": f.manual.revision, "fixturePositionRevision": f.fixturePositionRevisionLocked(), "fixtureManualV1": f.fixtureManualStatus(f.now()), "showDirector": director, "system": f.systemStatus(), "decks": decks, "decksAgeMs": age, "deckError": f.deckError, "profiles": f.profileSummary(), "capabilities": map[string]any{"customProfiles": 1, "audioReactive": 1, "lightingShow": 1, "deckTelemetry": 1, "systemMonitor": 1, "audioSpectrum": 1, "motorParking": 1, "showDirector": 1, "fixtureManual": 1, "fixturePosition": 1, "studioAuto": 1, "deckControl": 1, "showTuning": 1}, "showTuningV1": tuningSpecs, "showLooks": f.perf.looks, "showSenses": f.perf.senses, "deckControlV1": f.deckCtl.status(), "audio": f.audio.snapshot(), "running": f.Running, "error": f.Error, "frames": frames,
-		"clock": clock}
+		"clock": clock, "liveLight": f.liveLightStatus(f.now())}
 }
 
 func (f *Feature) Action(req map[string]any) (any, error) {

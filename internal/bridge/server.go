@@ -122,6 +122,13 @@ func New(c Config) http.Handler {
 			}
 			relay.stream(w, r)
 			return
+		case "/api/light/recent":
+			if r.Method != "GET" {
+				http.Error(w, "method not allowed", 405)
+				return
+			}
+			recent.light.serve(w, r)
+			return
 		case "/api/status/recent":
 			// The second reader of this PC shares the panel's last reply, so the
 			// console is not asked twice.

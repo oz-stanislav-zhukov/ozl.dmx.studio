@@ -14,12 +14,14 @@ type recentStatus struct {
 	data  []byte
 	at    time.Time
 	place mediaLocation
+	light liveLightRing
 }
 
 func (s *recentStatus) keep(data []byte, place mediaLocation) {
 	s.mu.Lock()
 	s.data, s.at, s.place = data, time.Now(), place
 	s.mu.Unlock()
+	s.light.take(data)
 }
 
 // serve answers from memory with the age of the reading, or reports false.

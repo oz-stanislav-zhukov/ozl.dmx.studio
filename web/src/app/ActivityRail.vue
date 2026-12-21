@@ -20,6 +20,19 @@
       v-if="account?.accounts?.length"
       type="button"
       class="rail__btn rail__share"
+      :aria-pressed="account.stageLight === true"
+      :aria-label="accountCopy.stageLight[account.stageLight === true ? 'on' : 'off']"
+      v-tippy="{ content: `<b>${accountCopy.stageLight[account.stageLight === true ? 'on' : 'off']}</b><br>${accountCopy.stageLight.hint}`, allowHTML: true, theme: 'ozl ozl-rail', placement: 'right', maxWidth: 280 }"
+      v-ui-interaction
+      :disabled="staging"
+      @click="toggleStageLight"
+    >
+      <UIIcon :name="account.stageLight === true ? 'broadcast' : 'lightbulb-off'" :size="16" />
+    </button>
+    <button
+      v-if="account?.accounts?.length"
+      type="button"
+      class="rail__btn rail__share"
       :aria-pressed="account.share !== false"
       :aria-label="accountCopy.share[account.share !== false ? 'on' : 'off']"
       v-tippy="{ content: `<b>${accountCopy.share[account.share !== false ? 'on' : 'off']}</b><br>${accountCopy.share.hint}`, allowHTML: true, theme: 'ozl ozl-rail', placement: 'right', maxWidth: 280 }"
@@ -87,6 +100,16 @@ async function toggleShare() {
     const { share } = await accountCall('share', { on: account.value.share === false })
     if (account.value) account.value = { ...account.value, share }
   } catch { /* stays as it was */ } finally { sharing.value = false }
+}
+
+const staging = ref(false)
+async function toggleStageLight() {
+  if (!account.value) return
+  staging.value = true
+  try {
+    const { stageLight } = await accountCall('stageLight', { on: account.value.stageLight !== true })
+    if (account.value) account.value = { ...account.value, stageLight }
+  } catch { /* stays as it was */ } finally { staging.value = false }
 }
 
 function openAccount(event: MouseEvent) {

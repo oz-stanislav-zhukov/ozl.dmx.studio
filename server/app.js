@@ -9,6 +9,7 @@ import { createParts } from './parts.js'
 import { createPeople } from './people.js'
 import { createPlays } from './plays.js'
 import { createSnapshots } from './snapshots.js'
+import { createStage } from './stage.js'
 import { Refusal, SNAPSHOT } from './validate.js'
 
 const PREFIX = '/api/studio/v1'
@@ -36,7 +37,7 @@ export function createApp({ directory, now = Date.now }) {
   const plays = createPlays(db, now), covers = createCovers(db, now)
   const handle = db.prepare('SELECT id FROM accounts WHERE handle = ?')
   const byName = name => handle.get(name.toLowerCase())?.id
-  const live = createLive(now, byName), panel = createPanel(now, byName), people = createPeople(db, plays, live)
+  const live = createLive(now, byName), panel = createPanel(now, byName), stage = createStage(now), people = createPeople(db, plays, live)
 
   // A guess costs the address and the login it is aimed at.
   function guess(req, body) {
@@ -54,7 +55,7 @@ export function createApp({ directory, now = Date.now }) {
     'GET /me': session => ({ ...accounts.me(session), ...snapshots.list(session) }),
     'PATCH /me': (session, body) => {
       const reply = accounts.edit(session, body)
-      if (body.record === false) { live.forget(session.account); panel.forget(session.account) }
+      if (body.record === false) { live.forget(session.account); panel.forget(session.account); stage.forget(session.account) }
       return reply
     },
     'POST /password': (session, body) => { take('pw:' + session.account, 10, 10 * MINUTE); return accounts.password(session, body) },
@@ -70,6 +71,11 @@ export function createApp({ directory, now = Date.now }) {
       take('panel:' + session.account, 12_000, HOUR)
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
       return panel.put(session, body)
+    },
+    'POST /stage/light': (session, body) => {
+      take('stage:' + session.account, 20_000, HOUR)
+      if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
+      return stage.put(session, body)
     },
     'POST /panel/asset': (session, body) => { take('asset:' + session.account, 600, HOUR); return panel.asset(session, body) },
     'POST /covers': (session, body) => {
@@ -93,6 +99,10 @@ export function createApp({ directory, now = Date.now }) {
       const who = (new URLSearchParams(query).get('who') ?? '').toLowerCase().split(',')
       if (who.length > 8 || who.some(name => !/^[a-z0-9_.-]{2,32}$/.test(name))) throw new Refusal(400, 'invalid-handle')
       return void live.openSeveral(who, res)
+    }
+    if (key === 'GET /stage/light') {
+      take('stage-view:' + remote(req), 120, MINUTE)
+      return void stage.open(res, new URLSearchParams(query).get('frames') === '1')
     }
     if (key === 'GET /covers') {
       take('covers:' + remote(req), 240, MINUTE)
@@ -140,5 +150,5 @@ export function createApp({ directory, now = Date.now }) {
       'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(status >= 400 ? { Connection: 'close' } : {}) })
     res.end(text)
   })
-  return { server, db, close: () => new Promise(done => { live.close(); panel.close(); server.close(() => { db.close(); done() }) }) }
+  return { server, db, close: () => new Promise(done => { live.close(); panel.close(); stage.close(); server.close(() => { db.close(); done() }) }) }
 }

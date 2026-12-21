@@ -37,6 +37,8 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     record: row.record !== false, active: row.login === book.active, player: row.login === book.player, light: row.login === book.light }))
   // Kept in the sealed file of this computer, never synced with the account.
   const sharing = () => book.share !== false
+  // The real DMX frames to the NY27 stage: off until the owner turns it on.
+  const staging = () => book.stageLight === true
   const current = async () => {
     await open()
     if (!session) throw fail('signed-out')
@@ -82,18 +84,18 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     const local = { signedIn: true, login, undo: await store.undo.info(login), sshLocked: await ssh.waiting(), base }
     const me = await callAs(row, 'GET', '/me')
     await keepProfile(me.profile)
-    return { ...local, ...me, accounts: accounts(), share: sharing() }
+    return { ...local, ...me, accounts: accounts(), share: sharing(), stageLight: staging() }
   }
   const loginName = value => word(value, 1, 64, 'invalid-login').trim().toLowerCase()
 
   const ops = {
     async state() {
       await open()
-      if (!session) return { signedIn: false, available: await store.available(), accounts: accounts(), share: sharing() }
+      if (!session) return { signedIn: false, available: await store.available(), accounts: accounts(), share: sharing(), stageLight: staging() }
       try { return await overview() } catch (error) {
         if (!session) return { signedIn: false, available: true, accounts: accounts() }
         const { login, base, profile } = session
-        return { signedIn: true, login, profile, devices: [], snapshots: [], accounts: accounts(), share: sharing(),
+        return { signedIn: true, login, profile, devices: [], snapshots: [], accounts: accounts(), share: sharing(), stageLight: staging(),
           undo: await store.undo.info(login), sshLocked: await ssh.waiting(), base, offline: error.code }
       }
     },
@@ -164,6 +166,12 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
       if (on !== sharing()) { await save({ share: on }); handle.playerChanged?.() }
       return { share: sharing() }
     },
+    async stageLight({ on }) {
+      await open()
+      if (typeof on !== 'boolean') throw fail('failed')
+      if (on !== staging()) await save({ stageLight: on })
+      return { stageLight: staging() }
+    },
     async upload({ force, ...input }) {
       await current()
       let next = await document.collect(input)
@@ -223,6 +231,13 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     const row = sharing() ? find(book.player) : null
     return row && row.record !== false ? row.login : null
   }
+  // Who sends the stage light: the account marked for the light, else the player.
+  handle.stageLighting = async () => {
+    await open()
+    if (!sharing() || !staging()) return null
+    const row = find(book.light) ?? find(book.player)
+    return row && row.record !== false ? row.login : null
+  }
   handle.lighting = async () => {
     await open()
     return sharing() ? find(book.light)?.login ?? null : null
@@ -245,6 +260,7 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   }
   handle.sendLight = async (login, on) => { await callAs(await owner(login), 'POST', '/light', { on }) }
   handle.sendPanel = async (login, body, asset = false) => callAs(await owner(login), 'POST', asset ? '/panel/asset' : '/panel', body)
+  handle.sendStageLight = async (login, body) => callAs(await owner(login), 'POST', '/stage/light', body)
   handle.sendCover = async (login, body) => callAs(await owner(login), 'POST', '/covers', body)
   return handle
 }
