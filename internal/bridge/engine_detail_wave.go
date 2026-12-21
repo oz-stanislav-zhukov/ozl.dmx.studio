@@ -57,8 +57,22 @@ type detailProgress struct {
 
 var detailState = struct {
 	sync.Mutex
-	m map[string]detailProgress
-}{m: map[string]detailProgress{}}
+	m    map[string]detailProgress
+	stop map[string]context.CancelFunc
+}{m: map[string]detailProgress{}, stop: map[string]context.CancelFunc{}}
+
+// cancelDetail stops the PC download/analysis of one deck track at the
+// owner's click; that track stays canceled (no retry) until another loads.
+func cancelDetail(key string) {
+	detailState.Lock()
+	stop := detailState.stop[key]
+	delete(detailState.stop, key)
+	detailState.Unlock()
+	if stop != nil {
+		stop()
+	}
+	setDetailProgress(key, "canceled", 0)
+}
 
 func setDetailProgress(key, phase string, percent float64) {
 	detailState.Lock()
@@ -66,6 +80,9 @@ func setDetailProgress(key, phase string, percent float64) {
 	if phase == "" {
 		delete(detailState.m, key)
 		return
+	}
+	if v, ok := detailState.m[key]; ok && v.Phase == "canceled" && (phase == "download" || phase == "analyze") {
+		return // the stopped job's last progress must not undo the cancel
 	}
 	detailState.m[key] = detailProgress{phase, math.Round(math.Max(0, math.Min(100, percent))), time.Now()}
 	if len(detailState.m) > 16 {
@@ -98,6 +115,17 @@ func serveDetailProgress(w http.ResponseWriter, r *http.Request, media *mediaRel
 	_, _ = w.Write(body)
 }
 
+// serveDetailCancel: POST .../cancel stops that track's PC analysis.
+func serveDetailCancel(w http.ResponseWriter, r *http.Request, media *mediaRelay, spec mediaRequest) {
+	_, track, ok := media.assetSource(mediaRequest{spec.deck, spec.generation, "waveform"})
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	cancelDetail(detailKey(spec, track))
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func detailKey(spec mediaRequest, track mediaTrack) string {
 	return strconv.Itoa(spec.deck) + "/" + spec.generation + "/" + track.SourceID
 }
@@ -105,14 +133,32 @@ func detailKey(spec mediaRequest, track mediaTrack) string {
 func ensureDetail(media *mediaRelay, at mediaLocation, spec mediaRequest, track mediaTrack, key string) detailProgress {
 	detailState.Lock()
 	if v, ok := detailState.m[key]; ok && (v.Phase != "failed" || time.Since(v.at) < detailRetryAfter) {
+		// "canceled" stays too: the owner stopped this track.
 		detailState.Unlock()
 		return v
 	}
 	detailState.Unlock()
+	if body := loadDiskWave(spec, track); body != nil {
+		detailWaves.put(key, body)
+		return detailProgress{Phase: "ready", Percent: 100}
+	}
 	setDetailProgress(key, "queued", 0)
+	ctx, stop := context.WithCancel(context.Background())
+	detailState.Lock()
+	detailState.stop[key] = stop
+	detailState.Unlock()
 	go func() {
+		defer func() {
+			stop()
+			detailState.Lock()
+			delete(detailState.stop, key)
+			detailState.Unlock()
+		}()
 		detailWaves.compute.Lock()
 		defer detailWaves.compute.Unlock()
+		if ctx.Err() != nil {
+			return // canceled while queued
+		}
 		if detailWaves.get(key) != nil {
 			setDetailProgress(key, "", 0)
 			return
@@ -122,12 +168,16 @@ func ensureDetail(media *mediaRelay, at mediaLocation, spec mediaRequest, track 
 			setDetailProgress(key, "", 0) // the deck moved on while queued
 			return
 		}
-		body, err := buildDetailWave(context.Background(), media, at, spec, track, key)
+		body, err := buildDetailWave(ctx, media, at, spec, track, key)
+		if ctx.Err() != nil {
+			return // canceled: the state already says so
+		}
 		if err != nil {
 			setDetailProgress(key, "failed", 0)
 			return
 		}
 		detailWaves.put(key, body)
+		saveDiskWave(track, body)
 		setDetailProgress(key, "", 0)
 	}()
 	return detailProgress{Phase: "queued"}

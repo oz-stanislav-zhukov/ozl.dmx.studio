@@ -23,8 +23,8 @@ const (
 	assetDeckHeader       = "X-EngineX-Media-Deck"
 	assetGenerationHeader = "X-EngineX-Media-Generation"
 	maxArtworkBytes       = 1 << 20
-	maxWaveBytes          = 2 << 20
-	maxWaveBins           = 180000
+	maxWaveBytes          = 4 << 20
+	maxWaveBins           = 720000 // two hours at 100 bins a second (owner plays one-hour mixes)
 )
 
 type mediaRequest struct {
@@ -56,7 +56,7 @@ func parseMediaRequest(u *url.URL) (mediaRequest, bool) {
 	}
 	p := strings.Split(tail, "/")
 	if len(p) != 3 || len(p[0]) != 1 || p[0][0] < '1' || p[0][0] > '4' || !validASCII(p[1], 64, "_-") ||
-		(p[2] != "artwork" && p[2] != "waveform" && p[2] != "detail" && p[2] != "console" && p[2] != "progress") {
+		(p[2] != "artwork" && p[2] != "waveform" && p[2] != "detail" && p[2] != "console" && p[2] != "progress" && p[2] != "cancel") {
 		return mediaRequest{}, false
 	}
 	return mediaRequest{int(p[0][0] - '0'), p[1], p[2]}, true
@@ -83,6 +83,17 @@ func engineMediaHandler(media *mediaRelay) http.Handler {
 		spec, ok := parseMediaRequest(r.URL)
 		if !ok {
 			http.NotFound(w, r)
+			return
+		}
+		if spec.asset == "cancel" {
+			// The only write here: a POST from Studio's own window (the
+			// bridge checks Host/Origin before any route).
+			if r.Method != http.MethodPost || r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
+				w.Header().Set("Allow", http.MethodPost)
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			serveDetailCancel(w, r, media, spec)
 			return
 		}
 		if r.Method != http.MethodGet {

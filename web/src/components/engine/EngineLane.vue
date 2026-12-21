@@ -30,6 +30,7 @@
     </div>
     <span v-if="whole || tile" class="eos__lane-hint" data-native-wave>
       {{ hint }}
+      <button v-if="canCancel" type="button" class="eos__lane-cancel" :aria-label="t('engine.detail_cancel')" v-tippy="t('engine.detail_cancel')" @click.stop="cancelDetail(deck.id)" @pointerdown.stop><UIIcon name="x-lg" :size="10" /></button>
       <span v-if="percent !== null" class="eos__lane-progress" aria-hidden="true"><span :key="detailProgress?.phase" :style="{ width: percent + '%' }" /></span>
     </span>
     <span v-else-if="!deck.live" class="eos__lane-hint">{{ t('overview.noTelemetry') }}</span>
@@ -46,7 +47,8 @@ import type { EngineDeck } from '../../services/engineTelemetry'
 import { shape, type Envelope } from '../../services/engineWave'
 import { LaneMotion, laneTile, SPAN, tileFits, tileX, type Tile } from '../../services/laneMotion'
 import { laneWaveMode } from '../../stores/laneWave'
-import type { DetailProgress } from '../../services/engineAssets'
+import { cancelDetail, type DetailProgress } from '../../services/engineAssets'
+import UIIcon from '../../shared/ui/UIIcon.vue'
 import { barAt } from '../../services/engineBars'
 
 const { t } = useI18n()
@@ -84,6 +86,7 @@ function up(e: PointerEvent) {
   drag = null
 }
 // Detailed mode: say where the PC is with the mp3 (download n%, analyze n%).
+const canCancel = computed(() => !props.detailWave && ['queued', 'download', 'analyze'].includes(props.detailProgress?.phase ?? ''))
 const hint = computed(() => {
   if (!zoomed.value) return t('engine.nativeOverview')
   if (props.detailWave) return t(laneWaveMode.value === 'numark' ? 'engine.nativeWave' : 'engine.detailWave')

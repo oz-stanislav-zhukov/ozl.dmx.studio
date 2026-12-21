@@ -43,6 +43,7 @@ func New(c Config) http.Handler {
 		return c.Upstream, "127.0.0.1:17834"
 	}
 	relay := &statusRelay{client: c.Client, endpoint: endpoint, media: media, scope: presentationScope, recent: recent}
+	mux.HandleFunc("/api/wave-cache", waveCacheHandler)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		var path string
 		switch r.URL.Path {

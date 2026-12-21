@@ -141,6 +141,7 @@
               </div>
               <UISelect v-model="laneWaveMode" :options="laneWaveOptions" :aria-label="t('settings.laneWave')" />
             </div>
+            <WaveCacheRow />
             <div class="settings-group__row">
               <div class="settings-group__text">
                 <strong>{{ t('settings.deckFaders') }}</strong>
@@ -218,6 +219,7 @@ import UIIcon from '../../shared/ui/UIIcon.vue'
 import UISelect from '../../shared/ui/UISelect.vue'
 import UISwitch from '../../shared/ui/UISwitch.vue'
 import ConnectionSettings from './ConnectionSettings.vue'
+import WaveCacheRow from './WaveCacheRow.vue'
 import DiscardEditsModal from './DiscardEditsModal.vue'
 import OutputsPanel from '../outputs/OutputsPanel.vue'
 import { useMusicCopy } from '../ny27/music'

@@ -80,7 +80,7 @@ func matchingAAC(probe string, ms float64) bool {
 // Stream mono float32 in bounded blocks. Same split frequencies and peak
 // normalization as Studio's MP3 detail. No PCM is stored or sent to the PC.
 func streamBands(r io.Reader, ms, tolerance float64, current func() bool, progress func(float64)) []byte {
-	if !(ms >= 1000 && ms <= 1800000) {
+	if !(ms >= 1000 && ms <= 7200000) { // up to two hours: the owner plays one-hour mixes
 		return nil
 	}
 	n := int(math.Ceil(ms * binHz / 1000))
@@ -158,7 +158,9 @@ func provenFile(audio nativewave.AudioFile) (string, os.FileInfo) {
 }
 
 func decodeActive(ctx context.Context, audio nativewave.AudioFile, ms float64, current func() bool, progress func(float64)) []byte {
-	ctx, stop := context.WithTimeout(ctx, 40*time.Second)
+	// A long mix takes the low-priority decoder minutes (owner's 24-minute
+	// set failed at 40 s): about half the track's length, at least 40 s.
+	ctx, stop := context.WithTimeout(ctx, max(40*time.Second, time.Duration(ms/2)*time.Millisecond))
 	defer stop()
 	var name string
 	var before os.FileInfo

@@ -90,6 +90,18 @@ function createPanelShare({ origin, account, shrink, request = fetch }) {
       } catch { /* the last reading stays */ }
     }))
   }
+  // The account server takes 700 KB a request: a one-hour mix (1.4 MB) is
+  // thinned to at most 150000 bins, keeping the loudest of each group.
+  function fitWave(wave) {
+    const most = 150000, bins = typeof wave?.bands === 'string' ? Math.floor(wave.bands.length * 3 / 4 / 3) : 0
+    if (wave?.encoding !== 'uint8' || bins <= most || !(wave.binsPerSecond > 0)) return wave
+    const k = Math.ceil(bins / most), src = Buffer.from(wave.bands, 'base64'), n = Math.ceil(bins / k), out = Buffer.alloc(n * 3)
+    for (let i = 0; i < bins; i++) for (let c = 0; c < 3; c++) {
+      const j = Math.floor(i / k) * 3 + c
+      if (src[i * 3 + c] > out[j]) out[j] = src[i * 3 + c]
+    }
+    return { ...wave, binsPerSecond: wave.binsPerSecond / k, bands: out.toString('base64') }
+  }
   async function deliver(login, id) {
     const [deck, gen, kind] = id.split('/')
     const reply = await get(media + (kind === 'detail' && onConsole.has(deck + '/' + gen) ? deck + '/' + gen + '/console' : id), 20_000)
@@ -98,7 +110,7 @@ function createPanelShare({ origin, account, shrink, request = fetch }) {
       const image = shrink(Buffer.from(await reply.arrayBuffer()))
       if (!image) return
       data = { src: 'data:image/jpeg;base64,' + image.toString('base64') }
-    } else data = await reply.json()
+    } else data = fitWave(await reply.json())
     await account.sendPanel(login, { deck: Number(deck), generation: gen, kind, data }, true)
   }
   // The site's histories show the cover and the key of a played track.

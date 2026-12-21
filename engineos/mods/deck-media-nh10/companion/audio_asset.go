@@ -56,7 +56,9 @@ func (s *store) serveAudio(w http.ResponseWriter, r *http.Request, deck int, dec
 	w.Header().Set("Content-Length", strconv.FormatInt(audio.size, 10))
 	w.Header().Set("Cache-Control", "no-store")
 	// The server's 2 s write timeout is for small JSON; a track needs longer.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(90 * time.Second))
+	// Studio reads at 1 MiB/s: a long mix needs more than 90 s, so give it
+	// time for 256 KiB/s on top of the 90 s.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(90*time.Second + time.Duration(audio.size/(256<<10))*time.Second))
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, io.LimitReader(f, audio.size))
 }

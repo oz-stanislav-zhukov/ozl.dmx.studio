@@ -343,6 +343,14 @@
     > span { display: block; height: 100%; border-radius: inherit; background: #8ae234; transition: width .95s linear; } // as long as the pause between two readings
   }
   &__lane-hint:has(.eos__lane-progress) { padding: 4px 8px 6px; border-radius: 5px; color: #d0d5df; font-size: 12px; }
+  &__lane-hint:has(.eos__lane-cancel) { padding-right: 30px; pointer-events: auto; }
+  &__lane-cancel {
+    position: absolute; right: 5px; top: 4px; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 4px; background: transparent; color: #aab1bd; cursor: pointer; transition: .2s;
+    @media (hover: hover) and (pointer: fine) { &:hover { background: rgba(255, 255, 255, .1); color: #fff; transition: 0s; } }
+    &:active { transform: scale(.9); transition: 0s; }
+    &:focus-visible { outline: 2px solid var(--color-accent, #2dd4bf); outline-offset: 1px; }
+  }
   &__wave-core { fill: rgba(224, 243, 255, .58); }
   &__wave-band--0 { fill: rgba(57, 146, 244, .83); }
   &__wave-band--1 { fill: rgba(138, 226, 52, .8); }

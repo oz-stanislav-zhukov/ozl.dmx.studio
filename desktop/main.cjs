@@ -213,7 +213,9 @@ async function start() {
     ...(onWindows ? { titleBarStyle: 'hidden', titleBarOverlay: {
       color: '#161b20', symbolColor: '#e4e9ef', height: captionHeight,
     } } : {}),
-    webPreferences: { ...prefs, session: desktopSession,
+    // backgroundThrottling off: a minimised Studio still sends the party sound
+    // and the stage light on time (Chromium slows hidden timers to 1/s).
+    webPreferences: { ...prefs, session: desktopSession, backgroundThrottling: false,
       preload: path.join(__dirname, onWindows ? 'preload.cjs' : 'music-preload.cjs') },
   })
   const w = mainWindow

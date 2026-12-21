@@ -226,7 +226,14 @@ const masterBpm = computed(() => decks.value.find(deck => deck.master && deck.li
 const clash = (deck: EngineDeck) => deck.master || !deck.live ? 0 : tempoClash(deck.bpm, masterBpm.value)
 const media = computed(() => presentation.value.media)
 const mixer = computed(() => presentation.value.mixer)
-const pads = computed(() => deckPads(show.status, show.connected, show.statusElapsedMs + Math.max(0, show.rtt || 0) / 2))
+// A late reading must not make the strip blink (everything below jumped):
+// the last banks stay for 3 s, then the strip goes only while disconnected.
+let padsHeld: ReturnType<typeof deckPads> = null, padsAt = 0
+const pads = computed(() => {
+  const now = deckPads(show.status, show.connected, show.statusElapsedMs + Math.max(0, show.rtt || 0) / 2)
+  if (now) { padsHeld = now; padsAt = Date.now(); return now }
+  return show.connected && Date.now() - padsAt < 3000 ? padsHeld : null
+})
 const lights = computed(() => deckLights(show.status, show.connected, show.statusElapsedMs + Math.max(0, show.rtt || 0) / 2))
 function slip(deck: EngineDeck) {
   return deck.live && deck.source === 'local' && !presentation.value.stale.has(deck.id)

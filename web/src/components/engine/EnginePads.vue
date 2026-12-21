@@ -22,6 +22,7 @@ const names: Record<string, string> = {
 
 <style scoped>
 .pads, .bank { display: grid; gap: 4px; min-width: 0; }
+.bank { min-height: 24px; }
 .pads {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;

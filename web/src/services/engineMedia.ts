@@ -31,8 +31,8 @@ export interface EngineMedia {
   waveform: boolean
 }
 export const MAX_ART_BYTES = 1 << 20
-export const MAX_WAVE_BYTES = 2 << 20
-const MAX_WAVE_BINS = 180000
+export const MAX_WAVE_BYTES = 4 << 20
+const MAX_WAVE_BINS = 720000
 const MAX_DURATION_MS = 21600000
 // Track identity refreshes ~every 1.3 s on the console; see enginePresentation.
 export const MEDIA_FRESH_MS = 10000 // mobile internet: RTT up to ~5 s

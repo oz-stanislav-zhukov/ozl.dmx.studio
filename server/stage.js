@@ -34,6 +34,9 @@ export function createStage(now) {
     if (!n) { if (!held.length) { clearInterval(flush); flush = undefined } return }
     const due = held.slice(0, n)
     held = held.slice(n)
+    // The server's time comes first, so a viewer puts light and sound on one clock.
+    const clock = 'event: clock\ndata: ' + t + '\n\n'
+    for (const reader of readers) if ((reader.frames || reader.sound) && !reader.res.writableNeedDrain) reader.res.write(clock)
     const light = due.filter(one => one[1] === 'light').map(one => [Math.max(0, Math.round(t - one[0])), one[2]])
     if (light.length) {
       const line = 'event: light\ndata: ' + JSON.stringify(light) + '\n\n'
@@ -44,7 +47,7 @@ export function createStage(now) {
       const [, , , codec, rate] = sound[i]
       let j = i
       while (j < sound.length && sound[j][3] === codec && sound[j][4] === rate) j++
-      const line = 'event: sound\ndata: ' + JSON.stringify({ codec, rate, packets: sound.slice(i, j).map(one => one[2]) }) + '\n\n'
+      const line = 'event: sound\ndata: ' + JSON.stringify({ codec, rate, packets: sound.slice(i, j).map(one => [...one[2], Math.max(0, Math.round(t - one[0]))]) }) + '\n\n'
       for (const reader of readers) if (reader.sound && !reader.res.writableNeedDrain) reader.res.write(line)
       i = j
     }

@@ -14,7 +14,16 @@ export interface EngineAsset {
   detailProgress?: DetailProgress
 }
 
-export interface DetailProgress { phase: 'queued' | 'download' | 'analyze' | 'failed'; percent: number }
+export interface DetailProgress { phase: 'queued' | 'download' | 'analyze' | 'failed' | 'canceled'; percent: number }
+
+// The owner can stop the PC download/analysis of a deck's track (2026-12-21);
+// that track then keeps the console's wave until another one is loaded.
+const cancelPaths = new Map<number, string>()
+export async function cancelDetail(deck: number) {
+  const path = cancelPaths.get(deck)
+  if (!path) return
+  await fetch(path, { method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store' }).catch(() => undefined)
+}
 
 async function pullProgress(path: string, signal: AbortSignal): Promise<DetailProgress | 'ready' | undefined> {
   const res = await fetch(path, { method: 'GET', credentials: 'same-origin', mode: 'same-origin',
@@ -24,7 +33,7 @@ async function pullProgress(path: string, signal: AbortSignal): Promise<DetailPr
   if (!raw || typeof raw !== 'object') return
   const { phase, percent } = raw as { phase?: unknown; percent?: unknown }
   if (phase === 'ready') return 'ready'
-  if ((phase === 'queued' || phase === 'download' || phase === 'analyze' || phase === 'failed') &&
+  if ((phase === 'queued' || phase === 'download' || phase === 'analyze' || phase === 'failed' || phase === 'canceled') &&
       typeof percent === 'number' && Number.isFinite(percent)) return { phase, percent: Math.max(0, Math.min(100, Math.round(percent))) }
 }
 
@@ -104,6 +113,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>,
       // link keeps room for deck status); here only short polls, then one
       // fetch of the finished wave. No request is held open meanwhile.
       const base = mediaAssetPath(ref, 'detail')
+      if (base) cancelPaths.set(id, base.replace(/\/detail$/, '/cancel'))
       const poll = async () => {
         if (!current() || !base) return
         let wait = 700
@@ -117,6 +127,7 @@ export function useEngineAssets(media: ComputedRef<Record<number, EngineMedia>>,
             if (wave) { publish(id, { ...assets.value[id], ref, detail: wave, detailProgress: undefined }); return }
           } else {
             publish(id, { ...assets.value[id], ref, detailProgress: p })
+            if (p?.phase === 'canceled') return
             if (p?.phase === 'failed') wait = 5000
           }
         } catch { wait = 2000 /* keep the last label */ }
