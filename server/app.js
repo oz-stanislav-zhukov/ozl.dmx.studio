@@ -117,7 +117,15 @@ export function createApp({ directory, now = Date.now }) {
     if (key === 'GET /stage/light') {
       take('stage-view:' + remote(req), 120, MINUTE)
       const ask = new URLSearchParams(query)
-      return void stage.open(res, ask.get('frames') === '1', ask.get('sound') === '1')
+      return void stage.open(res, ask.get('frames') === '1')
+    }
+    const hlsName = req.method === 'GET' && /^\/stage\/hls\/([a-z0-9.-]{1,24})$/.exec(route)?.[1]
+    if (hlsName) {
+      take('stage-sound:' + remote(req), 600, MINUTE)
+      const file = stage.hls(hlsName, remote(req))
+      if (!file) throw new Refusal(404, 'not-found')
+      res.writeHead(200, { 'Content-Type': file.type, 'Content-Length': file.body.length, 'Cache-Control': hlsName.endsWith('.m3u8') ? 'no-store' : 'public, max-age=60' })
+      return void res.end(file.body)
     }
     if (key === 'GET /covers') {
       take('covers:' + remote(req), 240, MINUTE)

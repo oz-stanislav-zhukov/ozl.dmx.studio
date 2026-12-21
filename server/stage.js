@@ -1,4 +1,5 @@
 import { Refusal } from './validate.js'
+import { createHls } from './hls.js'
 
 // The real light of the party on the NY27 3D stage (owner's request
 // 2026-12-21): Studio sends the frames its console really sent, while somebody
@@ -6,12 +7,13 @@ import { Refusal } from './validate.js'
 // Only one light at a time: the last account that sent frames.
 const LIVE = 5000, BEAT = 3000, READERS = 300, BATCH = 40
 const BYTES = /^[A-Za-z0-9+/]{1,700}={0,2}$/
-// The party's sound (owner's request 2026-12-21): Opus packets or plain 16-bit
-// stereo, from a Studio whose sound switch is on, only while somebody listens.
-const SOUND = /^[A-Za-z0-9+/]{1,140000}={0,2}$/, CODECS = new Set(['opus', 'pcm'])
-// Light and sound come by different roads; both are held here until the same
-// moment of the party plus DELAY, so they leave together and a viewer gets
-// them in step (owner's request 2026-12-21). TICK is how often the hold opens.
+// The party's sound (owner's request 2026-12-21): Opus packets from a Studio
+// whose sound switch is on, only while somebody listens. Since 2026-12-22 it
+// goes out as HLS (hls.js); the light carries the party's time, and the site
+// shows it on the sound's clock.
+const SOUND = /^[A-Za-z0-9+/]{1,20000}={0,2}$/
+// Light is held DELAY so an uneven road does not make it stutter. TICK is how
+// often the hold opens.
 const DELAY = 3000, TICK = 25
 
 export function createStage(now) {
@@ -19,7 +21,8 @@ export function createStage(now) {
   let who = null, at = 0, timer, people = { player: null, light: null }, heard = null, heardAt = 0
   const sounding = () => heardAt > now() - LIVE
   // [due, kind, row, codec, rate], in order of due.
-  let held = [], flush, soundDue = 0, soundSample = -1
+  let held = [], flush
+  const hls = createHls(now)
   function hold(due, kind, row, codec, rate) {
     let i = held.length
     while (i > 0 && held[i - 1][0] > due) i--
@@ -36,20 +39,11 @@ export function createStage(now) {
     held = held.slice(n)
     // The server's time comes first, so a viewer puts light and sound on one clock.
     const clock = 'event: clock\ndata: ' + t + '\n\n'
-    for (const reader of readers) if ((reader.frames || reader.sound) && !reader.res.writableNeedDrain) reader.res.write(clock)
+    for (const reader of readers) if (reader.frames && !reader.res.writableNeedDrain) reader.res.write(clock)
     const light = due.filter(one => one[1] === 'light').map(one => [Math.max(0, Math.round(t - one[0])), one[2]])
     if (light.length) {
       const line = 'event: light\ndata: ' + JSON.stringify(light) + '\n\n'
       for (const reader of readers) if (reader.frames && !reader.res.writableNeedDrain) reader.res.write(line) // a slow viewer skips frames
-    }
-    const sound = due.filter(one => one[1] === 'sound')
-    for (let i = 0; i < sound.length;) {
-      const [, , , codec, rate] = sound[i]
-      let j = i
-      while (j < sound.length && sound[j][3] === codec && sound[j][4] === rate) j++
-      const line = 'event: sound\ndata: ' + JSON.stringify({ codec, rate, packets: sound.slice(i, j).map(one => [...one[2], Math.max(0, Math.round(t - one[0]))]) }) + '\n\n'
-      for (const reader of readers) if (reader.sound && !reader.res.writableNeedDrain) reader.res.write(line)
-      i = j
     }
   }
   const live = () => at > now() - LIVE
@@ -82,37 +76,27 @@ export function createStage(now) {
       return { watching: who === session.account ? watching : 0 }
     },
     sound(session, { codec, rate, channels, packets }) {
-      if (!CODECS.has(codec) || ![44100, 48000].includes(rate) || channels !== 2 || !Array.isArray(packets) || packets.length > 64) throw new Refusal(400, 'invalid-sound')
+      if (codec !== 'opus' || ![44100, 48000].includes(rate) || channels !== 2 || !Array.isArray(packets) || packets.length > 64) throw new Refusal(400, 'invalid-sound')
       let size = 0
       for (const row of packets) {
-        // [sample, bytes, ms ago]; Studio 0.6.95 and older send no age.
-        if (!Array.isArray(row) || (row.length !== 2 && row.length !== 3) || !Number.isSafeInteger(row[0]) || row[0] < 0 || typeof row[1] !== 'string' || !SOUND.test(row[1]) ||
-            (row.length === 3 && (!Number.isFinite(row[2]) || row[2] < 0 || row[2] > 60_000))) throw new Refusal(400, 'invalid-sound')
+        // [sample, bytes, ms ago]
+        if (!Array.isArray(row) || row.length !== 3 || !Number.isSafeInteger(row[0]) || row[0] < 0 || typeof row[1] !== 'string' || !SOUND.test(row[1]) ||
+            !Number.isFinite(row[2]) || row[2] < 0 || row[2] > 60_000) throw new Refusal(400, 'invalid-sound')
         size += row[1].length
       }
       if (size > 400_000) throw new Refusal(400, 'invalid-sound')
+      if (heard !== session.account) hls.reset()
       heard = session.account
       heardAt = now()
-      if (packets.length) {
-        const t = now()
-        for (const [sample, bytes, ago = 0] of packets) {
-          // Ages jitter a little; sound must still leave in sample order, or
-          // the listener's Opus decoder stutters. A smaller sample: a new run.
-          let due = t - ago + DELAY
-          if (sample > soundSample) due = Math.max(due, soundDue)
-          soundDue = due; soundSample = sample
-          hold(due, 'sound', [sample, bytes], codec, rate)
-        }
-      }
+      const t = now()
+      hls.push(codec, rate, packets.map(([sample, bytes, ago]) => [sample, Buffer.from(bytes, 'base64'), t - ago]))
       for (const reader of readers) state(reader)
-      let listening = 0
-      for (const reader of readers) if (reader.sound) listening++
-      return { listening }
+      return { listening: hls.listening() }
     },
     // frames: false only asks whether the light is on air.
-    open(res, frames, sound = false) {
+    open(res, frames) {
       if (readers.size >= READERS) throw new Refusal(503, 'busy')
-      const reader = { res, live: null, frames, sound }
+      const reader = { res, live: null, frames }
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' })
       res.write('retry: 2000\n\n')
       readers.add(reader)
@@ -120,11 +104,21 @@ export function createStage(now) {
       res.on('close', () => { readers.delete(reader); if (!readers.size) { clearInterval(timer); timer = undefined } })
       timer ??= setInterval(() => { for (const one of readers) if (!state(one) && !one.res.writableNeedDrain) one.res.write('event: beat\ndata: {}\n\n') }, BEAT).unref()
     },
+    // GET /stage/hls/<name>: the playlist, an init or a segment, or null.
+    hls(name, who) {
+      if (!sounding()) return null
+      if (name === 'live.m3u8') { const text = hls.playlist(who); return text && { type: 'application/vnd.apple.mpegurl', body: Buffer.from(text) } }
+      let m = /^init-(\d{1,9})\.mp4$/.exec(name)
+      if (m) { const body = hls.init(Number(m[1])); return body && { type: 'audio/mp4', body } }
+      m = /^(\d{1,12})\.m4s$/.exec(name)
+      if (m) { const body = hls.segment(Number(m[1])); return body && { type: 'audio/mp4', body } }
+      return null
+    },
     // For the home page: only whether the stage is on air.
     state: () => ({ live: live() }),
     forget(account) {
       if (who === account) { who = null; at = 0; people = { player: null, light: null } }
-      if (heard === account) { heard = null; heardAt = 0 }
+      if (heard === account) { heard = null; heardAt = 0; hls.reset() }
     },
     close() { clearInterval(timer); clearInterval(flush); for (const reader of readers) reader.res.end() },
   }

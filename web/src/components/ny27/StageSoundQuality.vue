@@ -18,9 +18,9 @@ import { soundQualities, soundQuality } from '../../services/stageSound'
 // plain 16-bit (about 1.5 Mbit/s for every listener).
 const { locale } = useI18n()
 const text = {
-  ru: { title: 'Звук на сайт', hint: 'Качество музыки на 3D сцене. Без потерь: около 1,5 Мбит/с на каждого слушателя.', lossless: 'Без потерь, 16 бит', kbps: 'Opus {n} кбит/с' },
-  en: { title: 'Sound to the site', hint: 'Music quality on the 3D stage. Lossless: about 1.5 Mbit/s for every listener.', lossless: 'Lossless, 16-bit', kbps: 'Opus {n} kbit/s' },
+  ru: { title: 'Звук на сайт', hint: 'Качество музыки на 3D сцене. 510 кбит/с на слух не отличить от оригинала.', kbps: 'Opus {n} кбит/с' },
+  en: { title: 'Sound to the site', hint: 'Music quality on the 3D stage. 510 kbit/s sounds the same as the original.', kbps: 'Opus {n} kbit/s' },
 }
 const copy = computed(() => text[locale.value === 'en' ? 'en' : 'ru'])
-const options = computed(() => soundQualities.map(value => ({ value, label: value === 'lossless' ? copy.value.lossless : copy.value.kbps.replace('{n}', value) })))
+const options = computed(() => soundQualities.map(value => ({ value, label: copy.value.kbps.replace('{n}', value) })))
 </script>
