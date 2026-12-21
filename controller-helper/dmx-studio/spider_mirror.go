@@ -3,10 +3,10 @@ package dmxstudio
 import "strconv"
 
 // A second Spider patched on its own address can hang as the mirror image of
-// the first (owner's request 2026-12-21): with "mirror": true its two leg
-// motors swap and turn the other way, and its LEDs swap legs, so both Spiders
-// face the middle and their colours run symmetrically. Only the automatic
-// sources are mirrored: manual and raw channel bytes stay exactly as sent.
+// the first (owner's request 2026-12-21): with "mirror": true each leg motor
+// turns the other way (0 becomes 255), so both Spiders face the middle.
+// Legs keep their place and the LEDs are never touched: red stays red.
+// Only the automatic sources are mirrored: manual and raw bytes stay as sent.
 func mirrorSpider(fx map[string]any, src map[string]int) map[string]int {
 	if fx["mirror"] != true || fx["profile"] != spiderShowProfile {
 		return src
@@ -15,10 +15,7 @@ func mirrorSpider(fx map[string]any, src map[string]int) map[string]int {
 	for key, value := range src {
 		out[key] = value
 	}
-	out["pan"], out["tilt"] = 255-clampByte(src["tilt"]), 255-clampByte(src["pan"])
-	for i := 1; i <= 8; i++ {
-		out["led"+strconv.Itoa(i)] = src["led"+strconv.Itoa(9-i)]
-	}
+	out["pan"], out["tilt"] = 255-clampByte(src["pan"]), 255-clampByte(src["tilt"])
 	return out
 }
 
@@ -77,16 +74,9 @@ func mirrorSpiderBytes(channels []profileChannel, in []byte) []byte {
 		}
 	}
 	out := append([]byte(nil), in...)
-	pan, okP := at["pan"]
-	tilt, okT := at["tilt"]
-	if okP && okT {
-		out[pan], out[tilt] = 255-in[tilt], 255-in[pan]
-	}
-	for i := 1; i <= 8; i++ {
-		x, okX := at["led"+strconv.Itoa(i)]
-		y, okY := at["led"+strconv.Itoa(9-i)]
-		if okX && okY {
-			out[x] = in[y]
+	for _, leg := range []string{"pan", "tilt"} {
+		if i, ok := at[leg]; ok {
+			out[i] = 255 - in[i]
 		}
 	}
 	return out

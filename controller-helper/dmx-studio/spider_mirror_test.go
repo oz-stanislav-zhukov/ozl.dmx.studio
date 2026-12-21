@@ -12,10 +12,10 @@ func TestMirrorSpiderSwapsLegsAndTurnsMotors(t *testing.T) {
 		t.Fatal("a Spider without mirror must stay as it is")
 	}
 	got := mirrorSpider(map[string]any{"profile": spiderShowProfile, "mirror": true}, src)
-	if got["pan"] != 55 || got["tilt"] != 215 || got["intensity"] != 255 {
+	if got["pan"] != 215 || got["tilt"] != 55 || got["intensity"] != 255 {
 		t.Fatalf("motors: %v", got)
 	}
-	if got["led1"] != 8 || got["led4"] != 5 || got["led8"] != 1 || src["led1"] != 1 {
+	if got["led1"] != 1 || got["led4"] != 4 || got["led8"] != 8 {
 		t.Fatalf("leds: %v", got)
 	}
 	if bek := mirrorSpider(map[string]any{"profile": "BEKBOES DW-8BLL 18CH", "mirror": true}, src); bek["pan"] != 40 {
@@ -37,7 +37,7 @@ func TestSyncFollowerRepeatsLeaderMirrored(t *testing.T) {
 	}
 	f.syncFollowers(patch, map[int][]byte{1: frame})
 	got := frame[33:45]
-	want := []byte{203, 45, 255, 0, 8, 7, 6, 5, 4, 3, 2, 1}
+	want := []byte{45, 203, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("follower %v, want %v", got, want)
