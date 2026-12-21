@@ -48,6 +48,12 @@ export function createLive(now, owner) {
   return {
     get,
     lit,
+    // The account marked for the light most recently, if any.
+    lighting() {
+      let best = null
+      for (const [account, at] of lights) if (at > now() - FORGET && (best === null || at > lights.get(best))) best = account
+      return best
+    },
     // Who runs the light of the party now.
     putLight(session, { on }) {
       if (typeof on !== 'boolean') throw new Refusal(400, 'invalid-live')

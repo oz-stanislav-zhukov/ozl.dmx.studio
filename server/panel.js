@@ -63,6 +63,13 @@ export function createPanel(now, owner) {
       if (!data) throw new Refusal(404, 'not-found')
       return data
     },
+    // Whose decks are on the way now: this account's, else the newest ones.
+    sending(account) {
+      if (fresh(account)) return account
+      let best = null
+      for (const [id, row] of rows) if (row.at > now() - FORGET && (!best || row.at > rows.get(best).at)) best = id
+      return best
+    },
     forget(account) { rows.delete(account); tell(account) },
     open(handle, res) {
       if (readers.size >= READERS) throw new Refusal(503, 'busy')

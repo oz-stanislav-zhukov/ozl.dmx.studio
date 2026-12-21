@@ -37,6 +37,9 @@ export function createApp({ directory, now = Date.now }) {
   const plays = createPlays(db, now), covers = createCovers(db, now)
   const handle = db.prepare('SELECT id FROM accounts WHERE handle = ?')
   const byName = name => handle.get(name.toLowerCase())?.id
+  const pageOf = db.prepare('SELECT nick, name, avatar, handle FROM accounts WHERE id = ?')
+  // What an open DJ page shows anyway; a closed page shows nobody.
+  const card = id => { const row = id === null ? null : pageOf.get(id); return row?.handle ? { page: row.handle, nick: row.nick, name: row.name, avatar: row.avatar } : null }
   const live = createLive(now, byName), panel = createPanel(now, byName), stage = createStage(now), people = createPeople(db, plays, live)
 
   // A guess costs the address and the login it is aimed at.
@@ -74,10 +77,10 @@ export function createApp({ directory, now = Date.now }) {
     },
     'POST /stage/light': (session, body) => {
       take('stage:' + session.account, 20_000, HOUR)
-      const { profile } = accounts.me(session)
-      if (!profile.record) throw new Refusal(409, 'recording-off')
-      // The decks of that DJ show on the stage only while their page is open.
-      return stage.put(session, body, profile.open ? profile.nick.toLowerCase() : null)
+      if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
+      // The decks shown with the light: of the player on that Studio (it may
+      // be another account than the light's), only while their page is open.
+      return stage.put(session, body, { player: card(panel.sending(session.account)), light: card(live.lighting() ?? session.account) })
     },
     'POST /panel/asset': (session, body) => { take('asset:' + session.account, 600, HOUR); return panel.asset(session, body) },
     'POST /covers': (session, body) => {
