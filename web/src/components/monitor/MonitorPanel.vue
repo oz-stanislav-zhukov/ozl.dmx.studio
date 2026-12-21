@@ -32,7 +32,7 @@ import MonitorStage from './MonitorStage.vue'
 import MonitorChannels from './MonitorChannels.vue'
 import MonitorReadout from './MonitorReadout.vue'
 import { monitorReadout } from './monitorReadout'
-import { EMPTY_FRAME, assignedCells, bekLevels, spiderMotion, fixtureCoverage, sentColour, spiderLevels, monitorFixtures, monitorFrames, monitorUniverses } from './monitorData'
+import { EMPTY_FRAME, assignedCells, bekLevels, rgbStrobeLevels, spiderMotion, fixtureCoverage, sentColour, spiderLevels, monitorFixtures, monitorFrames, monitorUniverses } from './monitorData'
 import { useMonitorI18n } from './monitorStrings'
 import { useMonitorPositionSave } from './useMonitorPositionSave'
 import './studio-monitor.scss'
@@ -57,7 +57,7 @@ const coverage = computed(() => new Map(fixtures.value.map(f => [f.index, fixtur
 
 const lights = computed(() => new Map(fixtures.value.map(f => {
   const cells = assignedCells(f, frames.value.get(f.universe) ?? EMPTY_FRAME)
-  return [f.index, { colour: sentColour(cells, f.profile), spider: spiderLevels(f.profile, cells), legs: spiderMotion(f.profile, cells), bek: bekLevels(f.profile, cells) }]
+  return [f.index, { colour: sentColour(cells, f.profile), spider: spiderLevels(f.profile, cells), legs: spiderMotion(f.profile, cells), bek: bekLevels(f.profile, cells), strobe: rgbStrobeLevels(f.profile, cells) }]
 })))
 const running = computed(() => show.connected && show.status?.running === true)
 const expired = computed(() => show.statusElapsedMs > 1500)

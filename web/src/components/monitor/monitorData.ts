@@ -171,6 +171,15 @@ export function spiderMotion(profile: string, cells: readonly MonitorCell[]): { 
   return { a: Number(sent(cells, 'pan') ?? 128), b: Number(sent(cells, 'tilt') ?? 128), shutter: cells[3]?.value ?? 0 }
 }
 
+export type StrobeValues = { master: number; red: number; green: number; blue: number; speed: number }
+
+export function rgbStrobeLevels(profile: string, cells: readonly MonitorCell[]): StrobeValues | null {
+  if (profile !== 'RGB Strobe 7CH') return null
+  // Keep the housing visible even before the first complete frame.
+  const channel = (i: number) => cells[i]?.value ?? 0
+  return { master: channel(0), red: channel(1), green: channel(2), blue: channel(3), speed: channel(4) }
+}
+
 // BEKBOES DW-8BLL 18CH by its local channels, for the 3D picture on the plan.
 const BEK = 'BEKBOES DW-8BLL 18CH'
 const BEK_LOCAL = { pan: 1, tilt: 2, spin: 3, panel1: 5, panel2: 6, dim: 7, shutter: 8, r: 9, g: 10, b: 11, w: 12, red1: 13, red2: 14, green1: 15, green2: 16, strobe: 17 } as const

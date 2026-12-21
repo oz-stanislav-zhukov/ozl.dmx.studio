@@ -16,7 +16,7 @@
           <button
             v-for="pin in pins" :key="pin.key" type="button"
             class="monitor-stage__pin studio-monitor__button"
-            :class="{ 'monitor-stage__pin--edge': pin.y > 0.74, 'monitor-stage__pin--spider': lights.get(pin.fixture.index)?.spider || lights.get(pin.fixture.index)?.bek }"
+            :class="{ 'monitor-stage__pin--edge': pin.y > 0.74, 'monitor-stage__pin--spider': lights.get(pin.fixture.index)?.spider || lights.get(pin.fixture.index)?.bek || stage3d && lights.get(pin.fixture.index)?.strobe }"
             :style="{ left: pin.x * 100 + '%', top: pin.y * 100 + '%', '--light': lights.get(pin.fixture.index)?.colour, '--pin-scale': stageZoom * fixtureSize(pin.fixture) }"
             v-tippy="{ content: pin.description, theme: 'ozl', placement: 'top' }"
             :aria-label="pin.description"
@@ -31,6 +31,8 @@
             @keydown="key($event, pin.fixture)"
           >
             <StageModel v-if="stage3d && lights.get(pin.fixture.index)?.spider" kind="spider" :levels="spiderLook(pin.fixture.index, isFlipped(pin.fixture, 0))" :address="formatAddress(pin.fixture.address)" />
+            <StageModel v-else-if="stage3d && lights.get(pin.fixture.index)?.strobe" :key="'strobe-' + pin.fixture.address" kind="strobe"
+              :levels="{ ...lights.get(pin.fixture.index)!.strobe!, flipped: isFlipped(pin.fixture, 0) }" :address="formatAddress(pin.fixture.address)" />
             <StageModel v-else-if="stage3d && lights.get(pin.fixture.index)?.bek" kind="bek" :levels="lights.get(pin.fixture.index)!.bek!" :address="formatAddress(pin.fixture.address)" />
             <StageSpider v-else-if="lights.get(pin.fixture.index)?.spider" :levels="lights.get(pin.fixture.index)!.spider!" :address="formatAddress(pin.fixture.address)" :flipped="isFlipped(pin.fixture, 0)" />
             <span v-else class="monitor-stage__mark" aria-hidden="true">
@@ -43,21 +45,25 @@
           <div
             v-for="copy in copies" :key="copy.key" role="img" tabindex="0"
             class="monitor-stage__pin monitor-stage__copy studio-monitor__button"
-            :class="{ 'monitor-stage__pin--edge': copy.y > 0.74, 'monitor-stage__pin--spider': copy.light?.spider || copy.light?.bek }"
+            :class="{ 'monitor-stage__pin--edge': copy.y > 0.74, 'monitor-stage__pin--spider': copy.light?.spider || copy.light?.bek || stage3d && copy.light?.strobe }"
             :style="{ left: copy.x * 100 + '%', top: copy.y * 100 + '%', '--light': copy.light?.colour, '--pin-scale': stageZoom * fixtureSize(copy.fixture) }"
             :aria-label="copy.label" v-tippy="{ content: copy.label, theme: 'ozl', placement: 'top' }"
             @pointerdown="grabCopy($event, copy)" @keydown="nudgeCopy($event, copy)"
           >
             <StageModel v-if="stage3d && copy.light?.spider" kind="spider" :levels="spiderLook(copy.fixture.index, isFlipped(copy.fixture, copy.i + 1))" :address="formatAddress(copy.fixture.address)" />
+            <StageModel v-else-if="stage3d && copy.light?.strobe" :key="'strobe-' + copy.fixture.address" kind="strobe"
+              :levels="{ ...copy.light!.strobe!, flipped: isFlipped(copy.fixture, copy.i + 1) }" :address="formatAddress(copy.fixture.address)" />
             <StageModel v-else-if="stage3d && copy.light?.bek" kind="bek" :levels="copy.light.bek" :address="formatAddress(copy.fixture.address)" />
             <StageSpider v-else-if="copy.light?.spider" :levels="copy.light.spider" :address="formatAddress(copy.fixture.address)" :flipped="isFlipped(copy.fixture, copy.i + 1)" />
             <span v-else class="monitor-stage__mark" aria-hidden="true"><span class="studio-monitor__dot" />{{ formatAddress(copy.fixture.address) }}</span>
           </div>
           <div v-if="preview" class="monitor-stage__pin monitor-stage__preview studio-monitor__button"
-            :class="{ 'monitor-stage__pin--edge': preview.position.y > 0.74, 'monitor-stage__pin--spider': lights.get(preview.fixture.index)?.spider || stage3d && lights.get(preview.fixture.index)?.bek }"
+            :class="{ 'monitor-stage__pin--edge': preview.position.y > 0.74, 'monitor-stage__pin--spider': lights.get(preview.fixture.index)?.spider || stage3d && lights.get(preview.fixture.index)?.bek || stage3d && lights.get(preview.fixture.index)?.strobe }"
             :style="{ left: preview.position.x * 100 + '%', top: preview.position.y * 100 + '%', '--light': lights.get(preview.fixture.index)?.colour, '--pin-scale': stageZoom * fixtureSize(preview.fixture) }"
             :data-coverage="coverage.get(preview.fixture.index)?.state" aria-hidden="true">
             <StageModel v-if="stage3d && lights.get(preview.fixture.index)?.spider" kind="spider" :levels="spiderLook(preview.fixture.index, isFlipped(preview.fixture, 0))" :address="formatAddress(preview.fixture.address)" />
+            <StageModel v-else-if="stage3d && lights.get(preview.fixture.index)?.strobe" :key="'strobe-' + preview.fixture.address" kind="strobe"
+              :levels="{ ...lights.get(preview.fixture.index)!.strobe!, flipped: isFlipped(preview.fixture, 0) }" :address="formatAddress(preview.fixture.address)" />
             <StageModel v-else-if="stage3d && lights.get(preview.fixture.index)?.bek" kind="bek" :levels="lights.get(preview.fixture.index)!.bek!" :address="formatAddress(preview.fixture.address)" />
             <StageSpider v-else-if="lights.get(preview.fixture.index)?.spider" :levels="lights.get(preview.fixture.index)!.spider!" :address="formatAddress(preview.fixture.address)" />
             <span v-else class="monitor-stage__mark"><span class="studio-monitor__dot" />{{ formatAddress(preview.fixture.address) }}</span>
@@ -162,18 +168,18 @@
 import { computed, defineAsyncComponent, shallowRef } from 'vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import StageSpider from './StageSpider.vue'
-// three.js loads only when a BEKBOES is on the plan.
+// Load Three.js only for a visible 3D fixture.
 const StageModel = defineAsyncComponent(() => import('./StageModel.vue'))
 import { useMonitorI18n } from './monitorStrings'
 import { useMonitorStageDrag } from './useMonitorStageDrag'
 import type { LayoutAvailability, LayoutFeedback } from './useMonitorPositionSave'
 import type { StageViewMove } from './stageViewLayout'
 import './monitor-stage-layout.scss'
-import { fixturePins, fixtureRange, formatAddress, type BekValues, type Coverage, type MonitorFixture } from './monitorData'
+import { fixturePins, fixtureRange, formatAddress, type StrobeValues, type BekValues, type Coverage, type MonitorFixture } from './monitorData'
 import { copyCount, copyPoint, isFlipped, MAX_COPIES, placeCopy, setCopyCount, setStage3d, SIZE_STEPS, fixtureSize, stage3d, stageZoom, stepFixtureSize, stepStageZoom, toggleFlip, type CopyPoint } from './stageCopies'
 
 const props = defineProps<{
-  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null; legs?: { a: number; b: number; shutter: number } | null; bek?: BekValues | null }>
+  lights: ReadonlyMap<number, { colour?: string; spider: number[] | null; legs?: { a: number; b: number; shutter: number } | null; bek?: BekValues | null; strobe?: StrobeValues | null }>
   fixtures: readonly MonitorFixture[]
   coverage: ReadonlyMap<number, Coverage>
   selected: number | null

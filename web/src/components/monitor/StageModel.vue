@@ -9,11 +9,14 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { bekScene, type BekLevels } from './bekScene'
 import { spiderScene, type SpiderMotion } from './spiderScene'
+import { rgbStrobeScene } from './rgbStrobeScene'
+import type { StrobeValues } from './monitorData'
 import type { Stage } from './stageScene'
 
 // A fixture in 3D on the stage plan, moving and glowing with the sent values.
 // three.js is loaded with this file only, when a 3D fixture is on the plan.
 const props = defineProps<
+  | { kind: 'strobe'; levels: StrobeValues & { flipped: boolean }; address: string }
   | { kind: 'bek'; levels: BekLevels | null; address: string }
   | { kind: 'spider'; levels: SpiderMotion | null; address: string }
 >()
@@ -25,7 +28,10 @@ watch(() => props.levels, levels => scene?.set(levels))
 
 onMounted(() => {
   if (!canvas.value) return
-  try { scene = props.kind === 'bek' ? bekScene(canvas.value) : spiderScene(canvas.value) } catch { return } // no WebGL: the plan stays flat
+  try {
+    if (props.kind === 'strobe') scene = rgbStrobeScene(canvas.value, Number(props.address))
+    else scene = props.kind === 'bek' ? bekScene(canvas.value) : spiderScene(canvas.value)
+  } catch { return } // no WebGL: the plan stays flat
   scene.set(props.levels)
   seen = new IntersectionObserver(([entry]) => scene?.play(!!entry?.isIntersecting))
   seen.observe(canvas.value)
@@ -43,6 +49,7 @@ onBeforeUnmount(() => {
   width: 96px;
   height: 120px;
 
+  &--strobe { width: 132px; height: 176px; }
   &--spider { width: 92px; height: 140px; }
 
   &__scene {
