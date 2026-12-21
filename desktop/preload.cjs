@@ -47,6 +47,11 @@ if (window.location.protocol === 'http:' &&
       return ipcRenderer.invoke('ny27-orders:archive', { id: value.id, revision: value.revision })
     },
     tracks: () => ipcRenderer.invoke('ny27-orders:tracks'),
+    site: () => ipcRenderer.invoke('ny27-orders:site'),
+    setSite(value) {
+      if (!value || typeof value !== 'object' || typeof value.stream !== 'boolean' || typeof value.orders !== 'boolean') return Promise.resolve({ ok: false, code: 'invalid-input' })
+      return ipcRenderer.invoke('ny27-orders:set-site', { stream: value.stream, orders: value.orders })
+    },
     setTrack(value) {
       if (!value || typeof value !== 'object' || typeof value.id !== 'string' || value.id.length !== 36 ||
           typeof value.state !== 'string' || value.state.length > 16) return Promise.resolve({ ok: false, code: 'invalid-input' })

@@ -9,7 +9,8 @@ const { validNy27AdminKey } = require('./ny27-admin-vault.cjs')
 
 const ordersPartition = 'ny27-orders-native'
 const channels = Object.freeze({ status: 'ny27-orders:status', list: 'ny27-orders:list', setStatus: 'ny27-orders:set-status',
-  archive: 'ny27-orders:archive', tracks: 'ny27-orders:tracks', setTrack: 'ny27-orders:set-track' })
+  archive: 'ny27-orders:archive', site: 'ny27-orders:site', setSite: 'ny27-orders:set-site',
+  tracks: 'ny27-orders:tracks', setTrack: 'ny27-orders:set-track' })
 const sessionPath = '/api/admin/session'
 const listPath = '/api/admin/requests'
 const tracksPath = '/api/admin/tracks'
@@ -75,6 +76,10 @@ function trackRow(raw, device) {
     mine: raw.device === device, expired: raw.expired === true }
 }
 
+// Site switches (owner's request 2026-12-21): the broadcast page and the orders.
+function validSite(raw) {
+  return isRecord(raw, ['stream', 'orders']) && typeof raw.stream === 'boolean' && typeof raw.orders === 'boolean'
+}
 function validTrack(raw) {
   return isRecord(raw, ['id', 'state', 'progress', 'source', 'label', 'force']) && orderID(raw.id) &&
     (raw.state === 'none' || trackStates.includes(raw.state)) && Number.isFinite(raw.progress) &&
@@ -83,7 +88,7 @@ function validTrack(raw) {
 }
 
 function fixedOrdersRequest(path, method) {
-  return method === 'GET' && [sessionPath, listPath, tracksPath].includes(path) ||
+  return method === 'GET' && [sessionPath, listPath, tracksPath, '/api/site'].includes(path) ||
     method === 'POST' && [loginPath, logoutPath].includes(path)
 }
 
@@ -188,8 +193,8 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
   }
 
   async function write(part, action, csrf, task, kind) {
-    const archive = kind === 'archive', track = kind === 'setTrack'
-    if (!(track ? validTrack(action) : archive ? validArchive(action) : validAction(action)) || !validNy27AdminKey(csrf)) {
+    const archive = kind === 'archive', track = kind === 'setTrack', siteSet = kind === 'setSite'
+    if (!(siteSet ? validSite(action) : track ? validTrack(action) : archive ? validArchive(action) : validAction(action)) || !validNy27AdminKey(csrf)) {
       throw Error('Missing orders authorization.')
     }
     const cookies = await part.isolated.cookies.get({ url: origin + sessionPath, name: cookieName })
@@ -206,6 +211,7 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
     const headers = { Origin: origin, Accept: 'application/json', 'Content-Type': 'application/json',
       'Content-Length': Buffer.byteLength(body), 'X-NY27-CSRF': csrf, Cookie: cookieName + '=' + cookie.value }
     task.sent = true
+    if (siteSet) return sendPost(origin + '/api/admin/site', { body: JSON.stringify({ stream: action.stream, orders: action.orders }), headers: { ...headers, 'Content-Length': Buffer.byteLength(JSON.stringify({ stream: action.stream, orders: action.orders })) }, signal, ca: fixture?.ca })
     if (track) return sendPost(origin + listPath + '/' + action.id + '/track', { body, headers, signal, ca: fixture?.ca })
     return archive
       ? sendPost(origin + listPath + '/' + action.id + '/archive', { body, headers, signal, ca: fixture?.ca })
@@ -301,6 +307,12 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
       readAt = now()
       return ok({ requests: projected })
     }
+    if (kind === 'site') {
+      const response = await read(part, '/api/site', task)
+      if (response.status !== 200) { discard(response); return fail('unavailable') }
+      const value = await bodyJSON(response, 4096)
+      return validSite(value) ? ok({ stream: value.stream, orders: value.orders }) : fail('protocol-error')
+    }
     if (kind === 'tracks') {
       const response = await read(part, tracksPath, task)
       if (response.status !== 200) { discard(response); return fail('unavailable') }
@@ -321,6 +333,10 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
     }
     const value = await bodyJSON(response, 4096)
     discard(response)
+    if (kind === 'setSite') {
+      if (response.status !== 200 || !validSite(value)) return fail(response.status === 401 || response.status === 403 ? 'signed-out' : 'unavailable')
+      return ok({ stream: value.stream, orders: value.orders })
+    }
     // A track report never touches the order rows, so its failure keeps them.
     if (kind === 'setTrack') {
       if (response.status === 409) return fail('taken')
@@ -394,6 +410,8 @@ function createNy27Orders(vault, getIsolatedSession, origin = NY27_ORIGIN, now =
   return { status: () => invoke('status'), list: () => invoke('list'),
     setStatus: action => validAction(action) ? invoke('setStatus', action) : Promise.resolve(fail('invalid-input')),
     tracks: () => invoke('tracks'),
+    site: () => invoke('site'),
+    setSite: action => validSite(action) ? invoke('setSite', action) : Promise.resolve(fail('invalid-input')),
     setTrack: action => validTrack(action) ? invoke('setTrack', action) : Promise.resolve(fail('invalid-input')),
     archive: action => validArchive(action) ? invoke('archive', action) : Promise.resolve(fail('invalid-input')),
     withCredentialChange, close }
@@ -410,6 +428,11 @@ function registerNy27OrdersIpc(ipc, contents, localOrigin, orders, closing = () 
   ipc.handle(channels.archive, (event, ...args) => {
     if (!trusted(event)) return fail('unavailable')
     return args.length === 1 && validArchive(args[0]) ? orders.archive(args[0]) : fail('invalid-input')
+  })
+  ipc.handle(channels.site, (event, ...args) => trusted(event) && !args.length ? orders.site() : fail('unavailable'))
+  ipc.handle(channels.setSite, (event, ...args) => {
+    if (!trusted(event)) return fail('unavailable')
+    return args.length === 1 && validSite(args[0]) ? orders.setSite(args[0]) : fail('invalid-input')
   })
   ipc.handle(channels.tracks, (event, ...args) => trusted(event) && !args.length ? orders.tracks() : fail('unavailable'))
   ipc.handle(channels.setTrack, (event, ...args) => {

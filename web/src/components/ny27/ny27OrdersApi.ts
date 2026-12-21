@@ -30,6 +30,7 @@ export type OrderTrackReport = Omit<OrderTrack, 'state' | 'mine' | 'expired'> & 
 
 export type Ny27OrdersResult<T> = { ok: true; value: T } | { ok: false; code: Ny27OrderCode }
 
+export interface Ny27Site { stream: boolean; orders: boolean }
 export interface Ny27OrdersControl {
   status(): Promise<Ny27OrdersResult<{ authenticated: true }>>
   list(): Promise<Ny27OrdersResult<{ requests: readonly Ny27Order[] }>>
@@ -38,6 +39,8 @@ export interface Ny27OrdersControl {
   /** Site delete (archive). Older desktop shells don't have it. */
   archive?(input: { id: string; revision: number }): Promise<Ny27OrdersResult<{ id: string }>>
   tracks?(): Promise<Ny27OrdersResult<{ tracks: readonly OrderTrack[] }>>
+  site?(): Promise<Ny27OrdersResult<Ny27Site>>
+  setSite?(value: Ny27Site): Promise<Ny27OrdersResult<Ny27Site>>
   setTrack?(report: OrderTrackReport): Promise<{ ok: true; value: { track: OrderTrack | null } } | { ok: false; code: string }>
   onTracks?(callback: () => void): () => void
   /** Live queue pings from the site's SSE feed; returns an unsubscribe. */
