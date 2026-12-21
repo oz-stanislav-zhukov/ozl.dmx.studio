@@ -211,6 +211,7 @@ const en: typeof ru = {
     groupEmpty: 'No groups yet.',
     groupGone: 'This fixture is no longer in the patch',
     syncWith: 'In sync with',
+    syncedBy: 'Follows',
     syncNone: 'On its own',
     syncHint: 'The fixture repeats the output of the chosen fixture of the same profile. With Mirrored the legs of a Spider turn the other way. Takes effect after Apply.',
     mirror: 'Mirrored',

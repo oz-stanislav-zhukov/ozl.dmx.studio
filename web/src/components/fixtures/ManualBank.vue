@@ -35,6 +35,7 @@
         />
       </div>
     </div>
+    <SyncCover v-if="leader" :leader="leader" />
   </section>
 </template>
 
@@ -42,6 +43,9 @@
 import { computed, inject, reactive, watch } from 'vue'
 import UIIcon from '../../shared/ui/UIIcon.vue'
 import ManualFader from './ManualFader.vue'
+import SyncCover from './SyncCover.vue'
+import { useShowStore } from '../../stores/show'
+import { syncLeader } from '../../services/fixtureSync'
 import { useManualConsoleStrings } from '../../i18n/manualConsole'
 import { lookName, useBindStrings } from '../../i18n/binds'
 import { useManualStrings } from '../../i18n/manualFixtures'
@@ -69,6 +73,9 @@ const bindCopy = useBindStrings()
 const state = computed(() => props.bank.state)
 const key = computed(() => state.value ? manualTargetKey(state.value.target) : '')
 const own = computed(() => state.value?.owner === 'manual-self')
+// A follower repeats another fixture byte for byte: its faders do nothing.
+const applied = useShowStore()
+const leader = computed(() => syncLeader(applied.status?.config.patch, applied.status?.config.patch?.[props.bank.fixture.index]))
 const taken = computed(() => !!state.value && manualTaken(state.value) && !state.value.forceable)
 const busy = computed(() => !!control?.pending.get(key.value))
 const ready = computed(() => props.connected && props.running && !!raw && !!state.value?.channelCaps && !taken.value)

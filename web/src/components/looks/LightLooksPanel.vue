@@ -47,6 +47,7 @@
           </div>
         </div>
       </section>
+      <SyncCover v-if="leader" :leader="leader" />
     </div>
   </div>
 </template>
@@ -61,6 +62,8 @@ import { useLightLooksStrings } from '../../i18n/lightLooks'
 import { useShowTuning, type TuningSpec } from '../../services/showTuning'
 import { useShowStore } from '../../stores/show'
 import './LightLooksPanel.scss'
+import SyncCover from '../fixtures/SyncCover.vue'
+import { syncLeader } from '../../services/fixtureSync'
 
 // fixture: patch row picked in the sidebar, null for the shared switching
 // rules. all: no sidebar to pick from, so show everything.
@@ -84,6 +87,8 @@ const devices = computed(() => {
   }
   return out
 })
+// A follower only repeats its leader: its looks do not reach it.
+const leader = computed(() => props.all || props.fixture === null ? null : syncLeader(show.draft.patch, show.draft.patch[props.fixture]))
 const families: Record<string, string> = { 'LED Mini Spider 15CH Show': 'spider', 'BEKBOES DW-8BLL 18CH': 'bek' }
 const shown = computed(() => {
   if (props.all) return devices.value

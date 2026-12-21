@@ -1,0 +1,19 @@
+.sync-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 16px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--color-background) 74%, transparent);
+  backdrop-filter: blur(3px);
+  text-align: center;
+  cursor: default;
+
+  strong { font-size: 18px; font-weight: 650; color: var(--color-text-strong); }
+  span { font-size: 13px; color: var(--color-text-secondary); }
+  .ui-icon, i { color: var(--color-text-secondary); }
+}
