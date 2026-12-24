@@ -68,6 +68,13 @@ function createAccountSsh(profile, { exec = run, home = os.homedir() } = {}) {
     }
     return found
   }
+  // This computer's own key already opens the console: another one, and the
+  // question for its passphrase, are not needed.
+  async function admitted(connection) {
+    if (!connection?.host || String(connection.host).startsWith('-')) return false
+    const [port, destination] = target(connection)
+    return (await exec('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', ...port, destination, 'true'])).ok
+  }
   async function collect(connection) {
     if (!connection?.host || String(connection.host).startsWith('-')) return null
     let key = await readKey(own) ?? await readKey(locked)
@@ -100,6 +107,10 @@ function createAccountSsh(profile, { exec = run, home = os.homedir() } = {}) {
     if (typeof value.hosts === 'string' && value.hosts && value.hosts.length < 65536) await write(hosts, value.hosts)
     const present = [await readKey(own), ...(await candidates(connection).catch(() => [])).map(item => item.key)]
     if (present.some(key => key && same(key, value.key))) return 'same'
+    if (info.locked && await admitted(connection).catch(() => false)) {
+      await fs.rm(locked, { force: true })
+      return 'same'
+    }
     await write(info.locked ? locked : own, value.key)
     if (!info.locked) await fs.rm(locked, { force: true })
     return info.locked ? 'locked' : 'saved'

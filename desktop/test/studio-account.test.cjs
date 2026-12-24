@@ -34,6 +34,8 @@ async function world(t) {
     fs.mkdirSync(profile); fs.mkdirSync(path.join(home, '.ssh'), { recursive: true })
     if (key) fs.copyFileSync(key, path.join(home, '.ssh', 'id_ed25519'))
     const exec = async (file, args) => {
+      // The console lets in only a computer that has a key of its own.
+      if (file === 'ssh' && args.at(-1) === 'true') return { ok: !!key, stdout: '', stderr: '' }
       if (file === 'ssh') return { ok: true, stdout: 'identityfile ~/.ssh/id_ed25519\n', stderr: '' }
       if (args[0] === '-F') return { ok: true, stdout: '# Host\n10.0.0.2 ssh-ed25519 AAAA\n', stderr: '' }
       try { execFileSync(file, args, { stdio: 'ignore' }); return { ok: true, stdout: '', stderr: '' } } catch { return { ok: false, stdout: '', stderr: '' } }
@@ -70,6 +72,13 @@ test('settings, keys and SSH move to another computer; the server sees only ciph
   assert.equal(JSON.stringify(got).includes('SECRET'), false)
   assert.equal(got.keys.ssh, 'locked')
   assert.equal(fs.existsSync(path.join(mac.profile, 'numark_ssh_key')), false)
+  // A computer whose own key opens the console is not asked about another one.
+  const ownKey = path.join(root, 'own-key')
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', ownKey])
+  const friend = computer('Friend', { key: ownKey, withNy27: false })
+  assert.equal((await friend.call('login', { login: 'oz', password: 'long enough' })).ok, true)
+  assert.equal((await friend.call('download', { id: sent.snapshots[0].id, local: {}, show: null })).keys.ssh, 'same')
+  assert.equal(fs.existsSync(path.join(friend.profile, 'numark_ssh_key.locked')), false)
   assert.equal((await mac.call('unlockSsh', { passphrase: 'nope' })).code, 'wrong-passphrase')
   assert.equal((await mac.call('unlockSsh', { passphrase: 'opensesame' })).ok, true)
   const ready = inspect(fs.readFileSync(path.join(mac.profile, 'numark_ssh_key'), 'utf8'))
