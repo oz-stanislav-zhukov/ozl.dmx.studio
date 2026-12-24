@@ -17,7 +17,10 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
   // `session` is the account in the window. The one who plays the set is chosen
   // apart from it, so a friend can play while the owner stays signed in.
   async function open() {
-    book ??= await (loading ??= store.load())
+    book ??= await (loading ??= store.load().then(saved =>
+      // Every launch starts with nothing going to the site (owner's request
+      // 2026-12-24): what plays, the light and the sound are turned on by hand.
+      ({ ...saved, share: false, stageLight: false, stageSound: false })))
     session = find(book.active)
   }
   const find = login => book.list.find(row => row.login === login) ?? null

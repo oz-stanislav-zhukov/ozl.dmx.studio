@@ -45,7 +45,7 @@ async function world(t) {
     const document = createDocument({ version: 'test', readConnection: () => ({ host: '10.0.0.2', user: 'root', webAddress: 'local' }),
       connectionKeys: ['host', 'user'], keys, ssh })
     const call = createStudioAccount({ store: createAccountStore(profile, safeStorage), remote: createAccountRemote({ origin }), document, ssh, device: name })
-    return { call, stored, profile }
+    return { call, stored, profile, reopen: () => createStudioAccount({ store: createAccountStore(profile, safeStorage), remote: createAccountRemote({ origin }), document, ssh, device: name }) }
   }
   return { app, root, computer, invite: () => addInvite(app.db) }
 }
@@ -131,6 +131,7 @@ test('two accounts live on one computer: switching loads nothing, the player is 
   await pc.call('register', { login: 'friend', password: 'long enough', invite: invite() })
   const marks = async () => (await pc.call('state', {})).accounts.map(row => [row.login, row.active, row.player])
   assert.deepEqual(await marks(), [['oz', false, true], ['friend', true, false]])
+  await pc.call('share', { on: true })
   assert.equal(await pc.call.recording(), 'oz')
   let told = 0
   pc.call.playerChanged = () => { told++ }
@@ -183,6 +184,7 @@ test('activity reaches the account and the recording switch stops it', async t =
   const pc = computer('PC'), now = Date.now(), id = require('node:crypto').randomUUID
   assert.equal(await pc.call.recording(), null)
   await pc.call('register', { login: 'oz', password: 'long enough', invite: invite() })
+  await pc.call('share', { on: true })
   assert.equal(await pc.call.recording(), 'oz')
   const row = { id: id(), set: id(), title: 'One', artist: 'A', startedAt: now - 60_000, endedAt: now, playedMs: 60_000, setMs: 60_000, offset: 300, closed: true }
   await pc.call.sendPlays('oz', [row])
@@ -191,4 +193,15 @@ test('activity reaches the account and the recording switch stops it', async t =
   assert.equal((await pc.call('profile', { record: false, open: true })).profile.open, true)
   assert.equal(await pc.call.recording(), null)
   await pc.call.sendPlays('oz', [row])
+})
+
+test('every launch starts with nothing going to the site', async t => {
+  const { computer, invite } = await world(t)
+  const streams = async call => { const { share, stageLight, stageSound } = await call('state', {}); return [share, stageLight, stageSound] }
+  const pc = computer('PC')
+  await pc.call('register', { login: 'oz', password: 'long enough', invite: invite() })
+  assert.deepEqual(await streams(pc.call), [false, false, false])
+  for (const what of ['share', 'stageLight', 'stageSound']) await pc.call(what, { on: true })
+  assert.deepEqual(await streams(pc.call), [true, true, true])
+  assert.deepEqual(await streams(pc.reopen()), [false, false, false])
 })
