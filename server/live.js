@@ -6,14 +6,25 @@ import { Refusal } from './validate.js'
 const FORGET = 45_000, BEAT = 12_000, READERS = 200
 
 export function createLive(now, owner) {
+  // Several Studios of one account: account -> device -> row. The first one that
+  // plays is shown; when it falls silent the next one is there already.
   const rows = new Map(), lights = new Map(), readers = new Set()
   let timer
 
   const get = account => {
-    const row = rows.get(account)
-    return !row ? null : row.at > now() - FORGET ? row.live : []
+    const all = rows.get(account)
+    if (!all) return null
+    for (const row of all.values()) if (row.at > now() - FORGET && row.live.length) return row.live
+    return []
   }
-  const lit = account => lights.get(account) > now() - FORGET
+  const lit = account => [...lights.get(account)?.values() ?? []].some(at => at > now() - FORGET)
+  const note = (map, session, value) => {
+    const all = map.get(session.account) ?? map.set(session.account, new Map()).get(session.account)
+    // A place in the line is kept while it lasts and lost with silence.
+    if (value === null) all.delete(session.device)
+    else all.set(session.device, value)
+    if (all.size > 20) all.delete(all.keys().next().value)
+  }
   // A page closed by its owner stops at once, not at the next visit.
   function send(reader, text) {
     if (reader.account && owner(reader.handle) !== reader.account) return reader.res.end()
@@ -48,17 +59,16 @@ export function createLive(now, owner) {
   return {
     get,
     lit,
-    // The account marked for the light most recently, if any.
+    // The account marked for the light. With two of them the first one stays.
     lighting() {
-      let best = null
-      for (const [account, at] of lights) if (at > now() - FORGET && (best === null || at > lights.get(best))) best = account
-      return best
+      for (const account of lights.keys()) if (lit(account)) return account
+      return null
     },
     // Who runs the light of the party now.
     putLight(session, { on }) {
       if (typeof on !== 'boolean') throw new Refusal(400, 'invalid-live')
-      if (on) lights.set(session.account, now())
-      else lights.delete(session.account)
+      if (!lit(session.account)) lights.delete(session.account) // starts at the end of the line
+      note(lights, session, on ? now() : null)
       tell(session.account)
       return {}
     },
@@ -66,7 +76,9 @@ export function createLive(now, owner) {
       if (!Array.isArray(body.live) || body.live.length > 2) throw new Refusal(400, 'invalid-live')
       const live = body.live.map(row => ({ title: check.line(row?.title, 160, 'title'), artist: check.line(row?.artist ?? '', 120, 'artist') }))
       if (live.some(row => !row.title)) throw new Refusal(400, 'invalid-live')
-      rows.set(session.account, { live, at: now() })
+      const all = rows.get(session.account), last = all?.get(session.device)
+      if (last && last.at <= now() - FORGET) all.delete(session.device)
+      note(rows, session, live.length ? { live, at: now() } : null)
       tell(session.account)
       return {}
     },

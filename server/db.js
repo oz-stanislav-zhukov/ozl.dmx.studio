@@ -36,6 +36,14 @@ export function openDB(directory) {
       UNIQUE (account, id)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS plays_time ON plays (account, started DESC, seq DESC);
+    CREATE INDEX IF NOT EXISTS plays_title ON plays (title, started);
+    -- One play told by several Studios: what each of them counted.
+    CREATE TABLE IF NOT EXISTS play_parts (
+      account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, id TEXT NOT NULL, seq INTEGER NOT NULL, set_id TEXT NOT NULL,
+      started INTEGER NOT NULL, ended INTEGER NOT NULL, played INTEGER NOT NULL, closed INTEGER NOT NULL,
+      PRIMARY KEY (account, id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS play_parts_seq ON play_parts (seq);
     CREATE TABLE IF NOT EXISTS sets (
       account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, id TEXT NOT NULL,
       started INTEGER NOT NULL, ended INTEGER NOT NULL, played INTEGER NOT NULL, offset INTEGER NOT NULL,

@@ -17,7 +17,8 @@ test('plays wait on disk without a link and stay with their account', async t =>
   const sent = []
   let login = 'oz', online = false, next = [play('One')], asked
   const rpc = { read: async (on, after) => { asked = [on, after]; const plays = next; next = []; return { cursor: 7, plays } } }
-  const account = { recording: async () => login, sendPlays: async (who, rows) => {
+  let on = true
+  const account = { playing: async () => ({ login, on }), sendPlays: async (who, rows) => {
     if (!online || who !== login) throw Error('offline')
     sent.push([who, rows.map(row => row.title)])
   } }
@@ -32,9 +33,17 @@ test('plays wait on disk without a link and stay with their account', async t =>
   await delivery.run()
   assert.deepEqual(sent, [['oz', ['One', 'Two']]])
   assert.equal(fs.existsSync(path.join(profile, 'studio-account-plays.json')), false)
+  // The switch is off: the play is kept here and leaves when it is on again.
+  on = false; next = [play('Three')]
+  await delivery.run()
+  assert.deepEqual([asked[0], sent.length], [true, 1])
+  assert.equal(JSON.parse(fs.readFileSync(path.join(profile, 'studio-account-plays.json'))).oz[0].quiet, true)
+  on = true
+  await delivery.run()
+  assert.deepEqual(sent[1], ['oz', ['Three']])
   login = null
   await delivery.run()
-  assert.deepEqual([asked, sent.length], [[false, 7], 1])
+  assert.deepEqual([asked, sent.length], [[false, 7], 2])
 })
 
 test('a new player starts a new set and the old one keeps what they played', async t => {
@@ -43,7 +52,7 @@ test('a new player starts a new set and the old one keeps what they played', asy
   const sent = [], asked = []
   let login = 'oz', next = [play('One')]
   const rpc = { read: async on => { asked.push(on); const plays = on ? next : []; next = []; return { cursor: 1, plays } } }
-  const delivery = createPlayDelivery({ profile, rpc, account: { recording: async () => login,
+  const delivery = createPlayDelivery({ profile, rpc, account: { playing: async () => ({ login, on: true }),
     sendPlays: async (who, rows) => { sent.push([who, rows[0].title, !!rows[0].closed]) } } })
   await delivery.run()
   login = 'friend'; next = [play('Last of oz')]

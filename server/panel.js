@@ -1,15 +1,17 @@
+import { createLease } from './lease.js'
 import { Refusal } from './validate.js'
 
 // The Engine OS panel of a DJ, passed straight on to whoever watches. Memory
 // only: the last frame and the pictures of the tracks loaded right now.
 // A short loss of the link or a restart is not silence yet.
-const FORGET = 25_000, BEAT = 4000, READERS = 300, FRAME = 8000
+const FORGET = 25_000, BEAT = 4000, READERS = 300, FRAME = 8000, HOLD = 9000
 const KINDS = ['artwork', 'waveform', 'detail']
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 const object = value => !!value && typeof value === 'object' && !Array.isArray(value)
 
 export function createPanel(now, owner) {
-  const rows = new Map(), readers = new Set(), born = now()
+  // One Studio of an account carries the decks (lease.js).
+  const rows = new Map(), readers = new Set(), born = now(), lease = createLease(now, HOLD)
   let timer
   const fresh = account => { const row = rows.get(account); return row && row.at > now() - FORGET ? row : null }
   const watching = account => { let n = 0; for (const reader of readers) if (reader.account === account) n++; return n }
@@ -40,10 +42,12 @@ export function createPanel(now, owner) {
     put(session, { frame }) {
       const text = object(frame) && JSON.stringify(frame)
       if (!text || text.length > FRAME) throw new Refusal(400, 'invalid-panel')
-      const want = wanted(frame), assets = new Map(), last = rows.get(session.account)
+      const want = wanted(frame)
+      if (!lease.take(session.account, session)) return { watching: 0, need: [] }
+      const assets = new Map(), last = rows.get(session.account)
       for (const key of want) if (last?.assets.has(key)) assets.set(key, last.assets.get(key))
       for (const [account, row] of rows) if (row.at <= now() - FORGET) rows.delete(account)
-      rows.set(session.account, { frame: text, want, assets, at: now() })
+      rows.set(session.account, { frame: text, want, assets, at: now(), since: last && last.at > now() - FORGET ? last.since : now() })
       tell(session.account)
       const count = watching(session.account)
       return { watching: count, need: count ? want.filter(key => !assets.has(key)) : [] }
@@ -52,7 +56,7 @@ export function createPanel(now, owner) {
       const row = rows.get(session.account), key = deck + '/' + generation + '/' + kind
       if (!KINDS.includes(kind) || !object(data)) throw new Refusal(400, 'invalid-panel')
       // The deck moved on while this was on its way.
-      if (!row?.want.includes(key)) return {}
+      if (!row?.want.includes(key) || !lease.holds(session.account, session)) return {}
       if (kind === 'artwork' && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(data.src)) throw new Refusal(400, 'invalid-panel')
       row.assets.set(key, data)
       tell(session.account)
@@ -63,14 +67,14 @@ export function createPanel(now, owner) {
       if (!data) throw new Refusal(404, 'not-found')
       return data
     },
-    // Whose decks are on the way now: this account's, else the newest ones.
+    // Whose decks are on the way now: this account's, else the first that came.
     sending(account) {
       if (fresh(account)) return account
       let best = null
-      for (const [id, row] of rows) if (row.at > now() - FORGET && (!best || row.at > rows.get(best).at)) best = id
+      for (const [id, row] of rows) if (row.at > now() - FORGET && (!best || row.since < rows.get(best).since)) best = id
       return best
     },
-    forget(account) { rows.delete(account); tell(account) },
+    forget(account) { rows.delete(account); lease.drop(account); tell(account) },
     open(handle, res) {
       if (readers.size >= READERS) throw new Refusal(503, 'busy')
       const reader = { handle, account: owner(handle), res }

@@ -1,10 +1,11 @@
 import { Refusal } from './validate.js'
 import { createHls } from './hls.js'
+import { createLease } from './lease.js'
 
 // The real light of the party on the NY27 3D stage (owner's request
 // 2026-12-21): Studio sends the frames its console really sent, while somebody
 // watches; they go straight on to the viewers. Memory only, nothing is kept.
-// Only one light at a time: the last account that sent frames.
+// Only one light and one sound at a time (lease.js): two Studios never mix.
 const LIVE = 5000, BEAT = 3000, READERS = 300, BATCH = 40
 const BYTES = /^[A-Za-z0-9+/]{1,700}={0,2}$/
 // The party's sound (owner's request 2026-12-21): Opus packets from a Studio
@@ -18,21 +19,23 @@ const DELAY = 3000, TICK = 25
 
 export function createStage(now) {
   const readers = new Set()
-  let who = null, at = 0, timer, people = { player: null, light: null }, heard = null, heardAt = 0
+  const lease = createLease(now, LIVE)
+  let at = 0, timer, people = { player: null, light: null }, heardAt = 0
   const sounding = () => heardAt > now() - LIVE
   // [due, kind, row, codec, rate], in order of due.
   let held = [], flush
   const hls = createHls(now)
-  // Studio's clock against ours, per account: the shortest road seen (it
+  // Studio's clock against ours, per computer: the shortest road seen (it
   // creeps up slowly, so a changed road is followed). A frame or a piece of
   // sound was made at Studio's sent - ago, which is that plus the offset here,
   // the same for light and sound whatever each request took on the way.
   const clocks = new Map()
-  function made(account, sent, ago, t) {
+  function made(device, sent, ago, t) {
     if (!Number.isFinite(sent)) return t - ago // Studio 0.6.98 and older
-    const seen = t - sent, last = clocks.get(account)
+    const seen = t - sent, last = clocks.get(device)
     const offset = last === undefined || seen < last ? seen : last + (seen - last) * .002
-    clocks.set(account, offset)
+    clocks.set(device, offset)
+    if (clocks.size > 200) clocks.delete(clocks.keys().next().value)
     return sent + offset - ago
   }
   function hold(due, kind, row, codec, rate) {
@@ -58,9 +61,11 @@ export function createStage(now) {
       for (const reader of readers) if (reader.frames && !reader.res.writableNeedDrain) reader.res.write(line) // a slow viewer skips frames
     }
   }
-  const live = () => at > now() - LIVE
+  // The sound alone is on air too: the DMX output may be stopped (lamps: false).
+  const lit = () => at > now() - LIVE
+  const live = () => lit() || sounding()
   const state = reader => {
-    const on = live(), text = JSON.stringify({ live: on, sound: on && sounding(), nick: on ? people.player?.page ?? null : null, ...(on ? people : {}) })
+    const on = live(), text = JSON.stringify({ live: on, sound: on && sounding(), lamps: lit(), nick: on ? people.player?.page ?? null : null, ...(on ? people : {}) })
     if (text === reader.live) return false
     reader.live = text
     reader.res.write('event: state\ndata: ' + text + '\n\n')
@@ -72,22 +77,22 @@ export function createStage(now) {
       for (const row of frames) {
         if (!Array.isArray(row) || row.length !== 2 || !Number.isFinite(row[0]) || row[0] < 0 || row[0] > 60_000 || typeof row[1] !== 'string' || !BYTES.test(row[1])) throw new Refusal(400, 'invalid-light')
       }
-      if (on === true || frames.length) {
-        who = session.account
+      const wanted = on === true || frames.length > 0, carries = wanted && lease.take('light', session)
+      if (carries) {
         at = now()
         people = seen
       }
-      if (frames.length && who === session.account) {
+      if (frames.length && carries) {
         const t = now()
-        for (const [ago, bytes] of frames) hold(made(session.account, sent, ago, t) + DELAY, 'light', bytes)
+        for (const [ago, bytes] of frames) hold(made(session.device, sent, ago, t) + DELAY, 'light', bytes)
       }
       for (const reader of readers) state(reader)
       // Another Studio that sends too gets told nobody needs it.
       let watching = 0
       for (const reader of readers) if (reader.frames) watching++
-      return { watching: who === session.account ? watching : 0 }
+      return { watching: lease.holds('light', session) ? watching : 0 }
     },
-    sound(session, { codec, rate, channels, packets, sent }) {
+    sound(session, { codec, rate, channels, packets, sent }, seen = { player: null, light: null }) {
       if (codec !== 'opus' || ![44100, 48000].includes(rate) || channels !== 2 || !Array.isArray(packets) || packets.length > 64) throw new Refusal(400, 'invalid-sound')
       let size = 0
       for (const row of packets) {
@@ -97,11 +102,14 @@ export function createStage(now) {
         size += row[1].length
       }
       if (size > 400_000) throw new Refusal(400, 'invalid-sound')
-      if (heard !== session.account) hls.reset()
-      heard = session.account
+      const before = lease.holder('sound')
+      if (!lease.take('sound', session)) return { listening: 0 }
+      // Another Studio carries on in the same playlist, after a marked break.
+      if (before && before.device !== session.device) hls.handover()
       heardAt = now()
+      if (!lit()) people = seen
       const t = now()
-      hls.push(codec, rate, packets.map(([sample, bytes, ago]) => [sample, Buffer.from(bytes, 'base64'), made(session.account, sent, ago, t)]))
+      hls.push(codec, rate, packets.map(([sample, bytes, ago]) => [sample, Buffer.from(bytes, 'base64'), made(session.device, sent, ago, t)]))
       for (const reader of readers) state(reader)
       return { listening: hls.listening() }
     },
@@ -129,8 +137,8 @@ export function createStage(now) {
     // For the home page: only whether the stage is on air.
     state: () => ({ live: live() }),
     forget(account) {
-      if (who === account) { who = null; at = 0; people = { player: null, light: null } }
-      if (heard === account) { heard = null; heardAt = 0; hls.reset() }
+      if (lease.holder('light')?.account === account) { lease.drop('light'); at = 0; people = { player: null, light: null } }
+      if (lease.holder('sound')?.account === account) { lease.drop('sound'); heardAt = 0; hls.reset() }
     },
     close() { clearInterval(timer); clearInterval(flush); for (const reader of readers) reader.res.end() },
   }

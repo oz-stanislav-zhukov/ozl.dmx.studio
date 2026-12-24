@@ -245,6 +245,13 @@ function createStudioAccount({ store, remote, document, ssh, device = os.hostnam
     } finally { if (!reading.has(op)) busy = false }
   }
   // For the delivery of plays in the main process, never for the window.
+  // Whose plays these are (null: that account does not record), and whether
+  // they may leave this computer now.
+  handle.playing = async () => {
+    await open()
+    const row = find(book.player)
+    return { login: row && row.record !== false ? row.login : null, on: sharing() }
+  }
   handle.recording = async () => {
     await open()
     const row = sharing() ? find(book.player) : null

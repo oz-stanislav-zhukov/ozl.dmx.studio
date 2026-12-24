@@ -63,33 +63,33 @@ export function createApp({ directory, now = Date.now }) {
     },
     'POST /password': (session, body) => { take('pw:' + session.account, 10, 10 * MINUTE); return accounts.password(session, body) },
     'POST /logout': session => accounts.drop(session, session.device),
-    'POST /plays': (session, body) => { take('play:' + session.account, 900, HOUR); const reply = plays.add(session, body); live.changed(session.account); return reply },
+    'POST /plays': (session, body) => { take('play:' + session.device, 900, HOUR); const reply = plays.add(session, body); live.changed(session.account); return reply },
     'POST /live': (session, body) => {
-      take('live:' + session.account, 3600, HOUR)
+      take('live:' + session.device, 3600, HOUR)
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
       return live.put(session, body)
     },
-    'POST /light': (session, body) => { take('light:' + session.account, 1800, HOUR); return live.putLight(session, body) },
+    'POST /light': (session, body) => { take('light:' + session.device, 1800, HOUR); return live.putLight(session, body) },
     'POST /panel': (session, body) => {
-      take('panel:' + session.account, 12_000, HOUR)
+      take('panel:' + session.device, 12_000, HOUR)
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
       return panel.put(session, body)
     },
     'POST /stage/light': (session, body) => {
-      take('stage:' + session.account, 20_000, HOUR)
+      take('stage:' + session.device, 20_000, HOUR)
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
       // The decks shown with the light: of the player on that Studio (it may
       // be another account than the light's), only while their page is open.
       return stage.put(session, body, { player: card(panel.sending(session.account)), light: card(live.lighting() ?? session.account) })
     },
     'POST /stage/sound': (session, body) => {
-      take('sound:' + session.account, 40_000, HOUR)
+      take('sound:' + session.device, 40_000, HOUR)
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
-      return stage.sound(session, body)
+      return stage.sound(session, body, { player: card(panel.sending(session.account)), light: null })
     },
-    'POST /panel/asset': (session, body) => { take('asset:' + session.account, 600, HOUR); return panel.asset(session, body) },
+    'POST /panel/asset': (session, body) => { take('asset:' + session.device, 600, HOUR); return panel.asset(session, body) },
     'POST /covers': (session, body) => {
-      take('cover:' + session.account, 900, HOUR)
+      take('cover:' + session.device, 900, HOUR)
       if (!accounts.me(session).profile.record) throw new Refusal(409, 'recording-off')
       return covers.put(body)
     },

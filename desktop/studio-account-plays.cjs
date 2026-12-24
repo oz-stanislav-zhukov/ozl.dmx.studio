@@ -58,24 +58,27 @@ function createPlayDelivery({ profile, rpc, account }) {
   }
   async function step() {
     await load()
-    const login = await account.recording()
+    // With the cloud switch off the history still gathers on this computer; it
+    // leaves only once the switch is on (owner's request 2026-12-24).
+    const { login, on } = await account.playing()
     // Someone else took over: what was played so far stays with the one who
     // played it, and the bridge starts a new set for the next one.
     if (login && player && login !== player) {
-      if (!await collect(player, true)) return
+      if (!await collect(player, on, true)) return
       if (!await rpc.read(false, cursor)) return
     }
     player = login
-    if (login) await collect(login)
+    if (login) await collect(login, on)
     else await rpc.read(false, cursor)
-    for (const who of [...waiting.keys()]) await deliver(who).catch(() => {})
+    if (on) for (const who of [...waiting.keys()]) await deliver(who).catch(() => {})
   }
-  async function collect(login, last = false) {
+  async function collect(login, on, last = false) {
     const reply = await rpc.read(true, cursor)
     if (!reply) return false
     if (reply.plays.length) {
       const fresh = new Map((waiting.get(login) ?? []).map(row => [row.id, row]))
-      for (const row of reply.plays) fresh.set(row.id, last ? { ...row, closed: true } : row)
+      // quiet: another Studio may have told it meanwhile, the server checks.
+      for (const row of reply.plays) fresh.set(row.id, { ...row, ...(last && { closed: true }), ...(!on && { quiet: true }) })
       waiting.set(login, [...fresh.values()].slice(-kept))
       await save()
     }

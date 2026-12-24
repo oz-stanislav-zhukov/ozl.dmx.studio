@@ -56,16 +56,20 @@ export function createHls(now) {
     for (const id of maps.keys()) if (!segments.some(one => one.map === id) && id !== map) maps.delete(id)
     open = null
   }
+  // Another count of samples, in the same playlist.
+  function restart() { close(); gap = true; nextSample = -1; zero = null }
   return {
+    handover: restart,
     // packets: [sample, Buffer, captured at (server ms)], in sample order.
     push(codec, nextRate, packets) {
       if (codec !== 'opus') return
       if (nextRate !== rate) { close(); rate = nextRate; map++; maps.set(map, init(rate)); gap = true; nextSample = -1; zero = null }
       for (let i = 0; i < packets.length; i++) {
         const [sample, bytes, made] = packets[i]
+        if (sample < nextSample - rate) restart() // the console counts anew
         if (sample < nextSample) continue // a repeat
         const guess = made - sample / rate * 1000
-        if (zero === null || sample < nextSample - rate || Math.abs(guess - zero) > 2000) zero = guess // a new run
+        if (zero === null || Math.abs(guess - zero) > 2000) zero = guess // a new run
         else zero = guess < zero ? guess : zero + (guess - zero) * .002
         const at = zero + sample / rate * 1000
         const step = (packets[i + 1]?.[0] ?? sample + Math.round(rate / 50)) - sample
