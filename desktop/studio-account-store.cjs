@@ -23,7 +23,10 @@ function createAccountStore(profile, safeStorage) {
       const data = await fs.readFile(file).catch(missing)
       let value
       try { value = data && JSON.parse((await safeStorage.decryptStringAsync(data)).result) } catch {}
-      if (Array.isArray(value?.list)) return value
+      if (Array.isArray(value?.list)) {
+        if (safeStorage.outdated?.(data)) await this.save(value).catch(() => {})
+        return value
+      }
       if (!value?.login) return { active: null, player: null, list: [] }
       // Before 0.6.62 there was one account.
       await fs.rename(oldUndo, undo(value.login)).catch(missing)

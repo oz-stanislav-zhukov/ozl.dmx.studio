@@ -22,6 +22,7 @@ const { createAccountRemote } = require('./studio-account-remote.cjs')
 const { createAccountSsh } = require('./studio-account-ssh.cjs')
 const { createAccountStore } = require('./studio-account-store.cjs')
 const { createDocument } = require('./studio-account-document.cjs')
+const { createFileSeal } = require('./studio-account-seal.cjs')
 const { createLightShare, createLiveShare, createPlayDelivery } = require('./studio-account-plays.cjs')
 
 // Only the Go bridge receives this explicit opt-in, never a renderer or admin window.
@@ -225,7 +226,10 @@ async function start() {
   // NY27 keys join on Windows only; elsewhere a snapshot carries them untouched.
   const accountKeys = {}
   if (onWindows) {
-    const vault = createNy27AdminVault(data, safeStorage)
+    // On a Mac even the question "is it available" opens the keychain window.
+    const vault = createNy27AdminVault(data, process.platform !== 'darwin' ? safeStorage : {
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: text => safeStorage.encryptStringAsync(text), decryptStringAsync: bytes => safeStorage.decryptStringAsync(bytes) })
     const admin = createNy27AdminAccess(vault, () => createNy27AdminSession(getNy27Session()))
     const orders = createNy27Orders(vault, () => {
       const isolated = session.fromPartition(ordersPartition, { cache: false })
@@ -298,7 +302,7 @@ async function start() {
   }
   const accountSsh = createAccountSsh(data)
   const account = createStudioAccount({
-    store: createAccountStore(data, safeStorage), remote: createAccountRemote(), ssh: accountSsh,
+    store: createAccountStore(data, process.platform === 'darwin' ? createFileSeal(data, safeStorage) : safeStorage), remote: createAccountRemote(), ssh: accountSsh,
     document: createDocument({ version: info.version, readConnection: () => readSettings(config),
       connectionKeys: deviceKeys, keys: accountKeys, ssh: accountSsh }),
   })

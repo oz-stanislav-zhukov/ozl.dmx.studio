@@ -179,6 +179,27 @@ test('the single account of an older version is kept', async t => {
   assert.deepEqual([book.active, book.player, book.list.length], ['oz', 'oz', 1])
 })
 
+test('on a Mac a refused keychain does not stop signing in', async t => {
+  const { createFileSeal } = require('../studio-account-seal.cjs')
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ozl-seal-'))
+  t.after(() => fs.rmSync(profile, { recursive: true, force: true }))
+  const file = path.join(profile, 'studio-account.bin'), row = { login: 'oz', token: 'secret-token' }
+  const book = { active: 'oz', player: 'oz', list: [row] }
+  let asked = 0
+  const refused = { decryptStringAsync: async () => { asked++; throw Error('denied') }, encryptStringAsync: async () => { asked++; throw Error('denied') } }
+  fs.writeFileSync(file, 'from the keychain')
+  const store = createAccountStore(profile, createFileSeal(profile, refused))
+  assert.deepEqual([(await store.load()).list, await store.available()], [[], true])
+  await store.save(book)
+  assert.equal(fs.readFileSync(file).includes('secret-token'), false)
+  assert.deepEqual([await createAccountStore(profile, createFileSeal(profile, refused)).load(), asked], [book, 1])
+  // Allowed once, the old file moves to the new seal.
+  fs.writeFileSync(file, 'from the keychain')
+  const allowed = { decryptStringAsync: async () => ({ result: JSON.stringify(book) }) }
+  assert.deepEqual(await createAccountStore(profile, createFileSeal(profile, allowed)).load(), book)
+  assert.deepEqual(await createAccountStore(profile, createFileSeal(profile, refused)).load(), book)
+})
+
 test('activity reaches the account and the recording switch stops it', async t => {
   const { computer, invite } = await world(t)
   const pc = computer('PC'), now = Date.now(), id = require('node:crypto').randomUUID
